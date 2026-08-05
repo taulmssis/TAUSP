@@ -26,7 +26,7 @@
     background-position: center;
     background-repeat: no-repeat;
 
-    opacity: 0.5;
+    opacity: 0.45;
     z-index: -1;
 }
 
@@ -122,7 +122,7 @@
 }
 
 
-/*-----------------------------------------------------------------------HOME PAGE---------------------------------------------------------------------------*/
+/*----------------------------HOME PAGE-----------------------------*/
 
 /* 1. Import Roboto from Google Fonts at the top of style.css */
 @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap');
@@ -673,6 +673,40 @@ body {
   font-weight: 700;
   border-radius: 10px;
   padding: 1px 6px;
+}
+
+/* Center and elevate simple quick-link cards */
+.quick-links .quick-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 80px;
+    padding: 20px;
+    background-color: var(--sidebar-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    text-decoration: none;
+    transition: all 0.2s ease-in-out;
+}
+
+.quick-links .quick-link h4 {
+    color: var(--text-main);
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin: 0;
+    text-align: center;
+    transition: color 0.2s ease-in-out;
+}
+
+/* Hover state */
+.quick-links .quick-link:hover {
+    border-color: var(--accent-red);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    transform: translateY(-2px);
+}
+
+.quick-links .quick-link:hover h4 {
+    color: var(--accent-red);
 }
 
 /* --- Responsive: stack below ~700px --- */
