@@ -2,31 +2,38 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
   <title>TAU Portal — Profile</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="profile.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
 </head>
 <body>
 
   <header class="topbar">
     <div class="topbar-left">
       <a href="home.html">
-      <img src="assets\tau-logo.png" alt="TAU Logo" class="logo">
+        <img src="assets/tau-logo.png" alt="TAU Logo" class="logo">
       </a>
     </div>
 
     <div class="topbar-right">
-      <img src="assets/bell.png" alt="Notifications" class="not">
-      <span class="user-name">Walter White</span>
-      <img src="assets/profile.png" alt="Profile" class="profile">
+      <i class="fa-solid fa-bell not"></i>
+      <span class="user-name">NAME SURNAME</span>
+      <div class="profile-circle">NS</div>
 
       <div class="dropdown">
-        <button class="dropdown-toggle" id="dropdownToggle">▾</button>
-        <div class="dropdown-menu" id="dropdownMenu">
-          <a href="profile.html">My Profile</a>
-          <a href="#">Settings</a>
-          <a href="#">Logout</a>
-        </div>
+        <a class="btn btn-secondary dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+          
+        </a>
+
+        <ul class="dropdown-menu">
+          <li><a class="dropdown-item" href="profile.html">Profile</a></li>
+          <li><hr class="dropdown-divider"></li>
+          <li><a class="dropdown-item" href="tau_log-in.html">Log Out</a></li>
+
+        </ul>
       </div>
     </div>
   </header>
@@ -34,15 +41,23 @@
   <div class="layout">
 
     <!-- Sidebar: peer is building this — placeholder nav so the page still works standalone -->
-    <nav class="sidebar" id="sidebar-placeholder">
-      <a href="home.html" class="nav-item">Home</a>
-      <hr>
-      <a href="dashboard.html" class="nav-item">Dashboard</a>
-      <hr>
-      <a href="enrollment.html" class="nav-item">Enrollment</a>
-      <hr>
-      <a href="support.html" class="nav-item">Support</a>
-    </nav>
+    <aside class="sidebar">
+      <div class="widget-box">
+        <span class="block-title">Navigation</span>
+        
+        <!-- Active Dashboard item -->
+         <a href="home.html" class="nav-item">Home</a>
+        <a href="dashboard.html" class="nav-item">Dashboard</a>
+
+        <div class="submenu" id="dashboard-submenu">
+            <a href="#" class="nav-item sub-item">
+                My courses
+            </a>
+        </div>
+        <a href="enrollment.html" class="nav-item">Enrollment</a>
+        <a href="support.html" class="nav-item">Support</a>
+      </div>
+    </aside>
 
     <main class="content profile-content">
 
@@ -77,8 +92,6 @@
             </div>
           </dl>
         </div>
-
-        <a href="personal-info.html" class="edit-profile-link">Edit personal info</a>
       </section>
 
       <!-- Quick links grid -->
@@ -110,5 +123,6 @@
   </div>
 
   <script src="script.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
