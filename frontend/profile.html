@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>TAU Portal — Profile</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="profile.css">
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-left">
+      <a href="home.html">
+      <img src="assets\tau-logo.png" alt="TAU Logo" class="logo">
+      </a>
+    </div>
+
+    <div class="topbar-right">
+      <img src="assets/bell.png" alt="Notifications" class="not">
+      <span class="user-name">Walter White</span>
+      <img src="assets/profile.png" alt="Profile" class="profile">
+
+      <div class="dropdown">
+        <button class="dropdown-toggle" id="dropdownToggle">▾</button>
+        <div class="dropdown-menu" id="dropdownMenu">
+          <a href="profile.html">My Profile</a>
+          <a href="#">Settings</a>
+          <a href="#">Logout</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+
+    <!-- Sidebar: peer is building this — placeholder nav so the page still works standalone -->
+    <nav class="sidebar" id="sidebar-placeholder">
+      <a href="home.html" class="nav-item">Home</a>
+      <hr>
+      <a href="dashboard.html" class="nav-item">Dashboard</a>
+      <hr>
+      <a href="enrollment.html" class="nav-item">Enrollment</a>
+      <hr>
+      <a href="support.html" class="nav-item">Support</a>
+    </nav>
+
+    <main class="content profile-content">
+
+      <!-- Profile summary card -->
+      <section class="profile-header">
+        <img src="assets/profile-large.jpg" alt="Profile photo" class="profile-photo">
+
+        <div class="profile-identity">
+          <h1>Walter White</h1>
+          <p class="student-id">Student ID: 2023000000</p>
+
+          <div class="institution-badges">
+            <span class="badge badge-metu">METH</span>
+          </div>
+
+          <dl class="profile-meta">
+            <div>
+              <dt>Program</dt>
+              <dd>—</dd>
+            </div>
+            <div>
+              <dt>Enrollment status</dt>
+              <dd>Active</dd>
+            </div>
+            <div>
+              <dt>Semester</dt>
+              <dd>Spring 2026</dd>
+            </div>
+            <div>
+              <dt>Email</dt>
+              <dd>name.surname@tau.edu.az</dd>
+            </div>
+          </dl>
+        </div>
+
+        <a href="personal-info.html" class="edit-profile-link">Edit personal info</a>
+      </section>
+
+      <!-- Quick links grid -->
+     <section class="quick-links">
+
+        <a href="change-password.html" class="widget-box quick-link">
+          <h4>Change Password</h4>
+        </a>
+
+        <a href="advisor.html" class="widget-box quick-link">
+          <h4>Advisor</h4>
+        </a>
+
+        <a href="personal-info.html" class="widget-box quick-link">
+          <h4>Personal Info</h4>
+        </a>
+
+        <a href="academic-record.html" class="widget-box quick-link">
+          <h4>Academic Record</h4>
+        </a>
+
+        <a href="calendar.html" class="widget-box quick-link">
+          <h4>Calendar</h4>
+        </a>
+
+      </section>
+
+    </main>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
