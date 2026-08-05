@@ -1,149 +1,24 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <title>TAU Student Portal</title>
-
-    <style>
-        body {
-            margin: 0;
-            font-family: Arial, Helvetica, sans-serif;
-            background-color: #feeaff; /* Fallback color */
-
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            position: relative;
-            overflow: hidden;
-        }
-
-        /* Full-screen background with opacity */
-        body::before {
-            content: "";
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-
-            background-image:  url("C:/Users/joshg/Desktop/TAU_pox/Assets/81b5a908-0673-4108-9898-16d98ca9d711.png");
-            /*background-color: #ffdbdb;*/
-            background-size: cover;
-            background-position: center;
-            background-repeat: no-repeat;
-
-            opacity: 0.5; /* Adjust background opacity here (0.0 to 1.0) */
-            z-index: -1;
-        }
-
-        .card-container {
-            width: 380px;
-            border-radius: 12px;
-            box-shadow: 0 8px 25px rgba(66, 50, 67, .12);
-            overflow: hidden;
-            position: relative;
-            z-index: 1;
-        }
-
-        header.head-container {
-            background: #eb1f28;
-            padding: 16px 20px;
-            text-align: center;
-        }
-
-        .container {
-            background: #fef3ff;
-            padding: 40px;
-        }
-
-        img {
-            width: 110px;
-            margin-bottom: 6px;
-            height: auto;
-        }
-
-        h3 {
-            margin: 0;
-            font-size: 14px;
-            font-weight: 500;
-            letter-spacing: 0.5px;
-            color: #fef3ff;
-        }
-
-        input[type=text],
-        input[type=password] {
-            width: 100%;
-            padding: 14px;
-            margin-bottom: 18px;
-
-            font-size: 16px;
-
-            border: 1px solid #ccc;
-            border-radius: 8px;
-
-            box-sizing: border-box;
-
-            transition: background-color 0.3s ease;
-        }
-
-        input[type=text]:focus,
-        input[type=password]:focus {
-            border-color: #eb1f28;
-            outline: none;
-        }
-
-        input[type=submit] {
-            width: 100%;
-            padding: 14px;
-
-            font-size: 16px;
-            font-weight: bold;
-
-            color: white;
-            background-color: #eb1f28;
-
-            border: none;
-            border-radius: 8px;
-
-            cursor: pointer;
-        }
-
-        input[type=submit]:hover {
-            background-color: #b80101;
-        }
-
-        .footer-link {
-            text-align: right;
-            margin-top: 20px;
-        }
-
-        .footer-link a {
-            color: #665067;
-            font-size: 14px;
-            text-decoration: underline;
-        }
-
-        .footer-link a:hover {
-            color: #0066cc;
-        }
-    </style>
+    <link rel="stylesheet" href="style.css">
 </head>
 
-<body>
+<body class="login-page">
 
 <div class="card-container">
 
-    <!-- Header Block -->
     <header class="head-container">
         <a href="https://tau.edu.az/az" target="_blank">
-            <img src="C:\Users\joshg\Desktop\TAU_pox\Assets\TAU.png" alt="TAU Logo">
+            <img class="portal-logo" src="Assets/TAU.png" alt="TAU Logo">
         </a>
-        <h3 style="color: #ffdbdb;">Türkiye-Azerbaijan University Portal</h3>
+
+        <h3 class="portal-title">
+            Türkiye-Azerbaijan University Portal
+        </h3>
     </header>
 
-    <!-- Form & Content Block -->
     <div class="container">
         <form>
             <input type="text" placeholder="Username">
@@ -151,14 +26,14 @@
             <input type="submit" value="Login">
         </form>
 
-        <!-- Right-aligned Link -->
         <div class="footer-link">
-            <a href="https://youtu.be/_cb0KAHdP4E?si=PVsCIF3HNCKm8QmU" target="_blank">Forgot Password?</a>
+            <a href="https://youtu.be/_cb0KAHdP4E?si=PVsCIF3HNCKm8QmU" target="_blank">
+                Forgot password?
+            </a>
         </div>
     </div>
 
 </div>
 
 </body>
-
 </html>
