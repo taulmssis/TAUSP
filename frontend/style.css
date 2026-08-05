@@ -41,7 +41,7 @@
 
 .head-container {
     background: #eb1f28;
-    padding: 16px 20px;
+    padding: 30px 20px;
     text-align: center;
 }
 
@@ -51,14 +51,14 @@
 }
 
 .portal-logo {
-    width: 110px;
+    width: 170px;
     height: auto;
-    margin-bottom: 6px;
+    margin-bottom: 12px;
 }
 
 .portal-title {
     margin: 0;
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 500;
     letter-spacing: .5px;
     color: #ffdbdb;
