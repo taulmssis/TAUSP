@@ -12,7 +12,7 @@
   <!-- TOPBAR -->
   <header class="topbar">
     <div class="topbar-left">
-      <a href="index.html">
+      <a href="home.html">
         <img src="assets/tau-logo.png" alt="TAU Logo" class="logo">
       </a>
     </div>
@@ -50,17 +50,17 @@
         <span class="block-title">Navigation</span>
         
         <!-- Active Dashboard item -->
-        <a href="dashboard.html" class="nav-item active">
-          <i class="fa-solid fa-caret-down"></i> Dashboard
+         <a href="home.html" class="nav-item">Home</a>
+        <a href="#" class="nav-item active" id="dashboard-toggle">
+            <i class="fa-solid fa-caret-right" id="dashboard-arrow"></i>
+            Dashboard
         </a>
-        
-        <!-- Submenu under active Dashboard -->
-        <div class="submenu">
-          <a href="#" class="nav-item sub-item">
-            <i class="fa-solid fa-caret-right"></i> My courses
-          </a>
-        </div>
 
+        <div class="submenu" id="dashboard-submenu">
+            <a href="#" class="nav-item sub-item">
+                My courses
+            </a>
+        </div>
         <a href="enrollment.html" class="nav-item">Enrollment</a>
         <a href="support.html" class="nav-item">Support</a>
       </div>
