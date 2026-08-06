@@ -15,7 +15,7 @@ export default function Login({ setActivePage }) {
       <div className="card-container">
         <header className="head-container">
           <a href="https://tau.edu.az/az" target="_blank" rel="noreferrer">
-            <img className="portal-logo" src="/assets/tau-logo.png" alt="TAU Logo" />
+            <img className="portal-logo" src="/assets/TAU.png" alt="TAU Logo" />
           </a>
 
           <h3 className="portal-title">
