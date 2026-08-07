@@ -586,3 +586,204 @@ body{
   border-color: var(--accent-red);
   color: var(--accent-red);
 }
+
+/* ---------- Interactive Enrollment Page ---------- */
+.enrollment-content {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.enroll-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--accent-red);
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 6px;
+}
+
+/* 2-Column Grid Alignment for Student Info */
+.enroll-student-info .profile-meta {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr); /* Enforces exactly 2 columns */
+  gap: 12px 24px;
+}
+
+.enroll-student-info .profile-meta div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.enroll-student-info .profile-meta dt {
+  font-weight: 600;
+  color: var(--text-muted);
+  min-width: 90px;
+}
+
+.enroll-student-info .profile-meta dd {
+  margin: 0;
+  color: var(--text-main);
+  font-weight: 500;
+}
+
+.no-courses-msg {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  padding: 10px 0;
+}
+
+.table-responsive {
+  overflow-x: auto;
+}
+
+.enroll-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  margin-bottom: 12px;
+}
+
+.enroll-table th {
+  background-color: var(--sidebar-bg);
+  color: var(--text-main);
+  text-align: left;
+  padding: 8px 12px;
+  border: 1px solid var(--border-color);
+  font-weight: 600;
+}
+
+.enroll-table td {
+  padding: 8px 12px;
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+}
+
+.enroll-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.add-course-form {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.form-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+
+.enroll-input {
+  padding: 6px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  font-size: 0.85rem;
+}
+
+.enroll-input:focus {
+  outline: none;
+  border-color: var(--accent-red);
+}
+
+.enroll-btn {
+  padding: 6px 14px;
+  font-size: 0.85rem;
+  border-radius: 4px;
+  border: none;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.btn-primary {
+  background-color: var(--topbar-bg);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  opacity: 0.9;
+}
+
+.btn-danger {
+  background-color: var(--accent-red);
+  color: #fff;
+}
+
+.btn-danger:disabled {
+  background-color: #ccc;
+  cursor: not-allowed;
+}
+
+.btn-success {
+  background-color: #10b981;
+  color: #fff;
+}
+
+.approval-box {
+  text-align: center;
+  padding: 24px;
+}
+
+.approval-text {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  font-style: italic;
+  margin-bottom: 16px;
+}
+
+/* ---------- Confirmation Modal ---------- */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0, 0, 0, 0.4);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 2000;
+}
+
+.modal-content {
+  background: #fff;
+  border-radius: 8px;
+  padding: 24px;
+  width: 90%;
+  max-width: 420px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  text-align: center;
+}
+
+.modal-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text-main);
+  margin-bottom: 12px;
+}
+
+.modal-body-text {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  margin-bottom: 20px;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.btn-secondary {
+  background-color: #e0e0e0;
+  color: #333;
+}
+
+.btn-secondary:hover {
+  background-color: #d0d0d0;
+}
