@@ -5,6 +5,7 @@ import HomePage from './pages/HomePage';
 import DashboardPage from './pages/DashboardPage';
 import ProfilePage from './pages/ProfilePage';
 import Login from './pages/Login';
+import EnrollmentPage from './pages/EnrollmentPage';
 
 export default function App() {
   const [activePage, setActivePage] = useState('dashboard');
@@ -29,6 +30,8 @@ export default function App() {
         {activePage === 'home' && <HomePage />}
         {activePage === 'dashboard' && <DashboardPage />}
         {activePage === 'profile' && <ProfilePage />}
+        {/* ADD THIS LINE BELOW */}
+        {activePage === 'enrollment' && <EnrollmentPage />}
       </div>
     </div>
   );
