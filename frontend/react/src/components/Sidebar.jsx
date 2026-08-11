@@ -37,8 +37,27 @@ export default function Sidebar({ activePage, setActivePage }) {
           </div>
         )}
 
-        <a href="#" className="nav-item" onClick={(e) => e.preventDefault()}>Enrollment</a>
-        <a href="#" className="nav-item" onClick={(e) => e.preventDefault()}>Support</a>
+        <a 
+          href="#" 
+          className={`nav-item ${activePage === 'enrollment' ? 'active' : ''}`}
+          onClick={(e) => {
+            e.preventDefault();
+            setActivePage('enrollment');
+          }}
+        >
+          Enrollment
+        </a>
+
+        <a 
+          href="#" 
+          className={`nav-item ${activePage === 'support' ? 'active' : ''}`}
+          onClick={(e) => {
+            e.preventDefault();
+            setActivePage('support');
+          }}
+        >
+          Support
+        </a>
       </div>
     </aside>
   );
