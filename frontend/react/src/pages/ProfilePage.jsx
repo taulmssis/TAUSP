@@ -4,7 +4,7 @@ export default function ProfilePage({ activePage, setActivePage }) {
   return (
     <main className="content profile-content">
       <section className="profile-header">
-        <img src="/src/assets/profile-large.jpg" alt="Profile photo" className="profile-photo" />
+        <img src="/public/assets/profile.jpeg" alt="Profile photo" className="profile-photo" />
 
         <div className="profile-identity">
           <h1>Walter White</h1>
