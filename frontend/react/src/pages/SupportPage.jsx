@@ -14,7 +14,7 @@ export default function SupportPage() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    console.log('Support ticket submitted:', formData);
+    console.log('Request submitted:', formData);
     setSubmitted(true);
     setFormData({ subject: '', message: '' });
 
@@ -38,9 +38,9 @@ export default function SupportPage() {
           </div>
         )}
 
-        {/* TICKET FORM */}
+        {/* REQUEST FORM */}
         <div className="support-card">
-          <h3>Submit a Ticket</h3>
+          <h3>Submit a Request</h3>
           <form onSubmit={handleSubmit} className="support-form">
             <div className="form-group">
               <label htmlFor="subject">Subject</label>
@@ -92,7 +92,7 @@ export default function SupportPage() {
               <i className="fa-solid fa-circle-question"></i> Who do I contact regarding enrollment issues?
             </p>
             <p className="faq-answer">
-              Please submit a ticket using the form above with the subject "Enrollment Issue", and our team will assist you.
+              Please submit your question using the form above with the subject "Enrollment Issue", and our team will assist you.
             </p>
           </div>
         </div>

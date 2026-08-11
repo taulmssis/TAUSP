@@ -1,13 +1,33 @@
 import React, { useState } from 'react';
 
-export default function Login({ setActivePage }) {
+export default function Login({ setActivePage, setUserRole }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    // Frontend-only redirect simulation: navigate to dashboard on submit
-    setActivePage('dashboard');
+    setErrorMsg('');
+
+    const cleanUsername = username.trim().toLowerCase();
+    const defaultPassword = 'tau';
+
+    // 1. Password Verification
+    if (password !== defaultPassword) {
+      setErrorMsg('Invalid password. Please try again.');
+      return;
+    }
+
+    // 2. Role-based Routing based on Username Prefix
+    if (cleanUsername.startsWith('u')) {
+      if (setUserRole) setUserRole('student');
+      setActivePage('home');
+    } else if (cleanUsername.startsWith('t')) {
+      if (setUserRole) setUserRole('teacher');
+      setActivePage('HomeT');
+    } else {
+      setErrorMsg('Invalid username format.');
+    }
   };
 
   return (
@@ -24,18 +44,47 @@ export default function Login({ setActivePage }) {
         </header>
 
         <div className="container">
+          {errorMsg && (
+            <div 
+              style={{
+                background: '#f8d7da',
+                color: '#721c24',
+                padding: '10px 12px',
+                borderRadius: '6px',
+                fontSize: '0.82rem',
+                marginBottom: '16px',
+                border: '1px solid #f5c6cb'
+              }}
+            >
+              {errorMsg}
+            </div>
+          )}
+
           <form onSubmit={handleSubmit}>
             <input 
               type="text" 
               placeholder="Username" 
               value={username} 
-              onChange={(e) => setUsername(e.target.value)} 
+              onChange={(e) => {
+                setUsername(e.target.value);
+                setErrorMsg('');
+                e.target.setCustomValidity('');
+              }} 
+              onInvalid={(e) => e.target.setCustomValidity('Please fill out this field.')}
+              required
             />
+            
             <input 
               type="password" 
               placeholder="Password" 
               value={password} 
-              onChange={(e) => setPassword(e.target.value)} 
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setErrorMsg('');
+                e.target.setCustomValidity('');
+              }} 
+              onInvalid={(e) => e.target.setCustomValidity('Please fill out this field.')}
+              required
             />
             <input type="submit" value="Login" />
           </form>
