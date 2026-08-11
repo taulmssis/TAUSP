@@ -16,47 +16,55 @@ export default function Sidebar({ activePage, setActivePage }) {
           Home
         </a>
 
+       <a 
+      href="#" 
+      className={`nav-item ${activePage === 'dashboard' ? 'active' : ''}`}
+      onClick={(e) => {
+        e.preventDefault();
+        setIsSubmenuOpen(!isSubmenuOpen);
+        setActivePage('dashboard');
+      }}
+    >
+      <i className={`fa-solid ${isSubmenuOpen ? 'fa-caret-down' : 'fa-caret-right'}`}></i>
+      Dashboard
+    </a>
+
+    {isSubmenuOpen && (
+      <div className="submenu" style={{ display: 'block' }}>
         <a 
           href="#" 
-          className={`nav-item ${activePage === 'dashboard' ? 'active' : ''}`}
+          className={`nav-item sub-item ${activePage === 'myCourses' ? 'active' : ''}`}
           onClick={(e) => {
             e.preventDefault();
-            setIsSubmenuOpen(!isSubmenuOpen);
-            setActivePage('dashboard');
+            setActivePage('MyCourses');
           }}
         >
-          <i className={`fa-solid ${isSubmenuOpen ? 'fa-caret-down' : 'fa-caret-right'}`}></i>
-          Dashboard
+          My courses
+        </a>
+      </div>
+  )
+}
+
+        <a 
+            href="#" 
+            className={`nav-item ${activePage === 'enrollment' ? 'active' : ''}`} 
+            onClick={(e) => {
+                e.preventDefault();
+                setActivePage('enrollment');
+            }}
+        >
+            Enrollment
         </a>
 
-        {isSubmenuOpen && (
-          <div className="submenu" style={{ display: 'block' }}>
-            <a href="#" className="nav-item sub-item" onClick={(e) => e.preventDefault()}>
-              My courses
-            </a>
-          </div>
-        )}
-
         <a 
-          href="#" 
-          className={`nav-item ${activePage === 'enrollment' ? 'active' : ''}`}
-          onClick={(e) => {
-            e.preventDefault();
-            setActivePage('enrollment');
-          }}
+            href="#" 
+            className={`nav-item ${activePage === 'support' ? 'active' : ''}`} 
+            onClick={(e) => {
+                e.preventDefault();
+                setActivePage('support');
+            }}
         >
-          Enrollment
-        </a>
-
-        <a 
-          href="#" 
-          className={`nav-item ${activePage === 'support' ? 'active' : ''}`}
-          onClick={(e) => {
-            e.preventDefault();
-            setActivePage('support');
-          }}
-        >
-          Support
+            Support
         </a>
       </div>
     </aside>
