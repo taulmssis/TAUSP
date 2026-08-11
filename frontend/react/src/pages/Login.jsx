@@ -10,7 +10,7 @@ export default function Login({ setActivePage, setUserRole }) {
     setErrorMsg('');
 
     const cleanUsername = username.trim().toLowerCase();
-    const defaultPassword = 'Mo1-g0r4_Lub1m1y';
+    const defaultPassword = 'tau';
 
     // 1. Password Verification
     if (password !== defaultPassword) {
