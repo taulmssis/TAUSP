@@ -6,8 +6,9 @@ export default function Login({ setActivePage }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    // Frontend-only redirect simulation: navigate to dashboard on submit
-    setActivePage('dashboard');
+
+    // Frontend-only redirect simulation: navigate to d̶a̶s̶h̶b̶o̶a̶r̶d̶  home on submit
+    setActivePage('home');
   };
 
   return (
@@ -29,13 +30,23 @@ export default function Login({ setActivePage }) {
               type="text" 
               placeholder="Username" 
               value={username} 
-              onChange={(e) => setUsername(e.target.value)} 
+              onChange={(e) => {
+                setUsername(e.target.value);
+                e.target.setCustomValidity('');
+              }} 
+              onInvalid={(e) => e.target.setCustomValidity('Please fill out this field.')}
+              required
             />
             <input 
               type="password" 
               placeholder="Password" 
               value={password} 
-              onChange={(e) => setPassword(e.target.value)} 
+              onChange={(e) => {
+                setPassword(e.target.value);
+                e.target.setCustomValidity('');
+              }} 
+              onInvalid={(e) => e.target.setCustomValidity('Please fill out this field.')}
+              required
             />
             <input type="submit" value="Login" />
           </form>
