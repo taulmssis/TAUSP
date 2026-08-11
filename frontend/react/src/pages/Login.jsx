@@ -26,7 +26,7 @@ export default function Login({ setActivePage, setUserRole }) {
       if (setUserRole) setUserRole('teacher');
       setActivePage('HomeT');
     } else {
-      setErrorMsg('Invalid username format. Use "u" for Students or "t" for Teachers.');
+      setErrorMsg('Invalid username format.');
     }
   };
 
