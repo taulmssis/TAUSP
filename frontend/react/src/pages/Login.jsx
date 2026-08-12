@@ -4,29 +4,41 @@ export default function Login({ setActivePage, setUserRole }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
+    setLoading(true);
 
-    const cleanUsername = username.trim().toLowerCase();
-    const defaultPassword = 'tau';
+    try {
+      const response = await fetch('http://localhost:5000/api/Auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ username, password })
+      });
 
-    // 1. Password Verification
-    if (password !== defaultPassword) {
-      setErrorMsg('Invalid password. Please try again.');
-      return;
-    }
+      const data = await response.json();
 
-    // 2. Role-based Routing based on Username Prefix
-    if (cleanUsername.startsWith('u')) {
+      if (!response.ok) {
+        setErrorMsg(data.message || 'Login failed. Invalid credentials.');
+        setLoading(false);
+        return;
+      }
+
+      if (data.token) {
+        localStorage.setItem('token', data.token);
+      }
+
       if (setUserRole) setUserRole('student');
       setActivePage('home');
-    } else if (cleanUsername.startsWith('t')) {
-      if (setUserRole) setUserRole('teacher');
-      setActivePage('HomeT');
-    } else {
-      setErrorMsg('Invalid username format.');
+
+    } catch (error) {
+      setErrorMsg('Server connection failed. Is the backend server running?');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -86,7 +98,12 @@ export default function Login({ setActivePage, setUserRole }) {
               onInvalid={(e) => e.target.setCustomValidity('Please fill out this field.')}
               required
             />
-            <input type="submit" value="Login" />
+            
+            <input 
+              type="submit" 
+              value={loading ? "Logging in..." : "Login"} 
+              disabled={loading}
+            />
           </form>
 
           <div className="footer-link">
