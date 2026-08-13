@@ -59,19 +59,22 @@ export default function Sidebar({ activePage, setActivePage }) {
           )}
 
           <a 
-            href="#" 
-            className={`nav-item ${activePage === 'enrollment' ? 'active' : ''}`} 
-            onClick={(e) => { e.preventDefault(); handleNavClick('enrollment'); }}
+            href="/registration.html" 
+            target="_blank" 
+            rel="noreferrer"
+            className="nav-item"
+            onClick={() => setIsMobileOpen(false)}
           >
-            Enrollment
+            Enrollment <i className="fa-solid fa-arrow-up-right-from-square" style={{ fontSize: '0.75rem', marginLeft: 'auto' }}></i>
           </a>
 
           <a 
-            href="#" 
-            className={`nav-item ${activePage === 'support' ? 'active' : ''}`} 
-            onClick={(e) => { e.preventDefault(); handleNavClick('support'); }}
+            href="https://support.yourdomain.com" 
+            target="_blank" 
+            rel="noreferrer"
+            className="nav-item"
           >
-            Support
+            Support <i className="fa-solid fa-arrow-up-right-from-square" style={{ fontSize: '0.75rem', marginLeft: 'auto' }}></i>
           </a>
         </div>
       </aside>

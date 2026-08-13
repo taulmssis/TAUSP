@@ -7,10 +7,8 @@ import Login from './pages/Login';
 import HomePage from './pages/HomePage';
 import DashboardPage from './pages/DashboardPage';
 import ProfilePage from './pages/ProfilePage';
-import SupportPage from './pages/SupportPage';
 import PersonalInfo from './pages/PersonalInfoPage';
 import AdvisorPage from './pages/AdvisorPage';
-import EnrollmentPage from './pages/EnrollmentPage';
 import ChangePasswordPage from './pages/ChangePasswordPage';
 import MyCoursesPage from './pages/MyCoursesPage';
 import CalendarPage from './pages/CalendarPage';
@@ -45,10 +43,8 @@ export default function App() {
           <ChangePasswordPage setActivePage={setActivePage} />
         )}
 
-        {activePage === 'support' && <SupportPage/>}
         {activePage === 'PersonalInfo' && <PersonalInfo />}
         {activePage === 'advisor' && <AdvisorPage/>}
-        {activePage === 'enrollment' && <EnrollmentPage/>}
         {activePage === 'my-courses' && <MyCoursesPage/>}
         {activePage === 'Calendar' && <CalendarPage/>}
         {activePage === 'AcademicRecord' && <AcademicRecordPage/>}
