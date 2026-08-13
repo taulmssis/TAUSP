@@ -2,6 +2,7 @@
 {
     public class GPARecord
     {
+        public int Id { get; set; }
         public int StudentID { get; set; }
 
         public int SemesterID { get; set; }

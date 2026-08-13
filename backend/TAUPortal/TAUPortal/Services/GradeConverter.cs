@@ -64,7 +64,7 @@ namespace TAUPortal.Services
             if (!selectedSystem.TryGetValue(letterGrade, out decimal gpa))
             {
                 throw new ArgumentException(
-                    $"Invalide letter grade '{letterGrade}' for {system}");
+                    $"Invalid letter grade '{letterGrade}' for {system}");
             }
 
             return gpa;
