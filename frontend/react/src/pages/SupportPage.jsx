@@ -79,7 +79,7 @@ export default function SupportPage() {
               <i className="fa-solid fa-circle-question"></i> How do I reset my account password?
             </p>
             <p className="faq-answer">
-              You can request a password reset from the Login page by clicking on "Forgot password?".
+              You can request a password reset by emailing support@tau.edu.az with the subject "Password Reset". Our team will assist you in resetting your password.
             </p>
           </div>
 

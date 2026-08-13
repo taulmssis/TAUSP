@@ -69,13 +69,15 @@ export default function Sidebar({ activePage, setActivePage }) {
           </a>
 
           <a 
-            href="https://support.yourdomain.com" 
+            href="/support.html" 
             target="_blank" 
             rel="noreferrer"
             className="nav-item"
+            onClick={() => setIsMobileOpen(false)}
           >
             Support <i className="fa-solid fa-arrow-up-right-from-square" style={{ fontSize: '0.75rem', marginLeft: 'auto' }}></i>
           </a>
+
         </div>
       </aside>
     </>
