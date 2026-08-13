@@ -1,6 +1,9 @@
 ﻿namespace TAUPortal.Dtos
 {
-    public record StudentDetailsDto(
+    public record StudentDetailsDto( 
+
+        // DTO Model for Student
+
         int StudentId,
         string FirstName,
         string LastName,
@@ -10,7 +13,7 @@
         string? Phone,
         DateOnly BirthDate,
         DateOnly AdmissionDate,
-        string? Residency,
+        string? Residency,              // questionable
         string DepartmentName,
         decimal? CurrentCGPA
     );
