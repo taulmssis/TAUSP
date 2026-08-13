@@ -90,7 +90,13 @@ export default function Login({ setActivePage, setUserRole }) {
           </form>
 
           <div className="footer-link">
-            <a href="https://youtu.be/_cb0KAHdP4E?si=PVsCIF3HNCKm8QmU" target="_blank" rel="noreferrer">
+            <a 
+              href="#" 
+              onClick={(e) => {
+                e.preventDefault();
+                setActivePage('ForgotPass');
+              }}
+            >
               Forgot password?
             </a>
           </div>

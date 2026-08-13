@@ -13,6 +13,8 @@ import ChangePasswordPage from './pages/ChangePasswordPage';
 import MyCoursesPage from './pages/MyCoursesPage';
 import CalendarPage from './pages/CalendarPage';
 import AcademicRecordPage from './pages/AcademicRecordPage';
+import NotificationsPage from './pages/NotificationsPage';
+import ForgotPass from './pages/ForgotPass';
 
 
 
@@ -22,6 +24,10 @@ export default function App() {
 
   if (activePage === 'login') {
     return <Login setActivePage={setActivePage} setUserRole={setUserRole}/>;
+  }
+
+  if (activePage === 'ForgotPass') {
+    return <ForgotPass setActivePage={setActivePage} />;
   }
 
   return (
@@ -48,7 +54,10 @@ export default function App() {
         {activePage === 'my-courses' && <MyCoursesPage/>}
         {activePage === 'Calendar' && <CalendarPage/>}
         {activePage === 'AcademicRecord' && <AcademicRecordPage/>}
+        {activePage === 'Notifications' && <NotificationsPage/>}
+        {activePage === 'ForgotPass' && <ForgotPass setActivePage={setActivePage} />}
+
       </div>
     </div>
-  );
+  );s
 }

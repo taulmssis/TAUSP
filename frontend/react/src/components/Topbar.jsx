@@ -51,18 +51,57 @@ export default function Topbar({ setActivePage }) {
             <div className="custom-dropdown-menu notification-menu">
               <div className="dropdown-header">Notifications</div>
               <div className="dropdown-divider" />
-              <a className="notification-item" href="#" onClick={(e) => e.preventDefault()}>
-                <div className="notification-title">System Maintenance</div>
-                <div className="notification-text">Scheduled maintenance tonight at 00:00.</div>
+              
+              {/* Notification 1 */}
+              <a 
+                className="notification-item" 
+                href="#" 
+                onClick={(e) => {
+                  e.preventDefault();
+                  setIsNotifOpen(false);
+                  setActivePage('Notifications');
+                }}
+              >
+                <div className="notification-title">Assignment Deadline Extended</div>
+                <div className="notification-text">CNGB 111 Homework 2 deadline updated.</div>
                 <span className="notification-time">10m ago</span>
               </a>
-              <a className="notification-item" href="#" onClick={(e) => e.preventDefault()}>
-                <div className="notification-title">New Course Added</div>
-                <div className="notification-text">You have been enrolled in Example 1.</div>
-                <span className="notification-time">1h ago</span>
+
+              <div className="dropdown-divider" />
+
+              {/* Notification 2 */}
+              <a 
+                className="notification-item" 
+                href="#" 
+                onClick={(e) => {
+                  e.preventDefault();
+                  setIsNotifOpen(false);
+                  setActivePage('Notifications');
+                }}
+              >
+                <div className="notification-title">Exam Schedule Announced</div>
+                <div className="notification-text">Midterm exam schedule for Fall 2026 is now available.</div>
+                <span className="notification-time">2h ago</span>
+              </a>
+
+              <div className="dropdown-divider" />
+              
+              {/* View All Option */}
+              <a 
+                className="notification-item view-all" 
+                href="#" 
+                onClick={(e) => {
+                  e.preventDefault();
+                  setIsNotifOpen(false);
+                  setActivePage('Notifications');
+                }}
+                style={{ textAlign: 'center', fontWeight: 'bold', color: '#645067' }}
+              >
+                View All Notifications
               </a>
             </div>
           )}
+
         </div>
 
         <span className="user-name">NAME SURNAME</span>
