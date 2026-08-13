@@ -12,10 +12,11 @@ namespace TAUPortal.Models.Tables
 
         public required string Title { get; set; }
 
+        [Range(0,1)]
         public decimal Weight { get; set; }
 
-        [Range(typeof(decimal), "0.0", "100.0")]
-        public decimal MaxPoints { get; set; }
+       /* [Range(0,200)]
+        public decimal MaxPoints { get; set; }*/
 
         public DateTime ScheduledStart { get; set; }
 

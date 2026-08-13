@@ -10,7 +10,7 @@ namespace TAUPortal.Models.Tables
 
         public int EnrollmentID { get; set; }
 
-        [Range(typeof(decimal), "0.0", "100.0")]
+        [Range(0,100)]
         public decimal Score { get; set; }
 
         public Assessment Assessment { get; set; } = null!;
