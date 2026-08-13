@@ -8,8 +8,6 @@
 
         public required string FileURL { get; set; }
 
-        public DateTime UploadedAt { get; set; }
-
-        public StudentSubmission Submission { get; set; } = null!; 
+        public StudentSubmission StudentSubmission { get; set; } = null!; 
     }
 }

@@ -3,19 +3,19 @@ namespace TAUPortal.Models.Tables
 {
     public class Department
     {
-        public int ID { get; set; } 
+        public int ID { get; set; }
 
         public required string DepartmentName { get; set; }
 
         public required string BelongedUni {  get; set; }
 
-        public int DepartmentHeadID { get; set; }
+        public int? DepartmentHeadID { get; set; }
 
         public int FacultyID { get; set; }
 
         public GradeSystem GradeSystem { get; set; }
 
-        public Instructor DepartmentHead { get; set; } = null!;
+        public Instructor? DepartmentHead { get; set; }
 
         public Faculty Faculty { get; set; } = null!;
 

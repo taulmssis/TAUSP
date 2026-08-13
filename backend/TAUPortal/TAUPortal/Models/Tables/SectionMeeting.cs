@@ -8,7 +8,7 @@ namespace TAUPortal.Models.Tables
 
         public int SectionID { get; set; }
 
-        public DayOfWeek DayofWeek { get; set; }
+        public DayOfWeek DayOfWeek { get; set; }
 
         public TimeOnly StartTime { get; set; }
 

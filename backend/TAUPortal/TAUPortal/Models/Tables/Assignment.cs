@@ -12,8 +12,12 @@
 
         public bool AllowLateSubmission { get; set; }
 
+        public bool AllowResubmission { get; set; }
+
         public Assessment Assessment { get; set; } = null!;
 
         public ICollection<AssignmentMaterial> Materials { get; set; } = new List<AssignmentMaterial>();
+
+        public ICollection<StudentSubmission> Submissions { get; set; }  = new List<StudentSubmission>();
     }
 }

@@ -1,6 +1,7 @@
-﻿namespace TAUPortal.Models.Tables
+﻿using TAUPortal.Models.Common;
+namespace TAUPortal.Models.Tables
 {
-    public class User
+    public class User : IAuditable
     {
         public int ID {  get; set; }
 

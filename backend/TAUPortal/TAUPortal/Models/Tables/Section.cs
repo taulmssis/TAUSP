@@ -10,6 +10,8 @@
 
         public int SemesterID { get; set; }
 
+        public required string SectionCode { get; set; }
+
         public int Capacity { get; set; }
 
         public Course Course { get; set; } = null!;

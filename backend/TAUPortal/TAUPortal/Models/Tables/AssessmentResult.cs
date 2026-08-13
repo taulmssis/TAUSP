@@ -1,4 +1,6 @@
-﻿namespace TAUPortal.Models.Tables
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace TAUPortal.Models.Tables
 {
     public class AssessmentResult
     {
@@ -8,6 +10,7 @@
 
         public int EnrollmentID { get; set; }
 
+        [Range(typeof(decimal), "0.0", "100.0")]
         public decimal Score { get; set; }
 
         public Assessment Assessment { get; set; } = null!;

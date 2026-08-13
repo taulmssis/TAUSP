@@ -1,7 +1,8 @@
-﻿using TAUPortal.Models.Enums;
+﻿using TAUPortal.Models.Common;
+using TAUPortal.Models.Enums;
 namespace TAUPortal.Models.Tables
 {
-    public class Enrollment
+    public class Enrollment : IHasUpdatedAt
     {
         public int ID { get; set; }
 
@@ -13,6 +14,8 @@ namespace TAUPortal.Models.Tables
 
         public DateOnly EnrollDate { get; set; }
 
+        public DateTime UpdatedAt { get; set; }
+
         public int AttemptNo { get; set; }
 
         public Student Student { get; set; } = null!;
@@ -21,7 +24,7 @@ namespace TAUPortal.Models.Tables
 
         public ICollection<AssessmentResult> AssessmentResults { get; set; } = new List<AssessmentResult>();
 
-        public SectionGrade? SectionGrade { get; set; } = null!;
+        public SectionGrade? SectionGrade { get; set; }
 
         public ICollection<StudentSubmission> Submissions { get; set; } = new List<StudentSubmission>(); 
     }
