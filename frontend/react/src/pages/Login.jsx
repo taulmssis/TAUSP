@@ -1,44 +1,34 @@
+//GITHUB PREV VERSION
+
 import React, { useState } from 'react';
 
 export default function Login({ setActivePage, setUserRole }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
-  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
     setErrorMsg('');
-    setLoading(true);
 
-    try {
-      const response = await fetch('http://localhost:5000/api/Auth/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ username, password })
-      });
+    const cleanUsername = username.trim().toLowerCase();
+    const defaultPassword = 'tau';
 
-      const data = await response.json();
+    // 1. Password Verification
+    if (password !== defaultPassword) {
+      setErrorMsg('Invalid password. Please try again.');
+      return;
+    }
 
-      if (!response.ok) {
-        setErrorMsg(data.message || 'Login failed. Invalid credentials.');
-        setLoading(false);
-        return;
-      }
-
-      if (data.token) {
-        localStorage.setItem('token', data.token);
-      }
-
+    // 2. Role-based Routing based on Username Prefix
+    if (cleanUsername.startsWith('u')) {
       if (setUserRole) setUserRole('student');
       setActivePage('home');
-
-    } catch (error) {
-      setErrorMsg('Server connection failed. Is the backend server running?');
-    } finally {
-      setLoading(false);
+    } else if (cleanUsername.startsWith('t')) {
+      if (setUserRole) setUserRole('teacher');
+      setActivePage('MyCoursesT');
+    } else {
+      setErrorMsg('Invalid username format.');
     }
   };
 
@@ -98,16 +88,18 @@ export default function Login({ setActivePage, setUserRole }) {
               onInvalid={(e) => e.target.setCustomValidity('Please fill out this field.')}
               required
             />
-            
-            <input 
-              type="submit" 
-              value={loading ? "Logging in..." : "Login"} 
-              disabled={loading}
-            />
+            <input type="submit" value="Login" />
           </form>
 
+
           <div className="footer-link">
-            <a href="https://youtu.be/_cb0KAHdP4E?si=PVsCIF3HNCKm8QmU" target="_blank" rel="noreferrer">
+            <a 
+              href="#" 
+              onClick={(e) => {
+                e.preventDefault();
+                setActivePage('ForgotPass');
+              }}
+            >
               Forgot password?
             </a>
           </div>
