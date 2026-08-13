@@ -5,23 +5,13 @@ namespace TAUPortal.Models.Tables
     {
         public int ID {  get; set; }
 
-        public required string FirstName { get; set; }
-
-        public required string LastName { get; set; }
-
-        public required string FatherName { get; set; }
-
-        public required string Username { get; set; }
-
         public int RoleID { get; set; }
 
-        public DateOnly BirthDate { get; set; }
+        public required string Username { get; set; }
 
         public required string PasswordHash { get; set; }
 
         public required string Email { get; set; }
-
-        public string? Phone {  get; set; }
 
         public bool IsActive { get; set; }
 
@@ -31,6 +21,10 @@ namespace TAUPortal.Models.Tables
 
         public Role Role { get; set; } = null!;
 
+        public int PersonID { get; set; }
+        
+        public Person Person { get; set; } = null!;
+        
         public Student? Student { get; set; }
 
         public Instructor? Instructor { get; set; }

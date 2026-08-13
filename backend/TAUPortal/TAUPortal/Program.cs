@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using TAUPortal.Data;
 using TAUPortal.Interfaces;
 using TAUPortal.Services;
 
@@ -8,6 +10,11 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 
 builder.Services.AddOpenApi();
+
+builder.Services.AddDbContext<TAUPortalDbContext>(options =>
+    options.UseNpgsql(
+        builder.Configuration.GetConnectionString("TAUSP")
+    ));
 
 builder.Services.AddScoped<IStudentService, StudentService>();
 

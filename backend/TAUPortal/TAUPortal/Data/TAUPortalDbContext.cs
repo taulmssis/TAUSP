@@ -12,6 +12,7 @@ namespace TAUPortal.Data
         {
         }
         // Tables 
+        public DbSet<Person> People { get; set; }
         public DbSet<User> Users { get; set; }
         public DbSet<Role> Roles { get; set; }
         public DbSet<Student> Students { get; set; }
@@ -96,6 +97,12 @@ namespace TAUPortal.Data
             // Relationships
 
             modelBuilder.Entity<User>()
+                .HasOne(u => u.Person)
+                .WithOne()
+                .HasForeignKey<User>(u => u.PersonID)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<User>()
                 .HasOne(u => u.Role)
                 .WithMany(r => r.Users)
                 .HasForeignKey(u => u.RoleID)
@@ -103,7 +110,7 @@ namespace TAUPortal.Data
 
             modelBuilder.Entity<Student>()
                 .HasOne(s => s.User)
-                .WithOne()
+                .WithOne(u => u.Student)
                 .HasForeignKey<Student>(s => s.UserID)
                 .OnDelete(DeleteBehavior.Restrict);
 
@@ -115,7 +122,7 @@ namespace TAUPortal.Data
 
             modelBuilder.Entity<Instructor>()
                 .HasOne(i => i.User)
-                .WithOne()
+                .WithOne(u => u.Instructor)
                 .HasForeignKey<Instructor>(i => i.UserID)
                 .OnDelete(DeleteBehavior.Restrict);
 
@@ -397,16 +404,20 @@ namespace TAUPortal.Data
             modelBuilder.Entity<Assessment>()
                 .Property(a => a.Weight)
                 .HasPrecision(5, 2);
-
+            /* (Max Points Modelde commentlenib (men elememisem))
             modelBuilder.Entity<Assessment>()
                 .Property(a => a.MaxPoints)
                 .HasPrecision(5, 2);
-
+            */
             modelBuilder.Entity<AssessmentResult>()
                 .Property(ar => ar.Score)
                 .HasPrecision(5, 2);
 
             // Enums
+
+            modelBuilder.Entity<Person>()
+                .Property(p => p.Gender)
+                .HasConversion<string>();
 
             modelBuilder.Entity<SectionMeeting>()
                 .Property(sm => sm.DayOfWeek)
