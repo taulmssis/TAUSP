@@ -15,12 +15,14 @@ import CalendarPage from './pages/CalendarPage';
 import AcademicRecordPage from './pages/AcademicRecordPage';
 import NotificationsPage from './pages/NotificationsPage';
 import ForgotPass from './pages/ForgotPass';
+import Example1Page from './pages/Example1Page';
 
 
 
 export default function App() {
   const [activePage, setActivePage] = useState('login');
   const [userRole, setUserRole] = useState('student');
+  const [selectedAssignment, setSelectedAssignment] = useState(null);
 
   if (activePage === 'login') {
     return <Login setActivePage={setActivePage} setUserRole={setUserRole}/>;
@@ -47,6 +49,14 @@ export default function App() {
 
         {activePage === 'ChangePassword' && (
           <ChangePasswordPage setActivePage={setActivePage} />
+        )}
+
+
+        {activePage === 'example1' && (
+          <Example1Page 
+            setActivePage={setActivePage} 
+            setSelectedAssignment={setSelectedAssignment} 
+          />
         )}
 
         {activePage === 'PersonalInfo' && <PersonalInfo />}

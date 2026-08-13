@@ -12,19 +12,28 @@ function CourseCard({ title, dept, color }) {
   );
 }
 
-export default function DashboardPage() {
+export default function DashboardPage({ setActivePage }) {
   return (
     <>
       <main className="main-content">
         <div className="greeting">
           <h2>Hi, NAME!</h2>
         </div>
-
         <section className="courses-container">
           <h3>Course overview</h3>
           <div className="course-grid">
-            <CourseCard title="Example 1" dept="Department Name" color="gray" />
-            <CourseCard title="Example 2" dept="Department Name" color="purple" />
+            <CourseCard 
+              title="Example 1" 
+              dept="Department Name" 
+              color="gray" 
+              onClick={() => setActivePage && setActivePage('example1')}
+            />
+            <CourseCard 
+              title="Example 2" 
+              dept="Department Name" 
+              color="purple" 
+              onClick={() => setActivePage && setActivePage('my-courses')}
+            />
           </div>
         </section>
       </main>
