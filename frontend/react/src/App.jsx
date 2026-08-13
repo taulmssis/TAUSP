@@ -16,8 +16,6 @@ import MyCoursesPage from './pages/MyCoursesPage';
 import CalendarPage from './pages/CalendarPage';
 import AcademicRecordPage from './pages/AcademicRecordPage';
 
-//TEACHER
-import HomePageT from './pages/HomePageT';
 
 
 export default function App() {
@@ -32,11 +30,6 @@ export default function App() {
     <div className="app-container">
       <Topbar setActivePage={setActivePage} userRole={userRole} />
 
-      {activePage === 'dashboard' && (
-        <div className="dashboard-header">
-          <h1>Dashboard</h1>
-        </div>
-      )}
 
       <div className={activePage === 'dashboard' ? 'dashboard-layout' : 'layout'}>
         <Sidebar activePage={activePage} setActivePage={setActivePage} />
@@ -56,7 +49,7 @@ export default function App() {
         {activePage === 'PersonalInfo' && <PersonalInfo />}
         {activePage === 'advisor' && <AdvisorPage/>}
         {activePage === 'enrollment' && <EnrollmentPage/>}
-        {activePage === 'MyCourses' && <MyCoursesPage/>}
+        {activePage === 'my-courses' && <MyCoursesPage/>}
         {activePage === 'Calendar' && <CalendarPage/>}
         {activePage === 'AcademicRecord' && <AcademicRecordPage/>}
       </div>

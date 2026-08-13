@@ -433,11 +433,6 @@ namespace TAUPortal.Data
                 .HasConversion<string>();
 
             // Timestamps
-
-            modelBuilder.Entity<User>()
-                .Property(u => u.CreatedAt)
-                .HasDefaultValueSql("CURRENT_TIMESTAMP");
-
             modelBuilder.Entity<Enrollment>()
                 .Property(s => s.EnrollDate)
                 .HasDefaultValueSql("CURRENT_DATE");

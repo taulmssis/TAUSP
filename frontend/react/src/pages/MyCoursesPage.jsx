@@ -51,10 +51,6 @@ export default function MyCoursesPage() {
 
   return (
     <div className="content">
-      <div className="welcome">
-        <h1>My Courses</h1>
-        <p>View your active course performance, current grades, and upcoming deadlines.</p>
-      </div>
 
       {/* CUSTOM STYLED DROPDOWN */}
       <div className="course-filters" style={{ position: 'relative', width: '320px', marginBottom: '20px' }}>

@@ -61,10 +61,6 @@ export default function CalendarPage() {
 
   return (
     <div className="content">
-      <div className="welcome">
-        <h1>Academic Calendar</h1>
-        <p>Monthly view of your classes, assignment deadlines, and exam dates.</p>
-      </div>
 
       <div className="info-section" style={{ background: '#fff', borderRadius: '8px', padding: '24px' }}>
         

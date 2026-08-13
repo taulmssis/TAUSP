@@ -26,10 +26,6 @@ export default function SupportPage() {
   return (
     <main className="content">
       <section className="support-container">
-        <div className="support-header">
-          <h1>Support Center</h1>
-          <p>Have a question or running into an issue? We're here to help.</p>
-        </div>
 
         {submitted && (
           <div className="alert-success">

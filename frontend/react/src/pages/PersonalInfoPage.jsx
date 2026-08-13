@@ -12,7 +12,7 @@ export default function PersonalInfo() {
 
                 <img
                     className="profile-photo"
-                    src="/src/assets/profile-large.jpg"
+                    src="/public/assets/profile.jpeg"
                     alt="Profile"
                 />
 
