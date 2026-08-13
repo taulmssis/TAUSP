@@ -10,7 +10,7 @@
 
         public decimal TAUCredits { get; set; }
 
-        public decimal ECTSredits { get; set; }
+        public decimal ECTSCredits { get; set; }
 
         public Department Department { get; set; } = null!;
         public ICollection<CoursePre> Prerequisites { get; set; } = new List<CoursePre>();
