@@ -157,10 +157,6 @@ export default function RegistrationPage() {
       {/* HEADER SECTION: Available Credits Bar */}
       <section className="widget-box" style={{ background: '#f6eff7', borderLeft: '4px solid #645067' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-          <div>
-            <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#333' }}>Course Registration</h3>
-            <p style={{ margin: 0, fontSize: '0.85rem', color: '#666' }}>Add courses for the upcoming semester.</p>
-          </div>
           
           {/* Credit Indicators */}
           <div style={{ display: 'flex', gap: '20px', background: '#fff', padding: '10px 16px', borderRadius: '6px', border: '1px solid #e0e0e0' }}>
