@@ -16,6 +16,7 @@ builder.Services.AddDbContext<TAUPortalDbContext>(options =>
         builder.Configuration.GetConnectionString("TAUSP")
     ));
 
+builder.Services.AddScoped<IPersonService, PersonService>();
 builder.Services.AddScoped<IStudentService, StudentService>();
 
 var app = builder.Build();
