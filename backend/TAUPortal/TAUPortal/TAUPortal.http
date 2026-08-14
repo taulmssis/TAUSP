@@ -5,7 +5,7 @@ GET {{host}}/api/people
 
 ###
 
-GET {{host}}/api/students/1
+GET {{host}}/api/students/
 
 ###
 
@@ -13,7 +13,7 @@ POST {{host}}/api/students/create-student
 Content-Type: application/json
 
 {
-  "personId": 2,
+  "personId": 3,
   "admissionDate": "2024-09-01",
   "departmentId": 2,
   "residency": "QAX",
@@ -26,12 +26,12 @@ POST {{host}}/api/people/create-person
 Content-Type: application/json
 
 {
-    "firstName": "Hesenbey",
-    "lastName": "Hemidov",
-    "fatherName": "Seyfullah",
-    "birthDate": "2007-03-08",
-    "phone": "+994501234567",
-    "gender": "Male"
+    "firstName": "Umai",
+    "lastName": "Gukay",
+    "fatherName": "Min",
+    "birthDate": "2006-05-29",
+    "phone": "+994511234567",
+    "gender": "Female"
 }
 
 

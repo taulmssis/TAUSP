@@ -11,7 +11,7 @@ export default function ProfilePage({ activePage, setActivePage }) {
   useEffect(() => {
     async function loadStudentProfile() {
       try {
-        const response = await fetch("/api/students/1");
+        const response = await fetch("/api/students/2");
 
         if (!response.ok) {
           throw new Error(`HTTP error: ${response.status}`);
@@ -36,8 +36,8 @@ export default function ProfilePage({ activePage, setActivePage }) {
     : "Walter White";
 
   const email = student
-    ? `${student.firstName}.${student.lastName}@tau.edu.az`.toLowerCase()
-    : "name.surname@tau.edu.az";
+    ? `${student.firstName}.${student.lastName}@student.tau.edu.az`.toLowerCase()
+    : "name.surname@student.tau.edu.az";
 
   return (
     <main className="content profile-content">
