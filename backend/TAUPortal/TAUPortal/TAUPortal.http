@@ -5,7 +5,7 @@ GET {{host}}/api/people
 
 ###
 
-GET {{host}}/api/students
+GET {{host}}/api/students/1
 
 ###
 

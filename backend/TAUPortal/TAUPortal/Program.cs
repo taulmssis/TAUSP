@@ -20,6 +20,7 @@ builder.Services.AddDbContext<TAUPortalDbContext>(options =>
 
 builder.Services.AddScoped<IPersonService, PersonService>();
 builder.Services.AddScoped<IStudentService, StudentService>();
+builder.Services.AddScoped<IInstructorService, InstructorService>();
 
 builder.Services.AddCors(options =>
 {

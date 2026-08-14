@@ -25,3 +25,30 @@ if (toggle) {
     });
 
 }
+
+// hesenbeyy: Load student profile
+async function loadStudentProfile() {
+
+    try {
+
+        const response = await fetch(
+            "http://localhost:5056/api/students/1"
+        );
+
+        if (!response.ok) {
+            throw new Error(`HTTP error: ${response.status}`);
+        }
+
+        const student = await response.json();
+
+        console.log(student);
+
+    } catch (error) {
+
+        console.error("Failed to load student:", error);
+
+    }
+
+}
+
+loadStudentProfile();
