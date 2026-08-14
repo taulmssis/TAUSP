@@ -11,7 +11,7 @@ export default function ProfilePage({ activePage, setActivePage }) {
   useEffect(() => {
     async function loadStudentProfile() {
       try {
-        const response = await fetch("/api/students/2");
+        const response = await fetch("/api/students/3");
 
         if (!response.ok) {
           throw new Error(`HTTP error: ${response.status}`);

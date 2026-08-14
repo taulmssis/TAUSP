@@ -26,12 +26,12 @@ POST {{host}}/api/people/create-person
 Content-Type: application/json
 
 {
-    "firstName": "Umai",
-    "lastName": "Gukay",
-    "fatherName": "Min",
-    "birthDate": "2006-05-29",
+    "firstName": "Ferhad",
+    "lastName": "Seferli",
+    "fatherName": "Elxan",
+    "birthDate": "2007-07-04",
     "phone": "+994511234567",
-    "gender": "Female"
+    "gender": "Male"
 }
 
 
