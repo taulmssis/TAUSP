@@ -4,7 +4,7 @@ export default function Login({ setActivePage, setUserRole }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
-  const [isLoading, setIsLoading] = useState(false); // Helps disable button while waiting
+  const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -12,7 +12,7 @@ export default function Login({ setActivePage, setUserRole }) {
     setIsLoading(true);
 
     try {
-      // 1. Send request to backend server
+      // Send request to backend server
       const response = await fetch('http://localhost:5000/api/login', {
         method: 'POST',
         headers: {
@@ -26,7 +26,7 @@ export default function Login({ setActivePage, setUserRole }) {
 
       const data = await response.json();
 
-      // 2. Handle Backend Response
+      // Handle Backend Response
       if (!response.ok) {
         // Backend sent an error status (e.g. 400, 401, 500)
         setErrorMsg(data.message || 'Invalid username or password.');
@@ -34,7 +34,7 @@ export default function Login({ setActivePage, setUserRole }) {
         return;
       }
 
-      // 3. Process Success Data from Backend
+      // |Process Success Data from Backend
       // Save token if backend uses JWT authentication
       if (data.token) {
         localStorage.setItem('token', data.token);
