@@ -1,5 +1,4 @@
-﻿/*  Komp sonmeden pushlamaliyam
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using TAUPortal.Data;
 using TAUPortal.Dtos;
 using TAUPortal.Dtos.Instructor;
@@ -66,7 +65,6 @@ namespace TAUPortal.Services
             var instructor = new Instructor
             {
                 PersonID = request.PersonId,
-                DepartmentID = request.DepartmentId
             };
 
             _context.Instructors.Add(instructor);
@@ -156,4 +154,3 @@ namespace TAUPortal.Services
         }
     }
 }
-*/
