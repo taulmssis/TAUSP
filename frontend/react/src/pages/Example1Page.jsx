@@ -167,39 +167,33 @@ export default function Example1({ setActivePage, setSelectedAssignment }) {
         </div>
 
         {/* RIGHT SIDEBAR WIDGETS */}
-        <aside style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          
-          {/* SEARCH FORUMS WIDGET */}
-          <div style={{ background: '#fff', border: '1px solid #e0e0e0', borderRadius: '8px', padding: '16px' }}>
-            <h5 style={{ margin: '0 0 10px 0', color: '#333', fontSize: '0.95rem' }}>Search forums</h5>
-            <div style={{ display: 'flex', gap: '4px' }}>
-              <input 
-                type="text" 
-                placeholder="Search" 
-                style={{ width: '100%', padding: '6px 10px', border: '1px solid #ccc', borderRadius: '4px', fontSize: '0.85rem' }}
-              />
-              <button type="button" style={{ background: '#f8f9fa', border: '1px solid #ccc', padding: '6px 10px', borderRadius: '4px' }}>
-                <i className="fa-solid fa-magnifying-glass" style={{ fontSize: '0.8rem', color: '#555' }}></i>
-              </button>
-            </div>
+        <aside className="right-sidebar">
+        <div className="widget-box">
+          <h4>Announcements</h4>
+          <div className="widget-content">
+            <p><strong>Dear Users,</strong></p>
+            <p>The website is in maintenance.</p>
+            <p>Best regards,<br/>Frontend Team</p>
           </div>
+        </div>
 
-          {/* LATEST ANNOUNCEMENTS */}
-          <div style={{ background: '#fff', border: '1px solid #e0e0e0', borderRadius: '8px', padding: '16px' }}>
-            <h5 style={{ margin: '0 0 10px 0', color: '#333', fontSize: '0.95rem' }}>Latest announcements</h5>
-            <p style={{ margin: 0, fontSize: '0.85rem', color: '#777' }}>(No announcements have been posted yet.)</p>
+        <div className="widget-box">
+          <h4>Upcoming events</h4>
+          <div className="widget-content">
+            <p className="muted-text">The awakening of the Backend</p>
+            <a 
+              href="#" 
+              className="link-red" 
+              onClick={(e) => {
+                e.preventDefault();
+                if (setActivePage) setActivePage('Calendar');
+              }}
+            >
+              Go to calendar...
+            </a> 
           </div>
-
-          {/* UPCOMING EVENTS */}
-          <div style={{ background: '#fff', border: '1px solid #e0e0e0', borderRadius: '8px', padding: '16px' }}>
-            <h5 style={{ margin: '0 0 10px 0', color: '#333', fontSize: '0.95rem' }}>Upcoming events</h5>
-            <div style={{ fontSize: '0.85rem', color: '#555' }}>
-              <p style={{ margin: '0 0 6px 0' }}>Homework 1 Due</p>
-              <span style={{ fontSize: '0.78rem', color: '#ba122b', fontWeight: '600' }}>Monday, 19 October, 23:59</span>
-            </div>
-          </div>
-
-        </aside>
+        </div>
+      </aside>
 
       </div>
     </div>

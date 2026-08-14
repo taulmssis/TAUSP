@@ -1,8 +1,12 @@
 import React from 'react';
 
-function CourseCard({ title, dept, color }) {
+function CourseCard({ title, dept, color, onClick }) {
   return (
-    <div className="course-card">
+    <div 
+      className="course-card"
+      onClick={onClick}
+      style={{ cursor: 'pointer' , userSelect: 'none'}}
+    >
       <div className={`card-banner banner-${color}`}></div>
       <div className="card-body">
         <span className="course-title">{title}</span>
@@ -19,6 +23,7 @@ export default function DashboardPage({ setActivePage }) {
         <div className="greeting">
           <h2>Hi, NAME!</h2>
         </div>
+
         <section className="courses-container">
           <h3>Course overview</h3>
           <div className="course-grid">
@@ -43,7 +48,7 @@ export default function DashboardPage({ setActivePage }) {
           <h4>Announcements</h4>
           <div className="widget-content">
             <p><strong>Dear Users,</strong></p>
-            <p>The website is in maintenance.</p>
+            <p>The website is under maintenance.</p>
             <p>Best regards,<br/>Frontend Team</p>
           </div>
         </div>
@@ -52,7 +57,16 @@ export default function DashboardPage({ setActivePage }) {
           <h4>Upcoming events</h4>
           <div className="widget-content">
             <p className="muted-text">The awakening of the Backend</p>
-            <a href="#" className="link-red" onClick={(e) => e.preventDefault()}>Go to calendar...</a>
+            <a 
+              href="#" 
+              className="link-red" 
+              onClick={(e) => {
+                e.preventDefault();
+                if (setActivePage) setActivePage('Calendar');
+              }}
+            >
+              Go to calendar...
+            </a>  
           </div>
         </div>
       </aside>

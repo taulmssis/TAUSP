@@ -41,7 +41,6 @@ export default function App() {
         <Sidebar activePage={activePage} setActivePage={setActivePage} />
         
         {activePage === 'home' && <HomePage />}
-        {activePage === 'dashboard' && <DashboardPage />}
         
         {activePage === 'profile' && (
           <ProfilePage setActivePage={setActivePage} />
@@ -59,15 +58,21 @@ export default function App() {
           />
         )}
 
+      {/* PASS setActivePage HERE */}
+        {activePage === 'dashboard' && <DashboardPage setActivePage={setActivePage} />}
+        {activePage === 'my-courses' && <MyCoursesPage setActivePage={setActivePage} />}
+        
+        {/* CALENDAR PAGE ROUTE */}
+        {activePage === 'Calendar' && <CalendarPage setActivePage={setActivePage} />}
+
+
         {activePage === 'PersonalInfo' && <PersonalInfo />}
         {activePage === 'advisor' && <AdvisorPage/>}
-        {activePage === 'my-courses' && <MyCoursesPage/>}
-        {activePage === 'Calendar' && <CalendarPage/>}
         {activePage === 'AcademicRecord' && <AcademicRecordPage/>}
         {activePage === 'Notifications' && <NotificationsPage/>}
         {activePage === 'ForgotPass' && <ForgotPass setActivePage={setActivePage} />}
 
       </div>
     </div>
-  );s
+  );
 }
