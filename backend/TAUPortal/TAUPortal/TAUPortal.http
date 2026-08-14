@@ -1,6 +1,41 @@
-@TAUPortal_HostAddress = http://localhost:5056
+@host = http://localhost:5056
 ### 
 
-GET {{TAUPortal_HostAddress}}/api/people
+GET {{host}}/api/people
 
 ###
+
+GET {{host}}/api/students
+
+###
+
+POST {{host}}/api/students/create-student
+Content-Type: application/json
+
+{
+  "personId": 2,
+  "admissionDate": "2024-09-01",
+  "departmentId": 2,
+  "residency": "QAX",
+  "currentCGPA": 0
+}
+
+###
+
+POST {{host}}/api/people/create-person
+Content-Type: application/json
+
+{
+    "firstName": "Hesenbey",
+    "lastName": "Hemidov",
+    "fatherName": "Seyfullah",
+    "birthDate": "2007-03-08",
+    "phone": "+994501234567",
+    "gender": "Male"
+}
+
+
+###
+
+GET {{host}}/api/departments
+

@@ -12,7 +12,7 @@
         string? Phone,
         DateOnly BirthDate,
         DateOnly AdmissionDate,
-        string? Residency,              // questionable // ibo: agree
+        string? Residency,              // hesenbey: questionable // ibo: agree
         string DepartmentName,
         decimal? CurrentCGPA
     );

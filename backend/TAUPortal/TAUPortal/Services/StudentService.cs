@@ -33,7 +33,7 @@ namespace TAUPortal.Services
 
         public async Task<StudentDetailsDto?> GetStudentByIdAsync(int studentId)
         {
-            var student = await _context.Students.Include(s => s.Person).Include(s => s.Department).FirstOrDefaultAsync(s => s.ID == studentId);
+            /* var student = await _context.Students.Include(s => s.Person).Include(s => s.Department).FirstOrDefaultAsync(s => s.ID == studentId);
 
             if (student == null) 
                 return null;
@@ -49,6 +49,22 @@ namespace TAUPortal.Services
                 student.Residency,
                 student.Department.DepartmentName,
                 student.CurrentCGPA);
+        }*/
+
+            return await _context.Students
+            .Where(s => s.ID == studentId)
+                .Select(s => new StudentDetailsDto(
+                    s.ID,
+                    s.Person.FirstName,
+                    s.Person.LastName,
+                    s.Person.FatherName,
+                    s.Person.Phone,
+                    s.Person.BirthDate,
+                    s.AdmissionDate,
+                    s.Residency,
+                    s.Department.DepartmentName,
+                    s.CurrentCGPA))
+                .FirstOrDefaultAsync();
         }
 
         public async Task<StudentDetailsDto?> CreateStudentAsync(StudentCreateDto request)
