@@ -70,7 +70,7 @@ export default function Topbar({ setActivePage }) {
   return (
     <header className="topbar" ref={topbarRef}>
 
-      {/* LEFT SIDE */}
+      {/* LEFT SIDE: Logo redirects to Home */}
       <div className="topbar-left">
         <a
           href="#"
@@ -87,10 +87,10 @@ export default function Topbar({ setActivePage }) {
         </a>
       </div>
 
-      {/* RIGHT SIDE */}
+      {/* RIGHT SIDE: Notifications and Profile Dropdowns */}
       <div className="topbar-right">
 
-        {/* Notifications */}
+        {/* Notification Dropdown */}
         <div className="dropdown notification-dropdown">
 
           <i
