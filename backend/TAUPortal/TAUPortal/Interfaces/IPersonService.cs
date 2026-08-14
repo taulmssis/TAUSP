@@ -1,15 +1,15 @@
 ﻿using TAUPortal.Models.Tables;
-using TAUPortal.Dtos;
 using TAUPortal.Models.Common;
+using TAUPortal.Dtos.Person;
 
-namespace TAUPortal.Interfaces
+namespace TAUPortal.Interfaces //Interface for Person Service
 {
     public interface IPersonService
     {
-        Task<List<Person>> GetPeopleAsync();
-        Task<Person?> GetPersonByIdAsync(int id);
-        Task<Person?> UpdatePersonByIdAsync(int id, PersonUpdateDto person);
-        Task<Person?> CreatePersonAsync(PersonCreateDto request);
-        Task<ServiceResult<Person>> DeletePersonByIdAsync(int id);
+        Task<List<PersonDetailsDto>> GetPeopleAsync();
+        Task<PersonDetailsDto?> GetPersonByIdAsync(int id);
+        Task<PersonDetailsDto?> UpdatePersonByIdAsync(int id, PersonUpdateDto person);
+        Task<PersonDetailsDto?> CreatePersonAsync(PersonCreateDto request);
+        Task<ServiceResult<PersonDetailsDto>> DeletePersonByIdAsync(int id);
     }
 }

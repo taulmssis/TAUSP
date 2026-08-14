@@ -2,8 +2,8 @@
 using TAUPortal.Data;
 using TAUPortal.Models.Tables;
 using Microsoft.EntityFrameworkCore;
-using TAUPortal.Dtos;
 using TAUPortal.Models.Common;
+using TAUPortal.Dtos.Person;
 
 namespace TAUPortal.Services
 {
@@ -15,15 +15,18 @@ namespace TAUPortal.Services
             _context = context;
         }
 
-        public async Task<List<Person>> GetPeopleAsync()
+        public async Task<List<PersonDetailsDto>> GetPeopleAsync()
         {
-            return await _context.People.ToListAsync();
+            return await _context.People.Select(p => new PersonDetailsDto(p.ID, p.FirstName, p.LastName, p.FatherName, p.BirthDate, p.Phone, p.Gender)).ToListAsync();
         }
-        public async Task<Person?> GetPersonByIdAsync(int id)
+        public async Task<PersonDetailsDto?> GetPersonByIdAsync(int id)
         {
-            return await _context.People.FirstOrDefaultAsync(p => p.ID == id);
+            var person = await _context.People.FirstOrDefaultAsync(p => p.ID == id);
+            if (person == null)
+                return null;
+            return new PersonDetailsDto(person.ID, person.FirstName, person.LastName, person.FatherName, person.BirthDate, person.Phone, person.Gender);
         }
-        public async Task<Person?> UpdatePersonByIdAsync(int id, PersonUpdateDto request)
+        public async Task<PersonDetailsDto?> UpdatePersonByIdAsync(int id, PersonUpdateDto request)
         {
             var person = await _context.People.FirstOrDefaultAsync(p => p.ID == id);
 
@@ -50,11 +53,11 @@ namespace TAUPortal.Services
 
             await _context.SaveChangesAsync();
 
-            return person;
+            return new PersonDetailsDto(person.ID, person.FirstName, person.LastName, person.FatherName, person.BirthDate, person.Phone, person.Gender);
 
         }
 
-        public async Task<Person?> CreatePersonAsync(PersonCreateDto request){
+        public async Task<PersonDetailsDto?> CreatePersonAsync(PersonCreateDto request){
             var person = new Person {
                 FirstName = request.FirstName,
                 LastName = request.LastName,
@@ -66,22 +69,25 @@ namespace TAUPortal.Services
 
             _context.People.Add(person);
             await _context.SaveChangesAsync();
-            return person;
+            return new PersonDetailsDto(person.ID, person.FirstName, person.LastName, person.FatherName, person.BirthDate, person.Phone, person.Gender);
         }
 
-        public async Task<ServiceResult<Person>> DeletePersonByIdAsync(int id)
+        public async Task<ServiceResult<PersonDetailsDto>> DeletePersonByIdAsync(int id)
         {
             var person = await _context.People.FirstOrDefaultAsync(p => p.ID == id);
             
             if (person == null)
             {
-                return new ServiceResult<Person> { Success = false , ErrorMessage = "Person not found"};
+                return new ServiceResult<PersonDetailsDto> { Success = false , ErrorMessage = "Person not found"};
             }
+
+            var personDetails = new PersonDetailsDto(person.ID, person.FirstName, person.LastName, person.FatherName, person.BirthDate, person.Phone, person.Gender);
 
             _context.People.Remove(person);
             await _context.SaveChangesAsync();
 
-            return new ServiceResult<Person> { Success = true, Data = person };
+            return new ServiceResult<PersonDetailsDto> { Success = true, Data = personDetails
+        };
         }
 
     }

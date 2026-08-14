@@ -1,15 +1,14 @@
-﻿namespace TAUPortal.Dtos
+﻿namespace TAUPortal.Dtos.Student
 {
     public record StudentDetailsDto( 
 
         // DTO Model for Student 
-
-        int StudentId, //auto generate ??
+        int StudentId,
         string FirstName,
         string LastName,
         string FatherName,
-        string Username,
-        string Email,
+    //  string? Username,
+    //  string? Email,
         string? Phone,
         DateOnly BirthDate,
         DateOnly AdmissionDate,

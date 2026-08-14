@@ -1,5 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
-using TAUPortal.Dtos;
+using TAUPortal.Dtos.Person;
 using TAUPortal.Interfaces;
 
 namespace TAUPortal.Controllers
@@ -44,7 +44,7 @@ namespace TAUPortal.Controllers
 
             return CreatedAtAction(
                 nameof(GetPersonById),
-                new { id = person.ID }, //yasil dalgali xettlere fikir vermeyin validationlari yazandan sonra isine baxacam
+                new { id = person.PersonId }, //yasil dalgali xettlere fikir vermeyin validationlari yazandan sonra isine baxacam
                 person
             );
         }

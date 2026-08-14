@@ -1,6 +1,6 @@
 ﻿using TAUPortal.Models.Enums;
 
-namespace TAUPortal.Dtos
+namespace TAUPortal.Dtos.Person
 {
     public record PersonUpdateDto(
         string? FirstName,

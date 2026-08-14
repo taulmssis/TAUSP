@@ -2,7 +2,7 @@
 using System.ComponentModel.DataAnnotations;
 using TAUPortal.Models.Enums;
 
-namespace TAUPortal.Dtos
+namespace TAUPortal.Dtos.Person
 {
     public record PersonCreateDto(
         [Required] [StringLength(20, MinimumLength = 3)] string FirstName,
