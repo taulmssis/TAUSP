@@ -1,32 +1,95 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+
+
+// hesenbeyy: ai ile configure eledim, vite.config.js fileindan host addressinizi ozunuze uygun qoya bilersiniz
 
 export default function ProfilePage({ activePage, setActivePage }) {
+  const [student, setStudent] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    async function loadStudentProfile() {
+      try {
+        const response = await fetch("/api/students/1");
+
+        if (!response.ok) {
+          throw new Error(`HTTP error: ${response.status}`);
+        }
+
+        const data = await response.json();
+        setStudent(data);
+
+      } catch (err) {
+        console.error("Failed to load student:", err);
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadStudentProfile();
+  }, []);
+
+  const fullName = student
+    ? `${student.firstName} ${student.lastName}`
+    : "Walter White";
+
+  const email = student
+    ? `${student.firstName}.${student.lastName}@tau.edu.az`.toLowerCase()
+    : "name.surname@tau.edu.az";
+
   return (
     <main className="content profile-content">
       <section className="profile-header">
-        <img src="/public/assets/profile.jpeg" alt="Profile photo" className="profile-photo" />
+        <img
+          src="/assets/profile.jpeg"
+          alt="Profile photo"
+          className="profile-photo"
+        />
 
         <div className="profile-identity">
-          <h1>Walter White</h1>
-          <p className="student-id">Student ID: 2023000000</p>
+          <h1>{fullName}</h1>
 
           <div className="institution-badges">
             <span className="badge badge-metu">METU</span>
           </div>
 
+          {loading && <p>Loading profile...</p>}
+          {error && (
+            <p className="error-text">
+              Couldn't load profile: {error}
+            </p>
+          )}
+
           <dl className="profile-meta">
-            <div><dt>Program</dt><dd>—</dd></div>
-            <div><dt>Enrollment status</dt><dd>Active</dd></div>
-            <div><dt>Semester</dt><dd>Spring 2026</dd></div>
-            <div><dt>Email</dt><dd>name.surname@tau.edu.az</dd></div>
+            <div>
+              <dt>Program</dt>
+              <dd>{student?.departmentName ?? "—"}</dd>
+            </div>
+
+            <div>
+              <dt>Enrollment status</dt>
+              <dd>Active</dd>
+            </div>
+
+            <div>
+              <dt>Semester</dt>
+              <dd>Spring 2026</dd>
+            </div>
+
+            <div>
+              <dt>Email</dt>
+              <dd>{email}</dd>
+            </div>
           </dl>
         </div>
       </section>
 
       <section className="quick-links">
-        <a 
-          href="#" 
-          className="quick-link" 
+        <a
+          href="#"
+          className="quick-link"
           onClick={(e) => {
             e.preventDefault();
             setActivePage('ChangePassword');
@@ -35,9 +98,8 @@ export default function ProfilePage({ activePage, setActivePage }) {
           <h4>Change Password</h4>
         </a>
 
-        
-        <a 
-          href="#" 
+        <a
+          href="#"
           className="quick-link"
           onClick={(e) => {
             e.preventDefault();
@@ -47,41 +109,38 @@ export default function ProfilePage({ activePage, setActivePage }) {
           <h4>Advisor</h4>
         </a>
 
-
         <a
-            href="#"
-            className="quick-link"
-            onClick={(e) => {
-                e.preventDefault();
-                setActivePage("PersonalInfo");
-            }}
+          href="#"
+          className="quick-link"
+          onClick={(e) => {
+            e.preventDefault();
+            setActivePage("PersonalInfo");
+          }}
         >
-            <h4>Personal Info</h4>
-        </a>
-
-
-        <a
-            href="#"
-            className="quick-link"
-            onClick={(e) => {
-                e.preventDefault();
-                setActivePage("AcademicRecord");
-            }}
-        >
-            <h4>Academic Record</h4>
+          <h4>Personal Info</h4>
         </a>
 
         <a
-            href="#"
-            className="quick-link"
-            onClick={(e) => {
-                e.preventDefault();
-                setActivePage("Calendar");
-            }}
+          href="#"
+          className="quick-link"
+          onClick={(e) => {
+            e.preventDefault();
+            setActivePage("AcademicRecord");
+          }}
         >
-            <h4>Calendar</h4>
+          <h4>Academic Record</h4>
         </a>
 
+        <a
+          href="#"
+          className="quick-link"
+          onClick={(e) => {
+            e.preventDefault();
+            setActivePage("Calendar");
+          }}
+        >
+          <h4>Calendar</h4>
+        </a>
       </section>
     </main>
   );
