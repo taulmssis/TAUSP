@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// HOST ADDRESSINI DEYISMEK UCUN CONFIG 
+// hesenbeyy: HOST ADDRESSINI DEYISMEK UCUN CONFIG 
 
 export default defineConfig({
   plugins: [react()],
@@ -15,4 +15,4 @@ export default defineConfig({
   },
 })
 
-// ozunuze uygun qoyun, localhost ile isleyende
+// hesenbeyy: ozunuze uygun qoyun, localhost ile isleyende
