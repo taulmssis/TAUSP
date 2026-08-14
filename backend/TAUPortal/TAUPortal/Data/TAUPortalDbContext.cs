@@ -12,6 +12,7 @@ namespace TAUPortal.Data
         {
         }
         // Tables 
+        public DbSet<Person> People { get; set; }
         public DbSet<User> Users { get; set; }
         public DbSet<Role> Roles { get; set; }
         public DbSet<Student> Students { get; set; }
@@ -96,15 +97,21 @@ namespace TAUPortal.Data
             // Relationships
 
             modelBuilder.Entity<User>()
+                .HasOne(u => u.Person)
+                .WithOne(p => p.User)
+                .HasForeignKey<User>(u => u.PersonID)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<User>()
                 .HasOne(u => u.Role)
                 .WithMany(r => r.Users)
                 .HasForeignKey(u => u.RoleID)
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<Student>()
-                .HasOne(s => s.User)
-                .WithOne()
-                .HasForeignKey<Student>(s => s.UserID)
+                .HasOne(s => s.Person)
+                .WithOne(p => p.Student)
+                .HasForeignKey<Student>(s => s.PersonID)
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<Student>()
@@ -114,9 +121,9 @@ namespace TAUPortal.Data
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<Instructor>()
-                .HasOne(i => i.User)
-                .WithOne()
-                .HasForeignKey<Instructor>(i => i.UserID)
+                .HasOne(i => i.Person)
+                .WithOne(p => p.Instructor)
+                .HasForeignKey<Instructor>(i => i.PersonID)
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<Instructor>()
@@ -397,16 +404,20 @@ namespace TAUPortal.Data
             modelBuilder.Entity<Assessment>()
                 .Property(a => a.Weight)
                 .HasPrecision(5, 2);
-
+            /* (Max Points Modelde commentlenib (men elememisem))
             modelBuilder.Entity<Assessment>()
                 .Property(a => a.MaxPoints)
                 .HasPrecision(5, 2);
-
+            */
             modelBuilder.Entity<AssessmentResult>()
                 .Property(ar => ar.Score)
                 .HasPrecision(5, 2);
 
             // Enums
+
+            modelBuilder.Entity<Person>()
+                .Property(p => p.Gender)
+                .HasConversion<string>();
 
             modelBuilder.Entity<SectionMeeting>()
                 .Property(sm => sm.DayOfWeek)
