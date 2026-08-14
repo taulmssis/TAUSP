@@ -78,14 +78,14 @@ namespace TAUPortal.Migrations
                 {
                     ID = table.Column<int>(type: "integer", nullable: false)
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    PersonID = table.Column<int>(type: "integer", nullable: false),
                     RoleID = table.Column<int>(type: "integer", nullable: false),
                     Username = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
                     PasswordHash = table.Column<string>(type: "text", nullable: false),
                     Email = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
                     IsActive = table.Column<bool>(type: "boolean", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    PersonID = table.Column<int>(type: "integer", nullable: false)
+                    UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -280,7 +280,7 @@ namespace TAUPortal.Migrations
                 {
                     ID = table.Column<int>(type: "integer", nullable: false)
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                    UserID = table.Column<int>(type: "integer", nullable: false),
+                    PersonID = table.Column<int>(type: "integer", nullable: false),
                     DepartmentID = table.Column<int>(type: "integer", nullable: false)
                 },
                 constraints: table =>
@@ -293,9 +293,9 @@ namespace TAUPortal.Migrations
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "FK_Instructors_Users_UserID",
-                        column: x => x.UserID,
-                        principalTable: "Users",
+                        name: "FK_Instructors_People_PersonID",
+                        column: x => x.PersonID,
+                        principalTable: "People",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Restrict);
                 });
@@ -306,7 +306,7 @@ namespace TAUPortal.Migrations
                 {
                     ID = table.Column<int>(type: "integer", nullable: false)
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                    UserID = table.Column<int>(type: "integer", nullable: false),
+                    PersonID = table.Column<int>(type: "integer", nullable: false),
                     AdmissionDate = table.Column<DateOnly>(type: "date", nullable: false),
                     DepartmentID = table.Column<int>(type: "integer", nullable: false),
                     Residency = table.Column<string>(type: "text", nullable: true),
@@ -322,9 +322,9 @@ namespace TAUPortal.Migrations
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "FK_Students_Users_UserID",
-                        column: x => x.UserID,
-                        principalTable: "Users",
+                        name: "FK_Students_People_PersonID",
+                        column: x => x.PersonID,
+                        principalTable: "People",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Restrict);
                 });
@@ -607,9 +607,9 @@ namespace TAUPortal.Migrations
                 column: "DepartmentID");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Instructors_UserID",
+                name: "IX_Instructors_PersonID",
                 table: "Instructors",
-                column: "UserID",
+                column: "PersonID",
                 unique: true);
 
             migrationBuilder.CreateIndex(
@@ -652,9 +652,9 @@ namespace TAUPortal.Migrations
                 column: "DepartmentID");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Students_UserID",
+                name: "IX_Students_PersonID",
                 table: "Students",
-                column: "UserID",
+                column: "PersonID",
                 unique: true);
 
             migrationBuilder.CreateIndex(
@@ -812,7 +812,13 @@ namespace TAUPortal.Migrations
                 name: "SubmissionFiles");
 
             migrationBuilder.DropTable(
+                name: "Users");
+
+            migrationBuilder.DropTable(
                 name: "StudentSubmissions");
+
+            migrationBuilder.DropTable(
+                name: "Roles");
 
             migrationBuilder.DropTable(
                 name: "Assignments");
@@ -845,13 +851,7 @@ namespace TAUPortal.Migrations
                 name: "Instructors");
 
             migrationBuilder.DropTable(
-                name: "Users");
-
-            migrationBuilder.DropTable(
                 name: "People");
-
-            migrationBuilder.DropTable(
-                name: "Roles");
         }
     }
 }

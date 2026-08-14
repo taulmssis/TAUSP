@@ -12,7 +12,7 @@ using TAUPortal.Data;
 namespace TAUPortal.Migrations
 {
     [DbContext(typeof(TAUPortalDbContext))]
-    [Migration("20260813224707_InitialMigration")]
+    [Migration("20260814003436_InitialMigration")]
     partial class InitialMigration
     {
         /// <inheritdoc />
@@ -403,14 +403,14 @@ namespace TAUPortal.Migrations
                     b.Property<int>("DepartmentID")
                         .HasColumnType("integer");
 
-                    b.Property<int>("UserID")
+                    b.Property<int>("PersonID")
                         .HasColumnType("integer");
 
                     b.HasKey("ID");
 
                     b.HasIndex("DepartmentID");
 
-                    b.HasIndex("UserID")
+                    b.HasIndex("PersonID")
                         .IsUnique();
 
                     b.ToTable("Instructors");
@@ -610,17 +610,17 @@ namespace TAUPortal.Migrations
                     b.Property<int>("DepartmentID")
                         .HasColumnType("integer");
 
+                    b.Property<int>("PersonID")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Residency")
                         .HasColumnType("text");
-
-                    b.Property<int>("UserID")
-                        .HasColumnType("integer");
 
                     b.HasKey("ID");
 
                     b.HasIndex("DepartmentID");
 
-                    b.HasIndex("UserID")
+                    b.HasIndex("PersonID")
                         .IsUnique();
 
                     b.ToTable("Students");
@@ -912,15 +912,15 @@ namespace TAUPortal.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("TAUPortal.Models.Tables.User", "User")
+                    b.HasOne("TAUPortal.Models.Tables.Person", "Person")
                         .WithOne("Instructor")
-                        .HasForeignKey("TAUPortal.Models.Tables.Instructor", "UserID")
+                        .HasForeignKey("TAUPortal.Models.Tables.Instructor", "PersonID")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Department");
 
-                    b.Navigation("User");
+                    b.Navigation("Person");
                 });
 
             modelBuilder.Entity("TAUPortal.Models.Tables.Section", b =>
@@ -980,15 +980,15 @@ namespace TAUPortal.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("TAUPortal.Models.Tables.User", "User")
+                    b.HasOne("TAUPortal.Models.Tables.Person", "Person")
                         .WithOne("Student")
-                        .HasForeignKey("TAUPortal.Models.Tables.Student", "UserID")
+                        .HasForeignKey("TAUPortal.Models.Tables.Student", "PersonID")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Department");
 
-                    b.Navigation("User");
+                    b.Navigation("Person");
                 });
 
             modelBuilder.Entity("TAUPortal.Models.Tables.StudentSubmission", b =>
@@ -1024,7 +1024,7 @@ namespace TAUPortal.Migrations
             modelBuilder.Entity("TAUPortal.Models.Tables.User", b =>
                 {
                     b.HasOne("TAUPortal.Models.Tables.Person", "Person")
-                        .WithOne()
+                        .WithOne("User")
                         .HasForeignKey("TAUPortal.Models.Tables.User", "PersonID")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
@@ -1093,6 +1093,15 @@ namespace TAUPortal.Migrations
                     b.Navigation("Sections");
                 });
 
+            modelBuilder.Entity("TAUPortal.Models.Tables.Person", b =>
+                {
+                    b.Navigation("Instructor");
+
+                    b.Navigation("Student");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("TAUPortal.Models.Tables.Role", b =>
                 {
                     b.Navigation("Users");
@@ -1133,10 +1142,6 @@ namespace TAUPortal.Migrations
             modelBuilder.Entity("TAUPortal.Models.Tables.User", b =>
                 {
                     b.Navigation("Announcements");
-
-                    b.Navigation("Instructor");
-
-                    b.Navigation("Student");
                 });
 #pragma warning restore 612, 618
         }

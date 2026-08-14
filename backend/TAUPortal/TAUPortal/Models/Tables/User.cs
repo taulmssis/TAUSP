@@ -5,6 +5,10 @@ namespace TAUPortal.Models.Tables
     {
         public int ID {  get; set; }
 
+        public int PersonID { get; set; }
+
+        public Person Person { get; set; } = null!;
+
         public int RoleID { get; set; }
 
         public required string Username { get; set; }
@@ -20,14 +24,6 @@ namespace TAUPortal.Models.Tables
         public DateTime UpdatedAt { get; set; }
 
         public Role Role { get; set; } = null!;
-
-        public int PersonID { get; set; }
-        
-        public Person Person { get; set; } = null!;
-        
-        public Student? Student { get; set; }
-
-        public Instructor? Instructor { get; set; }
 
         public ICollection<Announcement> Announcements { get; set; } = new List<Announcement>(); 
 

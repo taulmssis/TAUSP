@@ -4,11 +4,11 @@
     {
         public int ID {  get; set; }
 
-        public int UserID { get; set; } 
+        public int PersonID { get; set; }
+
+        public Person Person { get; set; } = null!;
 
         public int DepartmentID { get; set; }   
-
-        public User User { get; set; } = null!;
 
         public Department Department { get; set; } = null!;
 

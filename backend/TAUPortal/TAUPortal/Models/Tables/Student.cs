@@ -6,7 +6,9 @@ namespace TAUPortal.Models.Tables
     {
         public int ID { get; set; }
 
-        public int UserID {  get; set; }
+        public int PersonID {  get; set; }
+
+        public Person Person { get; set; } = null!;
 
         public DateOnly AdmissionDate { get; set; }
 
@@ -16,8 +18,6 @@ namespace TAUPortal.Models.Tables
 
         [Range(typeof(decimal), "0.00", "4.00")]
         public decimal? CurrentCGPA { get; set; }
-
-        public User User { get; set; } = null!;
 
         public Department Department { get; set; } = null!;
 

@@ -18,5 +18,9 @@ namespace TAUPortal.Models.Tables
 
         public Gender Gender { get; set; }
 
+        public Student? Student { get; set; }
+        public Instructor? Instructor { get; set; }
+        public User? User { get; set; }
+
     }
 }

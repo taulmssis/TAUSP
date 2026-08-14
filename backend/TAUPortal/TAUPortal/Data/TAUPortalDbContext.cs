@@ -98,7 +98,7 @@ namespace TAUPortal.Data
 
             modelBuilder.Entity<User>()
                 .HasOne(u => u.Person)
-                .WithOne()
+                .WithOne(p => p.User)
                 .HasForeignKey<User>(u => u.PersonID)
                 .OnDelete(DeleteBehavior.Restrict);
 
@@ -109,9 +109,9 @@ namespace TAUPortal.Data
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<Student>()
-                .HasOne(s => s.User)
-                .WithOne(u => u.Student)
-                .HasForeignKey<Student>(s => s.UserID)
+                .HasOne(s => s.Person)
+                .WithOne(p => p.Student)
+                .HasForeignKey<Student>(s => s.PersonID)
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<Student>()
@@ -121,9 +121,9 @@ namespace TAUPortal.Data
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<Instructor>()
-                .HasOne(i => i.User)
-                .WithOne(u => u.Instructor)
-                .HasForeignKey<Instructor>(i => i.UserID)
+                .HasOne(i => i.Person)
+                .WithOne(p => p.Instructor)
+                .HasForeignKey<Instructor>(i => i.PersonID)
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<Instructor>()
