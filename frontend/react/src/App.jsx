@@ -7,23 +7,29 @@ import Login from './pages/Login';
 import HomePage from './pages/HomePage';
 import DashboardPage from './pages/DashboardPage';
 import ProfilePage from './pages/ProfilePage';
-import SupportPage from './pages/SupportPage';
 import PersonalInfo from './pages/PersonalInfoPage';
 import AdvisorPage from './pages/AdvisorPage';
-import EnrollmentPage from './pages/EnrollmentPage';
 import ChangePasswordPage from './pages/ChangePasswordPage';
 import MyCoursesPage from './pages/MyCoursesPage';
 import CalendarPage from './pages/CalendarPage';
 import AcademicRecordPage from './pages/AcademicRecordPage';
+import NotificationsPage from './pages/NotificationsPage';
+import ForgotPass from './pages/ForgotPass';
+import Example1Page from './pages/Example1Page';
 
 
 
 export default function App() {
   const [activePage, setActivePage] = useState('login');
   const [userRole, setUserRole] = useState('student');
+  const [selectedAssignment, setSelectedAssignment] = useState(null);
 
   if (activePage === 'login') {
     return <Login setActivePage={setActivePage} setUserRole={setUserRole}/>;
+  }
+
+  if (activePage === 'ForgotPass') {
+    return <ForgotPass setActivePage={setActivePage} />;
   }
 
   return (
@@ -35,7 +41,6 @@ export default function App() {
         <Sidebar activePage={activePage} setActivePage={setActivePage} />
         
         {activePage === 'home' && <HomePage />}
-        {activePage === 'dashboard' && <DashboardPage />}
         
         {activePage === 'profile' && (
           <ProfilePage setActivePage={setActivePage} />
@@ -45,13 +50,28 @@ export default function App() {
           <ChangePasswordPage setActivePage={setActivePage} />
         )}
 
-        {activePage === 'support' && <SupportPage/>}
+
+        {activePage === 'example1' && (
+          <Example1Page 
+            setActivePage={setActivePage} 
+            setSelectedAssignment={setSelectedAssignment} 
+          />
+        )}
+
+      {/* PASS setActivePage HERE */}
+        {activePage === 'dashboard' && <DashboardPage setActivePage={setActivePage} />}
+        {activePage === 'my-courses' && <MyCoursesPage setActivePage={setActivePage} />}
+        
+        {/* CALENDAR PAGE ROUTE */}
+        {activePage === 'Calendar' && <CalendarPage setActivePage={setActivePage} />}
+
+
         {activePage === 'PersonalInfo' && <PersonalInfo />}
         {activePage === 'advisor' && <AdvisorPage/>}
-        {activePage === 'enrollment' && <EnrollmentPage/>}
-        {activePage === 'my-courses' && <MyCoursesPage/>}
-        {activePage === 'Calendar' && <CalendarPage/>}
         {activePage === 'AcademicRecord' && <AcademicRecordPage/>}
+        {activePage === 'Notifications' && <NotificationsPage/>}
+        {activePage === 'ForgotPass' && <ForgotPass setActivePage={setActivePage} />}
+
       </div>
     </div>
   );
