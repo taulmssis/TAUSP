@@ -25,7 +25,7 @@ namespace TAUPortal.Services
                 i.Person.LastName,
                 i.Person.FatherName,
                 i.Person.User == null ? null : i.Person.User!.Username,
-                i.Person.User == null ? null : i.Person.User.Email,
+                i.Person.User == null ? null : i.Person.User.UniversityEmail,
                 i.Person.Phone,
                 i.Person.BirthDate,
                 i.Department.DepartmentName))
@@ -44,7 +44,7 @@ namespace TAUPortal.Services
                 instructor.Person.LastName,
                 instructor.Person.FatherName,
                 instructor.Person.User?.Username,
-                instructor.Person.User?.Email,
+                instructor.Person.User?.UniversityEmail,
                 instructor.Person.Phone,
                 instructor.Person.BirthDate,
                 instructor.Department.DepartmentName);
@@ -76,7 +76,7 @@ namespace TAUPortal.Services
                 person.LastName,
                 person.FatherName,
                 person.User?.Username,
-                person.User?.Email,
+                person.User?.UniversityEmail,
                 person.Phone,
                 person.BirthDate,
                 department.DepartmentName);
@@ -109,7 +109,7 @@ namespace TAUPortal.Services
                 instructor.Person.LastName,
                 instructor.Person.FatherName,
                 instructor.Person.User?.Username,
-                instructor.Person.User?.Email,
+                instructor.Person.User?.UniversityEmail,
                 instructor.Person.Phone,
                 instructor.Person.BirthDate,
                 instructor.Department.DepartmentName);
@@ -138,7 +138,7 @@ namespace TAUPortal.Services
                 instructor.Person.LastName,
                 instructor.Person.FatherName,
                 instructor.Person.User?.Username,
-                instructor.Person.User?.Email,
+                instructor.Person.User?.UniversityEmail,
                 instructor.Person.Phone,
                 instructor.Person.BirthDate,
                 instructor.Department.DepartmentName);

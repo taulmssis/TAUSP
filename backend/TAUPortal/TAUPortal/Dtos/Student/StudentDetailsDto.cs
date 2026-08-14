@@ -8,7 +8,7 @@
         string LastName,
         string FatherName,
     //  string? Username,
-    //  string? Email,
+    //  string? UniversityEmail,
         string? Phone,
         DateOnly BirthDate,
         DateOnly AdmissionDate,

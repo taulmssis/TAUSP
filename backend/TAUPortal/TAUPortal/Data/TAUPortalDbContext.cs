@@ -296,7 +296,7 @@ namespace TAUPortal.Data
                 .IsUnique();
 
             modelBuilder.Entity<User>()
-                .HasIndex(u => u.Email)
+                .HasIndex(u => u.UniversityEmail)
                 .IsUnique();
 
             modelBuilder.Entity<User>(b => 
@@ -305,7 +305,7 @@ namespace TAUPortal.Data
                 .HasMaxLength(50)
                 .IsRequired();
 
-                b.Property(u => u.Email)
+                b.Property(u => u.UniversityEmail)
                 .HasMaxLength(100)
                 .IsRequired();
             });

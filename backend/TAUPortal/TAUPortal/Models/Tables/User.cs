@@ -15,7 +15,7 @@ namespace TAUPortal.Models.Tables
 
         public required string PasswordHash { get; set; }
 
-        public required string Email { get; set; }
+        public required string UniversityEmail { get; set; }
 
         public bool IsActive { get; set; }
 

@@ -82,7 +82,7 @@ namespace TAUPortal.Migrations
                     RoleID = table.Column<int>(type: "integer", nullable: false),
                     Username = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
                     PasswordHash = table.Column<string>(type: "text", nullable: false),
-                    Email = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    UniversityEmail = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
                     IsActive = table.Column<bool>(type: "boolean", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
@@ -674,12 +674,6 @@ namespace TAUPortal.Migrations
                 column: "SubmissionID");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Users_Email",
-                table: "Users",
-                column: "Email",
-                unique: true);
-
-            migrationBuilder.CreateIndex(
                 name: "IX_Users_PersonID",
                 table: "Users",
                 column: "PersonID",
@@ -689,6 +683,12 @@ namespace TAUPortal.Migrations
                 name: "IX_Users_RoleID",
                 table: "Users",
                 column: "RoleID");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Users_UniversityEmail",
+                table: "Users",
+                column: "UniversityEmail",
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_Users_Username",
