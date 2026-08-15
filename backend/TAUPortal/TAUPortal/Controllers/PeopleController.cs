@@ -45,7 +45,7 @@ namespace TAUPortal.Controllers
             return CreatedAtAction(
                 nameof(GetPersonById),
                 new { id = person.PersonId }, //yasil dalgali xettlere fikir vermeyin validationlari yazandan sonra isine baxacam
-                person
+                person                        // hesenbeyy: xettler yox xetler tupoy
             );
         }
 

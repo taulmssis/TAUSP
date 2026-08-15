@@ -9,7 +9,11 @@ namespace TAUPortal.Dtos.Person
         string FatherName,
         DateOnly BirthDate,
         string? Phone,
+        string? PersonalEmail,
+        string? Nationality,
+        string? City,
+        string? Address,
+        string? Country,
         Gender Gender
-        );
+    );
 }
-

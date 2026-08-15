@@ -421,8 +421,17 @@ namespace TAUPortal.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("ID"));
 
+                    b.Property<string>("Address")
+                        .HasColumnType("text");
+
                     b.Property<DateOnly>("BirthDate")
                         .HasColumnType("date");
+
+                    b.Property<string>("City")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Country")
+                        .HasColumnType("text");
 
                     b.Property<string>("FatherName")
                         .IsRequired()
@@ -438,6 +447,12 @@ namespace TAUPortal.Migrations
 
                     b.Property<string>("LastName")
                         .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Nationality")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PersonalEmail")
                         .HasColumnType("text");
 
                     b.Property<string>("Phone")
@@ -609,9 +624,6 @@ namespace TAUPortal.Migrations
 
                     b.Property<int>("PersonID")
                         .HasColumnType("integer");
-
-                    b.Property<string>("Residency")
-                        .HasColumnType("text");
 
                     b.HasKey("ID");
 
