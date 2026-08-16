@@ -1,6 +1,8 @@
 ﻿namespace TAUPortal.Dtos.Login
 {
     public record LoginResponseDto(
-        //coming soon
+        string AccessToken,
+        DateTime ExpiresAt,
+        string RoleName
         );
 }
