@@ -48,7 +48,7 @@ export default function Login({ setActivePage, setUserRole }) {
           break;
 
         case 'departmentHead':
-          setUserRole('departmentHead');
+          setUserRole('departmenthead');
           setActivePage('home');
           break;
 

@@ -5,6 +5,8 @@ using TAUPortal.Dtos.User;
 using TAUPortal.Interfaces;
 using TAUPortal.Models.Common;
 using TAUPortal.Models.Tables;
+using TAUPortal.Models.Enums;
+using TAUPortal.Validations;
 
 namespace TAUPortal.Services
 {
@@ -12,10 +14,12 @@ namespace TAUPortal.Services
     {
         private readonly TAUPortalDbContext _context;
         private readonly IPasswordService _passwordService;
-        public UserService(TAUPortalDbContext context, IPasswordService passwordService)
+        private readonly IRoleValidator _roleValidator;
+        public UserService(TAUPortalDbContext context, IPasswordService passwordService, IRoleValidator roleValidator)
         {
             _context = context;
             _passwordService = passwordService;
+            _roleValidator = roleValidator;
         }
 
     private string GenerateTemporaryPassword(int length = 12)
@@ -81,6 +85,9 @@ namespace TAUPortal.Services
             if (person == null || role == null)
                 return null;
 
+            if (!_roleValidator.IsRoleValidForPerson(role.RoleName, person))
+                return null;
+            
             string username;
 
             if (person.Student != null)
@@ -112,10 +119,18 @@ namespace TAUPortal.Services
             _context.Users.Add(user);
             await _context.SaveChangesAsync();
 
-            var userDetails = await GetUserByIdAsync(user.ID);
+            var userDetails = new UserDetailsDto(
+                user.ID,
+                user.PersonID,
+                user.RoleID,
+                role.RoleName.ToString(),
+                user.Username,
+                user.UniversityEmail,
+                user.IsActive
+                );
 
             return new UserCreatedDto(
-                userDetails!,
+                userDetails,
                 temporaryPassword
             );
         }
@@ -126,7 +141,7 @@ namespace TAUPortal.Services
         {
             var user = await _context.Users
                 .FirstOrDefaultAsync(u => u.ID == id);
-
+                
             if (user == null)
                 return null;
 
@@ -134,7 +149,24 @@ namespace TAUPortal.Services
                 user.UniversityEmail = request.UniversityEmail;
 
             if (request.RoleID.HasValue)
+            {
+                var newRole = await _context.Roles
+                    .FirstOrDefaultAsync(r => r.ID == request.RoleID.Value);
+
+                if (newRole == null)
+                    return null;
+
+                var person = await _context.People
+                    .Include(p => p.Student)
+                    .Include(p => p.Instructor)
+                    .FirstOrDefaultAsync(p => p.ID == user.PersonID);
+
+                if (person == null || !_roleValidator.IsRoleValidForPerson(newRole.RoleName, person))
+                    return null;
+
                 user.RoleID = request.RoleID.Value;
+            }
+                
 
             if (request.IsActive.HasValue)
                 user.IsActive = request.IsActive.Value;

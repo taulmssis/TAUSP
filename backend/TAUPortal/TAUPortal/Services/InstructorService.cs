@@ -33,21 +33,36 @@ namespace TAUPortal.Services
         }
         public async Task<InstructorDetailsDto?> GetInstructorByIdAsync(int instructorId)
         {
-            var instructor = await _context.Instructors.Include(i => i.Person).ThenInclude(i => i.User).Include(i => i.Department).FirstOrDefaultAsync(i => i.ID == instructorId);
-            
-            if (instructor == null)
-                return null;
+            return await _context.Instructors
+                .Where(i => i.ID == instructorId)
+                .Select(i => new InstructorDetailsDto(
+                    i.ID,
+                    i.Person.FirstName,
+                    i.Person.LastName,
+                    i.Person.FatherName,
+                    i.Person.User == null ? null : i.Person.User!.Username,
+                    i.Person.User == null ? null : i.Person.User!.UniversityEmail,
+                    i.Person.Phone,
+                    i.Person.BirthDate,
+                    i.Department.DepartmentName))
+                .FirstOrDefaultAsync();
+        }
+        public async Task<InstructorDetailsDto?> GetInstructorByPersonIdAsync(int personId)
+        {
+            return await _context.Instructors
+                .Where(i => i.PersonID == personId)
+                .Select(i => new InstructorDetailsDto(
+                    i.ID,
+                    i.Person.FirstName,
+                    i.Person.LastName,
+                    i.Person.FatherName,
+                    i.Person.User == null ? null : i.Person.User!.Username,
+                    i.Person.User == null ? null : i.Person.User!.UniversityEmail,
+                    i.Person.Phone,
+                    i.Person.BirthDate,
+                    i.Department.DepartmentName))
+                .FirstOrDefaultAsync();
 
-            return new InstructorDetailsDto(
-                instructor.ID,
-                instructor.Person.FirstName,
-                instructor.Person.LastName,
-                instructor.Person.FatherName,
-                instructor.Person.User?.Username,
-                instructor.Person.User?.UniversityEmail,
-                instructor.Person.Phone,
-                instructor.Person.BirthDate,
-                instructor.Department.DepartmentName);
         }
         public async Task<InstructorDetailsDto?> CreateInstructorAsync(InstructorCreateDto request)
         {

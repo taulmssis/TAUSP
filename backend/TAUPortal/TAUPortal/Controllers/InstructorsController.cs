@@ -1,7 +1,9 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using TAUPortal.Dtos;
 using TAUPortal.Dtos.Instructor;
 using TAUPortal.Interfaces;
+using TAUPortal.Services;
 
 namespace TAUPortal.Controllers
 {
@@ -17,6 +19,7 @@ namespace TAUPortal.Controllers
         }
 
         // GET: api/instructors
+        [Authorize(Roles = "Admin, Instructor, DepartmentHead")]
         [HttpGet]
         public async Task<IActionResult> GetInstructors()
         {
@@ -26,6 +29,7 @@ namespace TAUPortal.Controllers
         }
 
         // GET: api/instructors/{id}
+        [Authorize(Roles = "Admin, Instructor, DepartmentHead")]
         [HttpGet("{id}")]
         public async Task<IActionResult> GetInstructorById(int id)
         {
@@ -37,7 +41,25 @@ namespace TAUPortal.Controllers
             return Ok(instructor);
         }
 
+        [Authorize(Roles = "Instructor, DepartmentHead")]
+        [HttpGet("me")]
+        public async Task<ActionResult<InstructorDetailsDto>> GetMyInstructorInfo()
+        {
+            var personIdClaim = User.FindFirst("PersonID")?.Value;
+
+            if (personIdClaim == null || !int.TryParse(personIdClaim, out var personId))
+                return Unauthorized();
+
+            var instructor = await _instructorService.GetInstructorByPersonIdAsync(personId);
+
+            if (instructor == null)
+                return NotFound();
+
+            return Ok(instructor);
+        }
+
         // POST: api/instructors/create-instructor
+        [Authorize(Roles = "Admin")]
         [HttpPost("create-instructor")]
         public async Task<IActionResult> CreateInstructor(InstructorCreateDto request)
         {
@@ -53,7 +75,8 @@ namespace TAUPortal.Controllers
             );
         }
 
-        // PUT: api/instructors/{id}/update
+        // PUT: api/instructors/{id}/update 
+        [Authorize(Roles = "Admin")] 
         [HttpPut("{id}/update")]
         public async Task<IActionResult> UpdateInstructor(
             int id,
@@ -68,6 +91,7 @@ namespace TAUPortal.Controllers
         }
 
         // DELETE: api/instructors/{id}
+        [Authorize(Roles = "Admin")]
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteInstructor(int id)
         {

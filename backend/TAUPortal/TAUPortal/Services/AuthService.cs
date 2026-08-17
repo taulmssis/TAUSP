@@ -38,7 +38,8 @@ namespace TAUPortal.Services
             var claims = new List<Claim>{
                 new Claim(ClaimTypes.NameIdentifier, user.ID.ToString()),
                 new Claim(JwtRegisteredClaimNames.Name, user.Username),
-                new Claim(ClaimTypes.Role, user.Role.RoleName.ToString())
+                new Claim(ClaimTypes.Role, user.Role.RoleName.ToString()),
+                new Claim("PersonID", user.PersonID.ToString())
             };
 
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.Key));
