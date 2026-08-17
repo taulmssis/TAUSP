@@ -1,24 +1,106 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 
 export default function ProfilePage({ activePage, setActivePage }) {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    const token = localStorage.getItem('token');
+
+    if (!token) {
+      setError('No token found. Please log in.');
+      setLoading(false);
+      return;
+    }
+
+    fetch('http://localhost:5056/api/students/me', {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      }
+    })
+      .then((res) => {
+        if (!res.ok) {
+          throw new Error(`Error ${res.status}: Failed to fetch profile`);
+        }
+        return res.json();
+      })
+      .then((data) => {
+        setUser(data);
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error('Fetch profile error:', err);
+        setError(err.message);
+        setLoading(false);
+      });
+  }, []);
+
+  const getInitials = (firstName, lastName) => {
+    const firstInitial = firstName ? firstName.charAt(0) : '';
+    const lastInitial = lastName ? lastName.charAt(0) : '';
+    return (firstInitial + lastInitial).toUpperCase() || 'U';
+  };
+
+  if (loading) {
+    return <main className="content profile-content"><p>Loading...</p></main>;
+  }
+
+  if (error) {
+    return <main className="content profile-content"><p style={{ color: 'red' }}>Error: {error}</p></main>;
+  }
+
   return (
     <main className="content profile-content">
       <section className="profile-header">
-        <img src="/public/assets/profile.jpeg" alt="Profile photo" className="profile-photo" />
+        {user?.photoUrl ? (
+          <img 
+            src={user.photoUrl} 
+            alt="Profile photo" 
+            className="profile-photo" 
+          />
+        ) : (
+          <div 
+            className="profile-photo-initials"
+            style={{
+              width: '110px',
+              height: '110px',
+              borderRadius: '50%',
+              backgroundColor: '#645067',
+              color: '#ffffff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '2.2rem',
+              fontWeight: '700',
+              letterSpacing: '1px',
+              userSelect: 'none',
+              flexShrink: 0
+            }}
+          >
+            {getInitials(user?.firstName, user?.lastName)}
+          </div>
+        )}
 
         <div className="profile-identity">
-          <h1>Walter White</h1>
-          <p className="student-id">Student ID: 2023000000</p>
+          <h1>{user?.firstName} {user?.lastName}</h1>
+          <p className="student-id">Student ID: {user?.studentId || user?.id}</p>
 
           <div className="institution-badges">
-            <span className="badge badge-metu">METU</span>
+            {user?.institution && (
+              <span className={`badge badge-${user.institution.toLowerCase()}`}>
+                {user.institution.toUpperCase()}
+              </span>
+            )}
           </div>
 
           <dl className="profile-meta">
-            <div><dt>Program</dt><dd>—</dd></div>
-            <div><dt>Enrollment status</dt><dd>Active</dd></div>
-            <div><dt>Semester</dt><dd>Spring 2026</dd></div>
-            <div><dt>Email</dt><dd>name.surname@tau.edu.az</dd></div>
+            <div><dt>Program</dt><dd>{user?.program || "—"}</dd></div>
+            <div><dt>Enrollment status</dt><dd>{user?.status || "Active"}</dd></div>
+            <div><dt>Semester</dt><dd>{user?.semester || "Spring 2026"}</dd></div>
+            <div><dt>Email</dt><dd>{user?.email}</dd></div>
           </dl>
         </div>
       </section>
@@ -35,7 +117,6 @@ export default function ProfilePage({ activePage, setActivePage }) {
           <h4>Change Password</h4>
         </a>
 
-        
         <a 
           href="#" 
           className="quick-link"
@@ -47,41 +128,38 @@ export default function ProfilePage({ activePage, setActivePage }) {
           <h4>Advisor</h4>
         </a>
 
-
         <a
-            href="#"
-            className="quick-link"
-            onClick={(e) => {
-                e.preventDefault();
-                setActivePage("PersonalInfo");
-            }}
+          href="#"
+          className="quick-link"
+          onClick={(e) => {
+            e.preventDefault();
+            setActivePage("PersonalInfo");
+          }}
         >
-            <h4>Personal Info</h4>
-        </a>
-
-
-        <a
-            href="#"
-            className="quick-link"
-            onClick={(e) => {
-                e.preventDefault();
-                setActivePage("AcademicRecord");
-            }}
-        >
-            <h4>Academic Record</h4>
+          <h4>Personal Info</h4>
         </a>
 
         <a
-            href="#"
-            className="quick-link"
-            onClick={(e) => {
-                e.preventDefault();
-                setActivePage("Calendar");
-            }}
+          href="#"
+          className="quick-link"
+          onClick={(e) => {
+            e.preventDefault();
+            setActivePage("AcademicRecord");
+          }}
         >
-            <h4>Calendar</h4>
+          <h4>Academic Record</h4>
         </a>
 
+        <a
+          href="#"
+          className="quick-link"
+          onClick={(e) => {
+            e.preventDefault();
+            setActivePage("Calendar");
+          }}
+        >
+          <h4>Calendar</h4>
+        </a>
       </section>
     </main>
   );
