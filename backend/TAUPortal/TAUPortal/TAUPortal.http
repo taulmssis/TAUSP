@@ -15,7 +15,6 @@ Content-Type: application/json
 {
   "personId": 1,
   "admissionDate": "2024-09-01",
-  "universityEmail": "hesenbey.hemidov@student.tau.edu.az",
   "departmentId": 1,
   "currentCGPA": 0
 }
