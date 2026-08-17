@@ -81,13 +81,31 @@ Content-Type: application/json
 
 ###
 
-POST {{host}}/api/Departments
+POST {{host}}/api/departments
 Content-Type: application/json
 
 {
-  "departmentName": "Food Engineering",
-  "belongedUni": "Hacettepe University",
+  "departmentName": "Test Engineering",
+  "belongedUni": "Dewa University",
   "departmentHeadId": null,
   "facultyId": 1,
-  "gradeSystem": "HacettepeSystem"
+  "gradeSystem": "METUSystem"
+}
+
+###
+
+GET {{host}}/api/Departments
+
+###
+
+### Create Assignment
+POST {{host}}/api/assignments
+Content-Type: application/json
+
+{
+  "assessmentId": 1,
+  "description": "Complete the linked list implementation and submit the source code.",
+  "deadline": "2026-09-01T23:59:00",
+  "allowLateSubmission": true,
+  "allowResubmission": true
 }
