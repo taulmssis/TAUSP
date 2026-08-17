@@ -17,7 +17,7 @@ namespace TAUPortal.Controllers
         }
 
         // GET: api/students
-        [Authorize(Roles = "Instructor, DepartmentHead, Admin")]
+      //  [Authorize(Roles = "Instructor, DepartmentHead, Admin")]
         [HttpGet]
         public async Task<ActionResult<List<StudentDetailsDto>>> GetStudents()
         {
@@ -25,7 +25,7 @@ namespace TAUPortal.Controllers
         }
 
         // GET: api/students/{id}
-        [Authorize(Roles = "Instructor, DepartmentHead, Admin")] //enrollment falan hazr olandan sonra instructorlar anca oz telebelerini department headlar da oz departmentindekileri gore bilecek (mence)
+      //  [Authorize(Roles = "Instructor, DepartmentHead, Admin")] //enrollment falan hazr olandan sonra instructorlar anca oz telebelerini department headlar da oz departmentindekileri gore bilecek (mence)
         [HttpGet("{id}")]
         public async Task<ActionResult<StudentDetailsDto>> GetStudentById(int id)
         {
@@ -38,7 +38,7 @@ namespace TAUPortal.Controllers
         }
 
         // GET: api/students/me
-        [Authorize(Roles = "Student")]
+     //   [Authorize(Roles = "Student")]
         [HttpGet("me")]
         public async Task<ActionResult<StudentDetailsDto>> GetMyStudentInfo()
         {
@@ -56,7 +56,7 @@ namespace TAUPortal.Controllers
         }
 
         // POST: api/students/create-student
-        [Authorize(Roles = "Admin")]
+     ///   [Authorize(Roles = "Admin")]
         [HttpPost("create-student")]
         public async Task<ActionResult<StudentDetailsDto>> CreateStudent(StudentCreateDto request)
         {
@@ -72,7 +72,7 @@ namespace TAUPortal.Controllers
         }
 
         // PUT: api/students/{id}/update
-        [Authorize(Roles = "Admin")]
+      //  [Authorize(Roles = "Admin")]
         [HttpPut("{id}/update")]
         public async Task<ActionResult<StudentDetailsDto>> UpdateStudent(int id, StudentUpdateDto request)
         {
@@ -85,7 +85,7 @@ namespace TAUPortal.Controllers
         }
 
         // DELETE: api/students/{id}/delete
-        [Authorize(Roles = "Admin")]
+    //    [Authorize(Roles = "Admin")]
         [HttpDelete("{id}/delete")]
         public async Task<IActionResult> DeleteStudent(int id)
         {
