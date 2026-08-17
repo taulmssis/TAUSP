@@ -23,8 +23,8 @@ namespace TAUPortal.Models.Tables
 
         public ICollection<Student> Students { get; set; } = new List<Student>();
 
-        public ICollection<Instructor>? Instructors { get; set; } = new List<Instructor>();
-
+        public ICollection<Instructor> Instructors { get; set; } = new List<Instructor>();
+        // ? isaresine <Instructor>?-da ehtiyac yoxdu, onsuz yeni yaratdigimiz list emptydi
         public ICollection<Announcement> Announcements { get; set; } = new List<Announcement>();
     }
 }
