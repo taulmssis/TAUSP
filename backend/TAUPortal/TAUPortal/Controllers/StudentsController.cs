@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TAUPortal.Dtos.Student;
 using TAUPortal.Interfaces;
@@ -15,8 +16,8 @@ namespace TAUPortal.Controllers
             _studentService = studentService;
         }
 
-
         // GET: api/students
+      //  [Authorize(Roles = "Instructor, DepartmentHead, Admin")]
         [HttpGet]
         public async Task<ActionResult<List<StudentDetailsDto>>> GetStudents()
         {
@@ -24,6 +25,7 @@ namespace TAUPortal.Controllers
         }
 
         // GET: api/students/{id}
+      //  [Authorize(Roles = "Instructor, DepartmentHead, Admin")] //enrollment falan hazr olandan sonra instructorlar anca oz telebelerini department headlar da oz departmentindekileri gore bilecek (mence)
         [HttpGet("{id}")]
         public async Task<ActionResult<StudentDetailsDto>> GetStudentById(int id)
         {
@@ -35,7 +37,26 @@ namespace TAUPortal.Controllers
             return Ok(student);
         }
 
+        // GET: api/students/me
+     //   [Authorize(Roles = "Student")]
+        [HttpGet("me")]
+        public async Task<ActionResult<StudentDetailsDto>> GetMyStudentInfo()
+        {
+            var personIdClaim = User.FindFirst("PersonID")?.Value;
+
+            if (personIdClaim == null || !int.TryParse(personIdClaim, out var personId))
+                return Unauthorized();
+
+            var student = await _studentService.GetStudentByPersonIdAsync(personId);
+
+            if (student == null)
+                return NotFound();
+
+            return Ok(student);
+        }
+
         // POST: api/students/create-student
+     ///   [Authorize(Roles = "Admin")]
         [HttpPost("create-student")]
         public async Task<ActionResult<StudentDetailsDto>> CreateStudent(StudentCreateDto request)
         {
@@ -51,6 +72,7 @@ namespace TAUPortal.Controllers
         }
 
         // PUT: api/students/{id}/update
+      //  [Authorize(Roles = "Admin")]
         [HttpPut("{id}/update")]
         public async Task<ActionResult<StudentDetailsDto>> UpdateStudent(int id, StudentUpdateDto request)
         {
@@ -63,6 +85,7 @@ namespace TAUPortal.Controllers
         }
 
         // DELETE: api/students/{id}/delete
+    //    [Authorize(Roles = "Admin")]
         [HttpDelete("{id}/delete")]
         public async Task<IActionResult> DeleteStudent(int id)
         {

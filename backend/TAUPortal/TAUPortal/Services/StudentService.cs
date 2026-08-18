@@ -18,42 +18,65 @@ namespace TAUPortal.Services
 
         public async Task<List<StudentDetailsDto>> GetStudentsAsync()
         {
-            return await _context.Students.Select(s => new StudentDetailsDto(
-                s.ID,
-                s.Person.FirstName,
-                s.Person.LastName,
-                s.Person.FatherName,
-                s.Person.Phone,
-                s.Person.BirthDate,
-                s.AdmissionDate,
-                s.Residency,
-                s.Department.DepartmentName,
-                s.CurrentCGPA)).ToListAsync();
+            return await _context.Students
+                .Select(s => new StudentDetailsDto(
+                    s.ID,
+                    s.Person.FirstName,
+                    s.Person.LastName,
+                    s.Person.FatherName,
+                    s.Person.User != null ? s.Person.User.UniversityEmail : null,
+                    s.Person.Phone,
+                    s.Person.BirthDate,
+                    s.AdmissionDate,
+                    s.Department.DepartmentName,
+                    s.CurrentCGPA
+                ))
+                .ToListAsync();
         }
 
         public async Task<StudentDetailsDto?> GetStudentByIdAsync(int studentId)
         {
-            var student = await _context.Students.Include(s => s.Person).Include(s => s.Department).FirstOrDefaultAsync(s => s.ID == studentId);
+            return await _context.Students
+                .Where(s => s.ID == studentId)
+                .Select(s => new StudentDetailsDto(
+                    s.ID,
+                    s.Person.FirstName,
+                    s.Person.LastName,
+                    s.Person.FatherName,
+                    s.Person.User != null ? s.Person.User.UniversityEmail : null,
+                    s.Person.Phone,
+                    s.Person.BirthDate,
+                    s.AdmissionDate,
+                    s.Department.DepartmentName,
+                    s.CurrentCGPA
+                ))
+                .FirstOrDefaultAsync();
+        }
 
-            if (student == null) 
-                return null;
-
-            return new StudentDetailsDto(
-                student.ID,
-                student.Person.FirstName,
-                student.Person.LastName,
-                student.Person.FatherName,
-                student.Person.Phone,
-                student.Person.BirthDate,
-                student.AdmissionDate,
-                student.Residency,
-                student.Department.DepartmentName,
-                student.CurrentCGPA);
+        public async Task<StudentDetailsDto?> GetStudentByPersonIdAsync(int personId)
+        {
+            return await _context.Students
+                .Where(s => s.PersonID == personId)
+                .Select(s => new StudentDetailsDto(
+                    s.ID,
+                    s.Person.FirstName,
+                    s.Person.LastName,
+                    s.Person.FatherName,
+                    s.Person.User != null ? s.Person.User.UniversityEmail : null,
+                    s.Person.Phone,
+                    s.Person.BirthDate,
+                    s.AdmissionDate,
+                    s.Department.DepartmentName,
+                    s.CurrentCGPA
+                ))
+                .FirstOrDefaultAsync();
         }
 
         public async Task<StudentDetailsDto?> CreateStudentAsync(StudentCreateDto request)
         {
-            var person = await _context.People.FirstOrDefaultAsync(p => p.ID == request.PersonId);
+            var person = await _context.People
+                .Include(p => p.User)
+                .FirstOrDefaultAsync(p => p.ID == request.PersonId);
 
             if (person == null)
                 return null;
@@ -69,7 +92,7 @@ namespace TAUPortal.Services
                 PersonID = request.PersonId,
                 AdmissionDate = request.AdmissionDate,
                 DepartmentID = request.DepartmentId,
-                Residency = request.Residency,
+            //    Residency = request.Residency,
                 CurrentCGPA = request.CurrentCGPA
             };
 
@@ -81,16 +104,24 @@ namespace TAUPortal.Services
                 person.FirstName,
                 person.LastName,
                 person.FatherName,
+                person.User?.UniversityEmail,
                 person.Phone,
                 person.BirthDate,
                 student.AdmissionDate,
-                student.Residency,
                 department.DepartmentName,
-                student.CurrentCGPA);
+                student.CurrentCGPA
+            );
         }
-        public async Task<StudentDetailsDto?> UpdateStudentByIdAsync(int studentId,StudentUpdateDto request)
+
+        public async Task<StudentDetailsDto?> UpdateStudentByIdAsync(
+            int studentId,
+            StudentUpdateDto request)
         {
-            var student = await _context.Students.Include(s => s.Person).Include(s => s.Department).FirstOrDefaultAsync(s => s.ID == studentId);
+            var student = await _context.Students
+                .Include(s => s.Person)
+                    .ThenInclude(p => p.User)
+                .Include(s => s.Department)
+                .FirstOrDefaultAsync(s => s.ID == studentId);
 
             if (student == null)
                 return null;
@@ -110,9 +141,6 @@ namespace TAUPortal.Services
                 student.Department = department;
             }
 
-            if (request.Residency != null)
-                student.Residency = request.Residency;
-
             if (request.CurrentCGPA.HasValue)
                 student.CurrentCGPA = request.CurrentCGPA.Value;
 
@@ -123,18 +151,24 @@ namespace TAUPortal.Services
                 student.Person.FirstName,
                 student.Person.LastName,
                 student.Person.FatherName,
+                student.Person.User?.UniversityEmail,
                 student.Person.Phone,
                 student.Person.BirthDate,
                 student.AdmissionDate,
-                student.Residency,
                 student.Department.DepartmentName,
-                student.CurrentCGPA);
+                student.CurrentCGPA
+            );
         }
+
         public async Task<ServiceResult<StudentDetailsDto>> DeleteStudentAsync(int studentId)
         {
-            var student = await _context.Students.Include(s => s.Person).Include(s => s.Department).FirstOrDefaultAsync(s => s.ID == studentId);
+            var student = await _context.Students
+                .Include(s => s.Person)
+                    .ThenInclude(p => p.User)
+                .Include(s => s.Department)
+                .FirstOrDefaultAsync(s => s.ID == studentId);
 
-            if(student == null)
+            if (student == null)
             {
                 return new ServiceResult<StudentDetailsDto>
                 {
@@ -148,12 +182,13 @@ namespace TAUPortal.Services
                 student.Person.FirstName,
                 student.Person.LastName,
                 student.Person.FatherName,
+                student.Person.User?.UniversityEmail,
                 student.Person.Phone,
                 student.Person.BirthDate,
                 student.AdmissionDate,
-                student.Residency,
                 student.Department.DepartmentName,
-                student.CurrentCGPA);
+                student.CurrentCGPA
+            );
 
             _context.Students.Remove(student);
             await _context.SaveChangesAsync();
@@ -165,5 +200,4 @@ namespace TAUPortal.Services
             };
         }
     }
-    
 }

@@ -421,8 +421,17 @@ namespace TAUPortal.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("ID"));
 
+                    b.Property<string>("Address")
+                        .HasColumnType("text");
+
                     b.Property<DateOnly>("BirthDate")
                         .HasColumnType("date");
+
+                    b.Property<string>("City")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Country")
+                        .HasColumnType("text");
 
                     b.Property<string>("FatherName")
                         .IsRequired()
@@ -438,6 +447,12 @@ namespace TAUPortal.Migrations
 
                     b.Property<string>("LastName")
                         .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Nationality")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PersonalEmail")
                         .HasColumnType("text");
 
                     b.Property<string>("Phone")
@@ -610,9 +625,6 @@ namespace TAUPortal.Migrations
                     b.Property<int>("PersonID")
                         .HasColumnType("integer");
 
-                    b.Property<string>("Residency")
-                        .HasColumnType("text");
-
                     b.HasKey("ID");
 
                     b.HasIndex("DepartmentID");
@@ -685,11 +697,6 @@ namespace TAUPortal.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("Email")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
@@ -703,6 +710,11 @@ namespace TAUPortal.Migrations
                     b.Property<int>("RoleID")
                         .HasColumnType("integer");
 
+                    b.Property<string>("UniversityEmail")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -713,13 +725,13 @@ namespace TAUPortal.Migrations
 
                     b.HasKey("ID");
 
-                    b.HasIndex("Email")
-                        .IsUnique();
-
                     b.HasIndex("PersonID")
                         .IsUnique();
 
                     b.HasIndex("RoleID");
+
+                    b.HasIndex("UniversityEmail")
+                        .IsUnique();
 
                     b.HasIndex("Username")
                         .IsUnique();

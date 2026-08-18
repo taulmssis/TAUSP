@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using TAUPortal.Dtos.Person;
 using TAUPortal.Interfaces;
 
@@ -6,6 +7,7 @@ namespace TAUPortal.Controllers
 {
     [Route("api/people")]
     [ApiController]
+    //[Authorize(Roles = "Admin")]
     public class PeopleController : ControllerBase
     {
         private readonly IPersonService _personService;
@@ -42,10 +44,13 @@ namespace TAUPortal.Controllers
         {
             var person = await _personService.CreatePersonAsync(request);
 
+            if (person == null)
+                return NotFound();
+
             return CreatedAtAction(
                 nameof(GetPersonById),
-                new { id = person.PersonId }, //yasil dalgali xettlere fikir vermeyin validationlari yazandan sonra isine baxacam
-                person
+                new { id = person.PersonId },
+                person                        
             );
         }
 

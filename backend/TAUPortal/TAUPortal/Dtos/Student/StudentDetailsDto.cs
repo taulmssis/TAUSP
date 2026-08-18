@@ -7,12 +7,12 @@
         string FirstName,
         string LastName,
         string FatherName,
-    //  string? Username,
-    //  string? Email,
+        // string? Username,
+        string? UniversityEmail,
         string? Phone,
         DateOnly BirthDate,
         DateOnly AdmissionDate,
-        string? Residency,              // questionable // ibo: agree
+        // string? Residency,              // hesenbey: questionable // ibo: agree // hesenbey: agree, commented out
         string DepartmentName,
         decimal? CurrentCGPA
     );

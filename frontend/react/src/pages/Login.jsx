@@ -1,5 +1,3 @@
-//GITHUB PREV VERSION
-
 import React, { useState } from 'react';
 
 export default function Login({ setActivePage, setUserRole }) {
@@ -7,28 +5,65 @@ export default function Login({ setActivePage, setUserRole }) {
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
 
-    const cleanUsername = username.trim().toLowerCase();
-    const defaultPassword = 'tau';
+    try {
+      const response = await fetch('http://localhost:5056/api/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          username: username.trim(),
+          password: password,
+        }),
+      });
 
-    // 1. Password Verification
-    if (password !== defaultPassword) {
-      setErrorMsg('Invalid password. Please try again.');
-      return;
-    }
+      const data = await response.json();
 
-    // 2. Role-based Routing based on Username Prefix
-    if (cleanUsername.startsWith('u')) {
-      if (setUserRole) setUserRole('student');
-      setActivePage('home');
-    } else if (cleanUsername.startsWith('t')) {
-      if (setUserRole) setUserRole('teacher');
-      setActivePage('MyCoursesT');
-    } else {
-      setErrorMsg('Invalid username format.');
+      if (!response.ok) {
+        setErrorMsg(data.message || 'Invalid username or password.');
+        return;
+      }
+
+      // Save authentication data
+      localStorage.setItem('token', data.accessToken);
+      localStorage.setItem('role', data.roleName);
+      localStorage.setItem('expiresAt', data.expiresAt);
+
+      const role = String(data.roleName).trim().toLowerCase();
+
+      // Redirect based on role
+      switch (role) {
+        case 'student':
+          setUserRole('student');
+          setActivePage('home');
+          break;
+
+        case 'instructor':
+          setUserRole('teacher');
+          setActivePage('MyCoursesT');
+          break;
+
+        case 'departmentHead':
+          setUserRole('departmenthead');
+          setActivePage('home');
+          break;
+
+        case 'admin':
+          setUserRole('admin');
+          setActivePage('home');
+          break;
+
+        default:
+          setErrorMsg('Unknown user role.');
+      }
+
+    } catch (error) {
+      console.error('Login error:', error);
+      setErrorMsg('Could not connect to the server.');
     }
   };
 
@@ -36,8 +71,16 @@ export default function Login({ setActivePage, setUserRole }) {
     <div className="login-page">
       <div className="card-container">
         <header className="head-container">
-          <a href="https://tau.edu.az/az" target="_blank" rel="noreferrer">
-            <img className="portal-logo" src="/assets/TAU.png" alt="TAU Logo" />
+          <a
+            href="https://tau.edu.az/az"
+            target="_blank"
+            rel="noreferrer"
+          >
+            <img
+              className="portal-logo"
+              src="/assets/TAU.png"
+              alt="TAU Logo"
+            />
           </a>
 
           <h3 className="portal-title">
@@ -47,7 +90,7 @@ export default function Login({ setActivePage, setUserRole }) {
 
         <div className="container">
           {errorMsg && (
-            <div 
+            <div
               style={{
                 background: '#f8d7da',
                 color: '#721c24',
@@ -63,38 +106,42 @@ export default function Login({ setActivePage, setUserRole }) {
           )}
 
           <form onSubmit={handleSubmit}>
-            <input 
-              type="text" 
-              placeholder="Username" 
-              value={username} 
+            <input
+              type="text"
+              placeholder="Username"
+              value={username}
               onChange={(e) => {
                 setUsername(e.target.value);
                 setErrorMsg('');
                 e.target.setCustomValidity('');
-              }} 
-              onInvalid={(e) => e.target.setCustomValidity('Please fill out this field.')}
+              }}
+              onInvalid={(e) =>
+                e.target.setCustomValidity('Please fill out this field.')
+              }
               required
             />
-            
-            <input 
-              type="password" 
-              placeholder="Password" 
-              value={password} 
+
+            <input
+              type="password"
+              placeholder="Password"
+              value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
                 setErrorMsg('');
                 e.target.setCustomValidity('');
-              }} 
-              onInvalid={(e) => e.target.setCustomValidity('Please fill out this field.')}
+              }}
+              onInvalid={(e) =>
+                e.target.setCustomValidity('Please fill out this field.')
+              }
               required
             />
+
             <input type="submit" value="Login" />
           </form>
 
-
           <div className="footer-link">
-            <a 
-              href="#" 
+            <a
+              href="#"
               onClick={(e) => {
                 e.preventDefault();
                 setActivePage('ForgotPass');

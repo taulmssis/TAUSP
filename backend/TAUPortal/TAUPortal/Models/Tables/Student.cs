@@ -14,7 +14,7 @@ namespace TAUPortal.Models.Tables
 
         public int DepartmentID { get; set; }   
 
-        public string? Residency {  get; set; }
+         // public string? Residency {  get; set; }
 
         [Range(typeof(decimal), "0.00", "4.00")]
         public decimal? CurrentCGPA { get; set; }
