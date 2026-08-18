@@ -24,6 +24,9 @@
 
   <ItemGroup>
     <Folder Include="Data\" />
+    <Folder Include="Dtos\Courses\" />
+    <Folder Include="Dtos\Grades\" />
+    <Folder Include="Dtos\Submissions\" />
   </ItemGroup>
 
 </Project>

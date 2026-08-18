@@ -1,4 +1,4 @@
-@host = http://localhost:5056
+﻿@host = http://localhost:5056
 ### 
 
 GET {{host}}/api/people/
@@ -16,9 +16,14 @@ Content-Type: application/json
   "personId": 1,
   "admissionDate": "2024-09-01",
   "departmentId": 1,
-  "residency": "Lokbatan",
   "currentCGPA": 0
 }
+
+###
+
+DELETE {{host}}/api/students/1/delete
+Content-type: application/json
+
 
 ###
 
@@ -26,13 +31,19 @@ POST {{host}}/api/people/create-person
 Content-Type: application/json
 
 {
-    "firstName": "Ferhad",
-    "lastName": "Seferli",
-    "fatherName": "Elxan",
-    "birthDate": "2007-07-04",
+    "firstName": "TestName",
+    "lastName": "TestSurname",
+    "fatherName": "TestFatherName"
+    "birthDate": "2007-01-01",
     "phone": "+994511234567",
-    "gender": "Male"
+    "gender": "Male",
+    "personalEmail": "test@gmail.com",
+    "nationality": "Azerbaijani",
+    "country": "Azerbaijan",
+    "city": "Qax",
+    "address": "Agcay"
 }
+
 
 ###
 DELETE {{host}}/api/users/3
@@ -60,3 +71,41 @@ Content-Type: application/json
 ###
 GET {{host}}/api/departments
 
+###
+POST {{host}}/api/faculties
+Content-Type: application/json
+
+{
+  "name": "Faculty of Engineering"
+}
+
+###
+
+POST {{host}}/api/departments
+Content-Type: application/json
+
+{
+  "departmentName": "Test Engineering",
+  "belongedUni": "Dewa University",
+  "departmentHeadId": null,
+  "facultyId": 1,
+  "gradeSystem": "METUSystem"
+}
+
+###
+
+GET {{host}}/api/Departments
+
+###
+
+### Create Assignment
+POST {{host}}/api/assignments
+Content-Type: application/json
+
+{
+  "assessmentId": 1,
+  "description": "Complete the linked list implementation and submit the source code.",
+  "deadline": "2026-09-01T23:59:00",
+  "allowLateSubmission": true,
+  "allowResubmission": true
+}

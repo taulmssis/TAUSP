@@ -6,10 +6,11 @@ using TAUPortal.Configuration;
 using TAUPortal.Data;
 using TAUPortal.Interfaces;
 using TAUPortal.Services;
+using TAUPortal.Validations;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.Configure<JwtSettings>(
+/*builder.Services.Configure<JwtSettings>(
     builder.Configuration.GetSection("Jwt"));
 
 var jwtSettings = builder.Configuration
@@ -34,9 +35,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             IssuerSigningKey = new SymmetricSecurityKey(
                 Encoding.UTF8.GetBytes(jwtSettings.Key))
         };
-    });
+    });*/
 
-builder.Services.AddAuthorization();
+//builder.Services.AddAuthorization();
 
 
 builder.Services.AddControllers()
@@ -52,12 +53,21 @@ builder.Services.AddDbContext<TAUPortalDbContext>(options =>
         builder.Configuration.GetConnectionString("TAUSP")
     ));
 
+
+
 builder.Services.AddScoped<IPasswordService, PasswordService>();
-builder.Services.AddScoped<IAuthService, AuthService>();
+//builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IPersonService, PersonService>();
 builder.Services.AddScoped<IStudentService, StudentService>();
 builder.Services.AddScoped<IInstructorService, InstructorService>();
+builder.Services.AddScoped<IDepartmentService, DepartmentService>();
+builder.Services.AddScoped<IFacultyService, FacultyService>();
+builder.Services.AddScoped<IAssignmentService, AssignmentService>();
+builder.Services.AddScoped<IRoleValidator,  RoleValidator>();
+builder.Services.AddScoped<IAssessmentService, AssessmentService>();
+
+
 
 builder.Services.AddCors(options =>
 {
@@ -82,7 +92,7 @@ app.UseHttpsRedirection();
 
 app.UseCors("Frontend");
 
-app.UseAuthentication();
+// app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
