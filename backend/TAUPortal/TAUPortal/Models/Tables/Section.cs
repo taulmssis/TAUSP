@@ -6,8 +6,6 @@
 
         public int CourseID { get; set; }
 
-        public int InstructorID { get; set; }
-
         public int SemesterID { get; set; }
 
         public required string SectionCode { get; set; }
@@ -15,8 +13,6 @@
         public int Capacity { get; set; }
 
         public Course Course { get; set; } = null!;
-
-        public Instructor Instructor { get; set; } = null!;
 
         public Semester Semester { get; set; } = null!;
 
@@ -30,5 +26,6 @@
 
         public ICollection<Announcement> Announcements { get; set; } = new List<Announcement>();
 
+        public ICollection<SectionStaff> Staff { get; set; } = new List<SectionStaff>();
     }
 }

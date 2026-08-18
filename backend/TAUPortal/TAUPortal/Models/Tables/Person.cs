@@ -22,5 +22,7 @@ namespace TAUPortal.Models.Tables
         public Instructor? Instructor { get; set; }
         public User? User { get; set; }
 
+        public ICollection<SectionStaff> SectionStaff { get; set; } = new List<SectionStaff>();
+
     }
 }

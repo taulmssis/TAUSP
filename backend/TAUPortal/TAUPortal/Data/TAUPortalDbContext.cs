@@ -23,6 +23,7 @@ namespace TAUPortal.Data
         public DbSet<CoursePre> CoursePrerequisites { get; set; }
         public DbSet<Semester> Semesters { get; set; }
         public DbSet<Section> Sections { get; set; }
+        public DbSet<SectionStaff> SectionStaff {  get; set; }
         public DbSet<SectionMeeting> SectionMeetings { get; set; }
         public DbSet<Enrollment> Enrollments { get; set; }
         public DbSet<Assessment> Assessments { get; set; }
@@ -180,6 +181,17 @@ namespace TAUPortal.Data
                 .HasForeignKey(s => s.InstructorID)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            modelBuilder.Entity<SectionStaff>()
+                .HasOne(ss => ss.Section)
+                .WithMany(s => s.Staff)
+                .HasForeignKey(ss => ss.SectionID)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<SectionStaff>()
+                .HasOne(ss => ss.Person)
+                .WithMany(p => p.SectionStaff) 
+                .HasForeignKey(ss => ss.PersonID)
+                .OnDelete(DeleteBehavior.Restrict)
             modelBuilder.Entity<SectionMeeting>()
                 .HasOne(sm => sm.Section)
                 .WithMany(s => s.Meetings)
@@ -290,7 +302,6 @@ namespace TAUPortal.Data
 
             // Index / Length
 
-
             modelBuilder.Entity<User>()
                 .HasIndex(u => u.Username)
                 .IsUnique();
@@ -358,6 +369,14 @@ namespace TAUPortal.Data
                  .HasMaxLength(10)
                  .IsRequired();
             });
+
+            modelBuilder.Entity<SectionStaff>()
+                .HasIndex(ss => new { ss.SectionID, ss.PersonID })
+                .IsUnique();
+
+            modelBuilder.Entity<SectionStaff>()
+                .Property(ss => ss.Role)
+                .HasConversion<string>();
 
             modelBuilder.Entity<Enrollment>()
                 .HasIndex(e => new
@@ -467,7 +486,6 @@ namespace TAUPortal.Data
             modelBuilder.Entity<Announcement>()
                 .Property(a => a.CreatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP");
-        
         
         }
     }
