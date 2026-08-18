@@ -90,7 +90,11 @@ namespace TAUPortal.Services
             
             string username;
 
-            if (person.Student != null)
+            if (role.RoleName.ToString() == "Admin")
+            {
+                username = $"admin{person.ID}";
+            }
+            else if (person.Student != null)
             {
                 username = $"u{person.Student.ID}";
             }

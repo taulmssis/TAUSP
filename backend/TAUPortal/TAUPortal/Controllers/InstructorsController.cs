@@ -2,8 +2,10 @@
 using Microsoft.AspNetCore.Mvc;
 using TAUPortal.Dtos;
 using TAUPortal.Dtos.Instructor;
+using TAUPortal.Dtos.Section;
+using TAUPortal.Dtos.Student;
 using TAUPortal.Interfaces;
-using TAUPortal.Services;
+using TAUPortal.Models.Common;
 
 namespace TAUPortal.Controllers
 {
@@ -18,8 +20,8 @@ namespace TAUPortal.Controllers
             _instructorService = instructorService;
         }
 
-        // GET: api/instructors
-       // [Authorize(Roles = "Admin, Instructor, DepartmentHead")]
+        //GET: api/instructors
+        [Authorize(Roles = "Admin, Instructor, DepartmentHead")]
         [HttpGet]
         public async Task<IActionResult> GetInstructors()
         {
@@ -28,8 +30,8 @@ namespace TAUPortal.Controllers
             return Ok(instructors);
         }
 
-        // GET: api/instructors/{id}
-      //  [Authorize(Roles = "Admin, Instructor, DepartmentHead")]
+        //GET: api/instructors/{id}
+        [Authorize(Roles = "Admin, Instructor, DepartmentHead")]
         [HttpGet("{id}")]
         public async Task<IActionResult> GetInstructorById(int id)
         {
@@ -41,7 +43,8 @@ namespace TAUPortal.Controllers
             return Ok(instructor);
         }
 
-      //  [Authorize(Roles = "Instructor, DepartmentHead")]
+        //GET: api/instructors/me
+        [Authorize(Roles = "Instructor, DepartmentHead")]
         [HttpGet("me")]
         public async Task<ActionResult<InstructorDetailsDto>> GetMyInstructorInfo()
         {
@@ -58,8 +61,53 @@ namespace TAUPortal.Controllers
             return Ok(instructor);
         }
 
+        //GET: api/instructors/me/sections
+        [Authorize(Roles = "Instructor")]
+        [HttpGet("me/sections")]
+        public async Task<ActionResult<List<SectionDetailsDto>>> GetMySections()
+        {
+            var personIdClaim = User.FindFirst("PersonID")?.Value;
+
+            if (personIdClaim == null || !int.TryParse(personIdClaim, out var personId))
+                return Unauthorized();
+
+            var instructor = await _instructorService.GetInstructorByPersonIdAsync(personId);
+
+            if (instructor == null)
+                return NotFound();
+
+            var services = await _instructorService.GetMySectionsAsync(instructor.InstructorId);
+
+            return Ok(services);
+
+        }
+
+        //GET: me/sections/{sectionId}/students
+        [Authorize(Roles = "Instructor")]
+        [HttpGet("me/sections/{sectionId}/students")]
+        public async Task<ActionResult<List<StudentDetailsDto>>> GetMySectionStudents(int sectionId)
+        {
+            var personIdClaim = User.FindFirst("PersonID")?.Value;
+
+            if (personIdClaim == null || !int.TryParse(personIdClaim, out var personId))
+                return Unauthorized();
+
+            var instructor = await _instructorService.GetInstructorByPersonIdAsync(personId);
+
+            if (instructor == null)
+                return NotFound();
+
+            var result = await _instructorService
+                .GetMySectionStudentsAsync(instructor.InstructorId, sectionId);
+
+            if (!result.Success)
+                return NotFound(result.ErrorMessage);
+
+            return Ok(result);
+        }
+
         // POST: api/instructors/create-instructor
-      //  [Authorize(Roles = "Admin")]
+        [Authorize(Roles = "Admin")]
         [HttpPost("create-instructor")]
         public async Task<IActionResult> CreateInstructor(InstructorCreateDto request)
         {
@@ -75,8 +123,8 @@ namespace TAUPortal.Controllers
             );
         }
 
-        // PUT: api/instructors/{id}/update 
-       // [Authorize(Roles = "Admin")] 
+        //PUT: api/instructors/{id}/update 
+        //[Authorize(Roles = "Admin")] 
         [HttpPut("{id}/update")]
         public async Task<IActionResult> UpdateInstructor(
             int id,
@@ -91,7 +139,7 @@ namespace TAUPortal.Controllers
         }
 
         // DELETE: api/instructors/{id}
-       // [Authorize(Roles = "Admin")]
+        [Authorize(Roles = "Admin")]
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteInstructor(int id)
         {
