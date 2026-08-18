@@ -8,7 +8,7 @@
         int SemesterID,
         string SemesterName,
         int Capacity,
-        int EnrolledCount
+        int EnrolledCount,
         List<SectionStaffDto> Staff
     );
 }
