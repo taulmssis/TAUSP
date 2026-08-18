@@ -1,119 +1,204 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 
 export default function PersonalInfo() {
+  const [student, setStudent] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
+  useEffect(() => {
+    async function loadStudent() {
+      try {
+        const token = localStorage.getItem("token");
+
+        if (!token) {
+          throw new Error("No authentication token found.");
+        }
+
+        const response = await fetch("/api/students/me", {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP error: ${response.status}`);
+        }
+
+        const data = await response.json();
+
+        console.log("Student:", data);
+        setStudent(data);
+      } catch (err) {
+        console.error("Failed to load student:", err);
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadStudent();
+  }, []);
+
+  const formatDate = (date) => {
+    if (!date) return "—";
+
+    return new Date(date).toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "long",
+      year: "numeric"
+    });
+  };
+
+  if (loading) {
     return (
+      <div className="page">
+        <h1>Personal Information</h1>
+        <p>Loading...</p>
+      </div>
+    );
+  }
 
-        <div className="page">
+  if (error) {
+    return (
+      <div className="page">
+        <h1>Personal Information</h1>
+        <p className="error-text">
+          Couldn't load information: {error}
+        </p>
+      </div>
+    );
+  }
 
-            <h1>Personal Information</h1>
+  if (!student) {
+    return (
+      <div className="page">
+        <h1>Personal Information</h1>
+        <p>No student information found.</p>
+      </div>
+    );
+  }
 
-            <div className="profile-card">
+  const fullName = [
+    student.firstName,
+    student.lastName
+  ]
+    .filter(Boolean)
+    .join(" ");
 
-                <img
-                    className="profile-photo"
-                    src="/public/assets/profile.jpeg"
-                    alt="Profile"
-                />
+  return (
+    <div className="page">
 
-                <div className="profile-main">
+      <h1>Personal Information</h1>
 
-                    <h2>Walter White</h2>
+      <div className="profile-card">
 
-                    <p className="student-id">
-                        Student ID: 2023000000
-                    </p>
+        <img
+          className="profile-photo"
+          src="/assets/profile.jpeg"
+          alt="Profile"
+        />
 
-                    <div className="badges">
+        <div className="profile-main">
 
-                        <span className="badge active">
-                            Active
-                        </span>
+          <h2>{fullName || "—"}</h2>
 
-                        <span className="badge metu">
-                            METH
-                        </span>
+          <p className="student-id">
+            Student ID: {student.studentId ?? "—"}
+          </p>
 
-                        <span className="badge department">
-                            Computer Engineering
-                        </span>
+          <div className="badges">
 
-                    </div>
+            <span className="badge active">
+              Active
+            </span>
 
-                </div>
+            <span className="badge metu">
+              METU
+            </span>
 
-            </div>
+            <span className="badge department">
+              {student.departmentName ?? "—"}
+            </span>
 
-            <div className="info-section">
-
-                <h2> General Information</h2>
-
-                <div className="info-row">
-                    <span>Full Name</span>
-                    <span>Walter White</span>
-                </div>
-
-                <div className="info-row">
-                    <span>Gender</span>
-                    <span>Male</span>
-                </div>
-
-                <div className="info-row">
-                    <span>Date of Birth</span>
-                    <span>06 July 1967</span>
-                </div>
-
-                <div className="info-row">
-                    <span>Nationality</span>
-                    <span>Azerbaijani</span>
-                </div>
-
-            </div>
-
-            <div className="info-section">
-
-                <h2>Contact Information</h2>
-
-                <div className="info-row">
-                    <span>University Email</span>
-                    <span>iam.thedanger@tau.edu.az</span>
-                </div>
-
-                <div className="info-row">
-                    <span>Personal Email</span>
-                    <span>heisenberg@gmail.com</span>
-                </div>
-
-                <div className="info-row">
-                    <span>Phone</span>
-                    <span>+994 55 691 07 20</span>
-                </div>
-
-            </div>
-
-            <div className="info-section">
-
-                <h2>Address</h2>
-
-                <div className="info-row">
-                    <span>Country</span>
-                    <span>USA</span>
-                </div>
-
-                <div className="info-row">
-                    <span>City</span>
-                    <span>Albuquerque</span>
-                </div>
-
-                <div className="info-row">
-                    <span>Address</span>
-                    <span>308 Negra Arroyo Lane</span>
-                </div>
-
-            </div>
+          </div>
 
         </div>
+      </div>
 
-    );
+      <div className="info-section">
 
+        <h2>General Information</h2>
+
+        <div className="info-row">
+          <span>Full Name</span>
+          <span>{fullName || "—"}</span>
+        </div>
+
+        <div className="info-row">
+          <span>Father Name</span>
+          <span>{student.fatherName ?? "—"}</span>
+        </div>
+
+        <div className="info-row">
+          <span>Gender</span>
+          <span>{student.gender ?? "—"}</span>
+        </div>
+
+        <div className="info-row">
+          <span>Date of Birth</span>
+          <span>{formatDate(student.birthDate)}</span>
+        </div>
+
+        <div className="info-row">
+          <span>Nationality</span>
+          <span>{student.nationality ?? "—"}</span>
+        </div>
+
+      </div>
+
+      <div className="info-section">
+
+        <h2>Contact Information</h2>
+
+        <div className="info-row">
+          <span>University Email</span>
+          <span>{student.universityEmail ?? "—"}</span>
+        </div>
+
+        <div className="info-row">
+          <span>Personal Email</span>
+          <span>{student.personalEmail ?? "—"}</span>
+        </div>
+
+        <div className="info-row">
+          <span>Phone</span>
+          <span>{student.phone ?? "—"}</span>
+        </div>
+
+      </div>
+
+      <div className="info-section">
+
+        <h2>Address</h2>
+
+        <div className="info-row">
+          <span>Country</span>
+          <span>{student.country ?? "—"}</span>
+        </div>
+
+        <div className="info-row">
+          <span>City</span>
+          <span>{student.city ?? "—"}</span>
+        </div>
+
+        <div className="info-row">
+          <span>Address</span>
+          <span>{student.address ?? "—"}</span>
+        </div>
+
+      </div>
+
+    </div>
+  );
 }

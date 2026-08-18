@@ -6,6 +6,7 @@ using TAUPortal.Dtos.Section;
 using TAUPortal.Dtos.Student;
 using TAUPortal.Interfaces;
 using TAUPortal.Models.Common;
+using TAUPortal.Models.Enums;
 using TAUPortal.Models.Tables;
 
 namespace TAUPortal.Services
@@ -66,11 +67,37 @@ namespace TAUPortal.Services
                 .FirstOrDefaultAsync();
 
         }
+        public async Task<List<SectionDetailsDto>> GetMySectionsAsync(int instructorId)
+        {
+            var personId = await _context.Instructors
+                .Where(i => i.ID == instructorId)
+                .Select(i => i.PersonID)
+                .FirstOrDefaultAsync();
+
+            Console.WriteLine($"Instructor ID: {instructorId}");
+            Console.WriteLine($"Resolved Person ID: {personId}");
+
+            return await _context.Sections
+                .Where(s => s.Staff.Any(ss =>
+                    ss.PersonID == personId &&
+                    ss.Role == SectionRole.Instructor))
+                .Select(s => new SectionDetailsDto(
+                    s.ID,
+                    s.SectionCode,
+                    s.Course.CourseCode,
+                    s.Course.CourseName,
+                    s.Semester.Name,
+                    s.Capacity,
+                    s.Enrollments.Count()
+                ))
+                .ToListAsync();
+        }
         public async Task<ServiceResult<List<StudentDetailsDto>>> GetMySectionStudentsAsync(
             int instructorId,
             int sectionId)
         {
             var section = await _context.Sections
+                .Include(s => s.Staff)
                 .FirstOrDefaultAsync(s => s.ID == sectionId);
 
             if (section == null)
@@ -82,7 +109,16 @@ namespace TAUPortal.Services
                 };
             }
 
-            if (section.InstructorID != instructorId)
+            var personId = await _context.Instructors
+                .Where(i => i.ID == instructorId)
+                .Select(i => i.PersonID)
+                .FirstOrDefaultAsync();
+
+            var isInstructor = section.Staff.Any(ss =>
+                ss.PersonID == personId &&
+                ss.Role == SectionRole.Instructor);
+
+            if (!isInstructor)
             {
                 return new ServiceResult<List<StudentDetailsDto>>
                 {
@@ -114,21 +150,6 @@ namespace TAUPortal.Services
                 Success = true,
                 Data = students
             };
-        }
-        public async Task<List<SectionDetailsDto>> GetMySectionsAsync(int instructorId)
-        {
-            return await _context.Sections
-                .Where(s => s.InstructorID == instructorId)
-                .Select(s => new SectionDetailsDto(
-                    s.ID,
-                    s.SectionCode,
-                    s.Course.CourseCode,
-                    s.Course.CourseName,
-                    s.Semester.Name,
-                    s.Capacity,
-                    s.Enrollments.Count()
-                ))
-                .ToListAsync();
         }
         public async Task<InstructorDetailsDto?> CreateInstructorAsync(InstructorCreateDto request)
         {

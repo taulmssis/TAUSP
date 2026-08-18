@@ -94,13 +94,14 @@ app.UseHttpsRedirection();
 
 app.UseCors("Frontend");
 
+/*
 app.UseStaticFiles(new StaticFileOptions
 {
     FileProvider = new PhysicalFileProvider(
         app.Configuration["FileStorage:BasePath"]!),
     RequestPath = app.Configuration["FileStorage:BaseUrl"]
 });
-
+*/
 app.UseAuthentication();
 app.UseAuthorization();
 

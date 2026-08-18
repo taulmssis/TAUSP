@@ -494,7 +494,7 @@ namespace TAUPortal.Migrations
                     b.Property<int>("CourseID")
                         .HasColumnType("integer");
 
-                    b.Property<int>("InstructorID")
+                    b.Property<int?>("InstructorID")
                         .HasColumnType("integer");
 
                     b.Property<string>("SectionCode")
@@ -572,6 +572,34 @@ namespace TAUPortal.Migrations
                     b.HasIndex("SectionID");
 
                     b.ToTable("SectionMeetings");
+                });
+
+            modelBuilder.Entity("TAUPortal.Models.Tables.SectionStaff", b =>
+                {
+                    b.Property<int>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("ID"));
+
+                    b.Property<int>("PersonID")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("SectionID")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ID");
+
+                    b.HasIndex("PersonID");
+
+                    b.HasIndex("SectionID", "PersonID")
+                        .IsUnique();
+
+                    b.ToTable("SectionStaff");
                 });
 
             modelBuilder.Entity("TAUPortal.Models.Tables.Semester", b =>
@@ -940,11 +968,9 @@ namespace TAUPortal.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("TAUPortal.Models.Tables.Instructor", "Instructor")
+                    b.HasOne("TAUPortal.Models.Tables.Instructor", null)
                         .WithMany("Sections")
-                        .HasForeignKey("InstructorID")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .HasForeignKey("InstructorID");
 
                     b.HasOne("TAUPortal.Models.Tables.Semester", "Semester")
                         .WithMany("Sections")
@@ -953,8 +979,6 @@ namespace TAUPortal.Migrations
                         .IsRequired();
 
                     b.Navigation("Course");
-
-                    b.Navigation("Instructor");
 
                     b.Navigation("Semester");
                 });
@@ -977,6 +1001,25 @@ namespace TAUPortal.Migrations
                         .HasForeignKey("SectionID")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Section");
+                });
+
+            modelBuilder.Entity("TAUPortal.Models.Tables.SectionStaff", b =>
+                {
+                    b.HasOne("TAUPortal.Models.Tables.Person", "Person")
+                        .WithMany("SectionStaff")
+                        .HasForeignKey("PersonID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TAUPortal.Models.Tables.Section", "Section")
+                        .WithMany("Staff")
+                        .HasForeignKey("SectionID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Person");
 
                     b.Navigation("Section");
                 });
@@ -1106,6 +1149,8 @@ namespace TAUPortal.Migrations
                 {
                     b.Navigation("Instructor");
 
+                    b.Navigation("SectionStaff");
+
                     b.Navigation("Student");
 
                     b.Navigation("User");
@@ -1127,6 +1172,8 @@ namespace TAUPortal.Migrations
                     b.Navigation("Enrollments");
 
                     b.Navigation("Meetings");
+
+                    b.Navigation("Staff");
                 });
 
             modelBuilder.Entity("TAUPortal.Models.Tables.Semester", b =>

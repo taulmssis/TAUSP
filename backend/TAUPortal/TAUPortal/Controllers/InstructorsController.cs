@@ -68,10 +68,15 @@ namespace TAUPortal.Controllers
         {
             var personIdClaim = User.FindFirst("PersonID")?.Value;
 
+            Console.WriteLine($"JWT PersonID: {personIdClaim}");
+
             if (personIdClaim == null || !int.TryParse(personIdClaim, out var personId))
                 return Unauthorized();
 
             var instructor = await _instructorService.GetInstructorByPersonIdAsync(personId);
+
+            Console.WriteLine($"Instructor ID: {instructor?.InstructorId}");
+            Console.WriteLine($"Instructor Person ID: {personId}");
 
             if (instructor == null)
                 return NotFound();
@@ -101,7 +106,7 @@ namespace TAUPortal.Controllers
                 .GetMySectionStudentsAsync(instructor.InstructorId, sectionId);
 
             if (!result.Success)
-                return NotFound(result.ErrorMessage);
+                return Unauthorized(result.ErrorMessage);
 
             return Ok(result);
         }
