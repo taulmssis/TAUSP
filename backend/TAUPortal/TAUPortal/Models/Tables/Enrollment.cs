@@ -13,7 +13,7 @@ namespace TAUPortal.Models.Tables
         public EnrollmentStatus Status { get; set; }
 
         public DateOnly EnrollDate { get; set; }
-
+        
         public DateTime UpdatedAt { get; set; }
 
         public int AttemptNo { get; set; }
