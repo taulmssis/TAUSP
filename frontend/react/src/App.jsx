@@ -24,7 +24,7 @@ import Example1Page from './pages/Example1Page';
 import MyCoursesT from './tePages/MyCoursesT';
 import NotificationsPageT from './tePages/NotificationsPageT';
 import ProfilePageT from './tePages/ProfilePageT';
-import ChangePasswordPageT from './tePages/ChangePasswordPageT';
+import ChangePasswordT from './tePages/ChangePasswordT';
 import CourseDetailsT from './tePages/CourseDetailsT';
 //>>>>>>> dea53bbe83055833831138ed44fcd2a7b6d5977a
 
