@@ -23,6 +23,7 @@ namespace TAUPortal.Data
         public DbSet<CoursePre> CoursePrerequisites { get; set; }
         public DbSet<Semester> Semesters { get; set; }
         public DbSet<Section> Sections { get; set; }
+        public DbSet<SectionStaff> SectionStaff {  get; set; }
         public DbSet<SectionMeeting> SectionMeetings { get; set; }
         public DbSet<Enrollment> Enrollments { get; set; }
         public DbSet<Assessment> Assessments { get; set; }
@@ -174,12 +175,17 @@ namespace TAUPortal.Data
                 .HasForeignKey(s => s.CourseID)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            modelBuilder.Entity<Section>()
-                .HasOne(s => s.Instructor)
-                .WithMany(i => i.Sections)
-                .HasForeignKey(s => s.InstructorID)
-                .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<SectionStaff>()
+                .HasOne(ss => ss.Section)
+                .WithMany(s => s.Staff)
+                .HasForeignKey(ss => ss.SectionID)
+                .OnDelete(DeleteBehavior.Cascade);
 
+            modelBuilder.Entity<SectionStaff>()
+                .HasOne(ss => ss.Person)
+                .WithMany(p => p.SectionStaff)
+                .HasForeignKey(ss => ss.PersonID)
+                .OnDelete(DeleteBehavior.Restrict);
             modelBuilder.Entity<SectionMeeting>()
                 .HasOne(sm => sm.Section)
                 .WithMany(s => s.Meetings)
@@ -290,7 +296,6 @@ namespace TAUPortal.Data
 
             // Index / Length
 
-
             modelBuilder.Entity<User>()
                 .HasIndex(u => u.Username)
                 .IsUnique();
@@ -359,6 +364,14 @@ namespace TAUPortal.Data
                  .IsRequired();
             });
 
+            modelBuilder.Entity<SectionStaff>()
+                .HasIndex(ss => new { ss.SectionID, ss.PersonID })
+                .IsUnique();
+
+            modelBuilder.Entity<SectionStaff>()
+                .Property(ss => ss.Role)
+                .HasConversion<string>();
+
             modelBuilder.Entity<Enrollment>()
                 .HasIndex(e => new
                 {
@@ -404,10 +417,13 @@ namespace TAUPortal.Data
             modelBuilder.Entity<Assessment>()
                 .Property(a => a.Weight)
                 .HasPrecision(5, 2);
-            /* (Max Points Modelde commentlenib (men elememisem))
+            /* (Max Points Modelde commentlenib (men elememisem)) 
+             * 
+            - yalannn.. O gün sən demədin ki commentləyirəm max pointsi hələ?? 
+
             modelBuilder.Entity<Assessment>()
                 .Property(a => a.MaxPoints)
-                .HasPrecision(5, 2);
+                .HasPrecision(5, 2); 
             */
             modelBuilder.Entity<AssessmentResult>()
                 .Property(ar => ar.Score)
@@ -467,7 +483,6 @@ namespace TAUPortal.Data
             modelBuilder.Entity<Announcement>()
                 .Property(a => a.CreatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP");
-        
         
         }
     }

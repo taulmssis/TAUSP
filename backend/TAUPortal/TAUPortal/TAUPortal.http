@@ -29,13 +29,13 @@ Content-type: application/json
 
 POST {{host}}/api/people/create-person
 Content-Type: application/json
-
 {
     "firstName": "Admin",
     "lastName": "Bayramov",
     "fatherName": "Mikayil",
     "birthDate": "2007-05-23",
     "phone": "+994504225848",
+
     "gender": "Male",
     "personalEmail": "bayramovibra@gmail.com",
     "nationality": "Azerbaijani",
@@ -43,7 +43,6 @@ Content-Type: application/json
     "city": "Baku",
     "address": "Badamdar"
 }
-
 ###
 
 POST http://localhost:5056/api/people/create-person
@@ -144,8 +143,6 @@ Content-Type: application/json
 ###
 
 DELETE {{host}}/api/faculties/3
-
-###
 
 ### Create Assignment
 POST {{host}}/api/assignments
