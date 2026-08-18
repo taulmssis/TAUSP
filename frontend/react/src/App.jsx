@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import Topbar from './components/Topbar';
+import TopbarT from './components/TopbarT';
 import Sidebar from './components/Sidebar';
 import Login from './pages/Login';
 
@@ -16,6 +17,10 @@ import AcademicRecordPage from './pages/AcademicRecordPage';
 import NotificationsPage from './pages/NotificationsPage';
 import ForgotPass from './pages/ForgotPass';
 import Example1Page from './pages/Example1Page';
+
+// TEACHER
+import MyCoursesT from './tePages/MyCoursesT';
+import ProfilePageT from './tePages/ProfilePageT'
 
 
 
@@ -34,12 +39,17 @@ export default function App() {
 
   return (
     <div className="app-container">
-      <Topbar setActivePage={setActivePage} userRole={userRole} />
-
+      {userRole === 'teacher' ? (
+        <TopbarT setActivePage={setActivePage} userRole={userRole} />
+      ) : (
+        <Topbar setActivePage={setActivePage} userRole={userRole} />
+      )}
 
       <div className={activePage === 'dashboard' ? 'dashboard-layout' : 'layout'}>
-        <Sidebar activePage={activePage} setActivePage={setActivePage} />
-        
+        {userRole !== 'teacher' && (
+          <Sidebar activePage={activePage} setActivePage={setActivePage} />
+        )}
+
         {activePage === 'home' && <HomePage />}
         
         {activePage === 'profile' && (
@@ -71,6 +81,11 @@ export default function App() {
         {activePage === 'AcademicRecord' && <AcademicRecordPage/>}
         {activePage === 'Notifications' && <NotificationsPage/>}
         {activePage === 'ForgotPass' && <ForgotPass setActivePage={setActivePage} />}
+
+        {/* TEACHER ROUTES */}
+        {activePage === 'MyCoursesT' && <MyCoursesT setActivePage={setActivePage} />}
+        {activePage === 'ProfilePageT' && <ProfilePageT setActivePage={setActivePage}/>}
+
 
       </div>
     </div>
