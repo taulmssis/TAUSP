@@ -1,6 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using TAUPortal.Dtos.Assignment;
-using TAUPortal.Dtos.Assignment;
 using TAUPortal.Interfaces;
 
 namespace TAUPortal.Controllers

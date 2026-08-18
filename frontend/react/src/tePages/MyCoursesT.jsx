@@ -57,8 +57,8 @@ export default function MyCoursesT({ setActivePage }) {
               setActivePage={setActivePage}
             />
             <TeacherCourseCard 
-              code="CNGB 167"
-              name="Skibidi Enfineering"
+              code="CNGB 213"
+              name="Advanced Computer Networks"
               department="Computer Engineering"
               semester="Fall 2026"
               studentsCount={38}
@@ -66,8 +66,8 @@ export default function MyCoursesT({ setActivePage }) {
               setActivePage={setActivePage}
             />
             <TeacherCourseCard 
-              code="YAP 101"
-              name="Academic Yappanese"
+              code="ENG 101"
+              name="Academic Writing"
               department="YDYO"
               semester="Fall 2026"
               studentsCount={55}
