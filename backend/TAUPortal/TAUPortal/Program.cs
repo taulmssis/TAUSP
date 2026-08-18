@@ -67,7 +67,7 @@ builder.Services.AddScoped<IFacultyService, FacultyService>();
 builder.Services.AddScoped<IAssignmentService, AssignmentService>();
 builder.Services.AddScoped<IRoleValidator,  RoleValidator>();
 builder.Services.AddScoped<IAssessmentService, AssessmentService>();
-
+builder.Services.AddScoped<IFileStorageService, FileStorageService>();
 
 
 builder.Services.AddCors(options =>
