@@ -1,44 +1,74 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 
-function CourseCard({ title, dept, color, onClick }) {
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+
+function CourseCard({ title, code, dept, color, onClick }) {
   return (
     <div 
       className="course-card"
       onClick={onClick}
-      style={{ cursor: 'pointer' , userSelect: 'none'}}
+      style={{ cursor: 'pointer', userSelect: 'none' }}
     >
       <div className={`card-banner banner-${color}`}></div>
       <div className="card-body">
-        <span className="course-title">{title}</span>
+        <span className="course-title">{code ? `${code}: ${title}` : title}</span>
         <span className="course-dept">{dept}</span>
       </div>
     </div>
   );
 }
 
-export default function DashboardPage({ setActivePage }) {
+export default function MyCoursesPage({ setActivePage }) {
+  const [courses, setCourses] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    const fetchCourses = async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/courses`);
+        if (!response.ok) {
+          throw new Error(`Status: ${response.status}`);
+        }
+        const data = await response.json();
+        setCourses(data);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchCourses();
+  }, []);
+
   return (
     <>
       <main className="main-content">
-
         <section className="courses-container">
           <h3>Course overview</h3>
-          <div className="course-grid">
 
-            <CourseCard
-            title="Example 1" 
-            dept="Department Name" 
-            color="gray"
-            onClick={() => setActivePage && setActivePage('example1')} 
-            />
+          {isLoading && <p>Loading courses...</p>}
+          {error && <p style={{ color: 'red' }}>Error loading courses: {error}</p>}
 
-            <CourseCard 
-            title="Example 2" 
-            dept="Department Name" 
-            color="purple" 
-            onClick={() => setActivePage && setActivePage('example2')}
-            />
-          </div>
+          {!isLoading && !error && (
+            <div className="course-grid">
+              {courses.length === 0 ? (
+                <p>No courses found.</p>
+              ) : (
+                courses.map((course, index) => (
+                  <CourseCard 
+                    key={course.id}
+                    title={course.courseName}
+                    code={course.courseCode}
+                    dept={course.departmentName}
+                    color={index % 2 === 0 ? 'gray' : 'purple'}
+                    onClick={() => setActivePage && setActivePage('example1')}
+                  />
+                ))
+              )}
+            </div>
+          )}
         </section>
       </main>
 
@@ -47,7 +77,7 @@ export default function DashboardPage({ setActivePage }) {
           <h4>Announcements</h4>
           <div className="widget-content">
             <p><strong>Dear Users,</strong></p>
-            <p>The website is in maintenance.</p>
+            <p>The website is under maintenance.</p>
             <p>Best regards,<br/>Frontend Team</p>
           </div>
         </div>
@@ -65,7 +95,7 @@ export default function DashboardPage({ setActivePage }) {
               }}
             >
               Go to calendar...
-            </a> 
+            </a>  
           </div>
         </div>
       </aside>
