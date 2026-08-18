@@ -1,7 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using TAUPortal.Models.Enums;
 
-namespace TAUPortal.Dtos.Assessment
+namespace TAUPortal.Dtos.Assignment
 {
     public record AssessmentUpdateDto(
 

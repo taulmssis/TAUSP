@@ -1,4 +1,4 @@
-﻿using TAUPortal.Dtos.Assessment;
+﻿using TAUPortal.Dtos.Assignment;
 
 namespace TAUPortal.Interfaces
 {

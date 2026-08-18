@@ -1,6 +1,6 @@
 ﻿using TAUPortal.Models.Enums;
 
-namespace TAUPortal.Dtos.Assessment
+namespace TAUPortal.Dtos.Assignment
 {
     public record AssessmentDetailsDto(
         int AssessmentId,
