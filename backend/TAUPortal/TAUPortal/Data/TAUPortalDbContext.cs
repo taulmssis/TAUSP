@@ -175,12 +175,6 @@ namespace TAUPortal.Data
                 .HasForeignKey(s => s.CourseID)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            /*modelBuilder.Entity<Section>()
-                .HasOne(s => s.Instructor)
-                .WithMany(i => i.Sections)
-                .HasForeignKey(s => s.InstructorID)
-                .OnDelete(DeleteBehavior.Restrict);*/ // hesenbeyy: Aytac sil dedi men silmeyecem
-
             modelBuilder.Entity<SectionStaff>()
                 .HasOne(ss => ss.Section)
                 .WithMany(s => s.Staff)

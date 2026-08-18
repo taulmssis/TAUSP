@@ -2,9 +2,12 @@
 
 namespace TAUPortal.Dtos.Section
 {
-    public record SectionUpdateDto
-    (
-        [Required, MaxLength(20)] string SectionCode,
-        [Range(1, 500)] int Capacity
-    );
+    public class SectionUpdateDto
+    {
+        [Required, MaxLength(20)]
+        public string SectionCode { get; set; } = string.Empty;
+
+        [Range(1, 500)]
+        public int Capacity { get; set; }
+    }
 }
