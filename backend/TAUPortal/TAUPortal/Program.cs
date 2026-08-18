@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using TAUPortal.Configuration;
@@ -91,6 +92,13 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 app.UseCors("Frontend");
+
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(
+        app.Configuration["FileStorage:BasePath"]!),
+    RequestPath = app.Configuration["FileStorage:BaseUrl"]
+});
 
 // app.UseAuthentication();
 app.UseAuthorization();
