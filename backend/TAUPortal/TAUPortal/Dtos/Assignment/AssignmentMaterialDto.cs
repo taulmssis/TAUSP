@@ -1,4 +1,4 @@
-﻿namespace TAUPortal.Dtos.Assignments
+﻿namespace TAUPortal.Dtos.Assignment
 {
     public record AssignmentMaterialDto(
         int MaterialId,

@@ -1,4 +1,5 @@
-﻿using TAUPortal.Dtos.Assignments;
+﻿using TAUPortal.Dtos.Assignment;
+using TAUPortal.Dtos.Assignment;
 using TAUPortal.Models.Common;
 
 namespace TAUPortal.Interfaces

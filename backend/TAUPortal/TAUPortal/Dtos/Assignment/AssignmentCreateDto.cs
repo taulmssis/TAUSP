@@ -1,6 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 
-namespace TAUPortal.Dtos.Assignments
+namespace TAUPortal.Dtos.Assignment
 {
     public record AssignmentCreateDto(
         [Required] int AssessmentId,

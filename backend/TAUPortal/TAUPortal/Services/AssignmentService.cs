@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using TAUPortal.Data;
-using TAUPortal.Dtos.Assignments;
+using TAUPortal.Dtos.Assignment;
+using TAUPortal.Dtos.Assignment;
 using TAUPortal.Interfaces;
 using TAUPortal.Models.Common;
 using TAUPortal.Models.Tables;
