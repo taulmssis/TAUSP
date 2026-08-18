@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import Topbar from './components/Topbar';
+import TopbarT from './components/TopbarT';
 import Sidebar from './components/Sidebar';
 import Login from './pages/Login';
 
@@ -17,12 +18,15 @@ import NotificationsPage from './pages/NotificationsPage';
 import ForgotPass from './pages/ForgotPass';
 import Example1Page from './pages/Example1Page';
 
+//<<<<<<< HEAD
+//=======
 //INSTRUCTOR
 import MyCoursesT from './tePages/MyCoursesT';
 import NotificationsPageT from './tePages/NotificationsPageT';
 import ProfilePageT from './tePages/ProfilePageT';
 import ChangePasswordPageT from './tePages/ChangePasswordPageT';
 import CourseDetailsT from './tePages/CourseDetailsT';
+//>>>>>>> dea53bbe83055833831138ed44fcd2a7b6d5977a
 
 
 export default function App() {
@@ -40,12 +44,17 @@ export default function App() {
 
   return (
     <div className="app-container">
-      <Topbar setActivePage={setActivePage} userRole={userRole} />
-
+      {userRole === 'teacher' ? (
+        <TopbarT setActivePage={setActivePage} userRole={userRole} />
+      ) : (
+        <Topbar setActivePage={setActivePage} userRole={userRole} />
+      )}
 
       <div className={activePage === 'dashboard' ? 'dashboard-layout' : 'layout'}>
-        <Sidebar activePage={activePage} setActivePage={setActivePage} />
-        
+        {userRole !== 'teacher' && (
+          <Sidebar activePage={activePage} setActivePage={setActivePage} />
+        )}
+
         {activePage === 'home' && <HomePage />}
         
         {activePage === 'profile' && (
@@ -77,6 +86,11 @@ export default function App() {
         {activePage === 'AcademicRecord' && <AcademicRecordPage/>}
         {activePage === 'Notifications' && <NotificationsPage/>}
         {activePage === 'ForgotPass' && <ForgotPass setActivePage={setActivePage} />}
+
+        {/* TEACHER ROUTES */}
+        {activePage === 'MyCoursesT' && <MyCoursesT setActivePage={setActivePage} />}
+        {activePage === 'ProfilePageT' && <ProfilePageT setActivePage={setActivePage}/>}
+
 
       </div>
     </div>
