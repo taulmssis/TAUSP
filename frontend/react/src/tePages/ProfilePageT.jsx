@@ -11,7 +11,7 @@ export default function ProfilePageT({ setActivePage }) {
           className="profile-photo"
         />
         <div className="profile-identity">
-          <h1>Prof. Dr. Jessie Pinkman</h1>
+          <h1>Prof. Dr. Name Surname</h1>
           <p className="student-id">Faculty ID: 10928374</p>
           
           <div className="institution-badges">
@@ -21,7 +21,7 @@ export default function ProfilePageT({ setActivePage }) {
 
           <div className="profile-meta">
             <div>
-              <strong>Email:</strong> jessyB1tch@tau.edu.az
+              <strong>Email:</strong> namesurname@tau.edu.az
             </div>
             <div>
               <strong>Office:</strong> Room 304
@@ -30,7 +30,7 @@ export default function ProfilePageT({ setActivePage }) {
               <strong>Office Hours:</strong> Tue/Thu 14:00 - 16:00
             </div>
             <div>
-              <strong>Department:</strong> Skibidi Engineering
+              <strong>Department:</strong> Computer Engineering
             </div>
           </div>
         </div>
