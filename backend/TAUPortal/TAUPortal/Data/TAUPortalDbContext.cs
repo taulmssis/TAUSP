@@ -417,10 +417,13 @@ namespace TAUPortal.Data
             modelBuilder.Entity<Assessment>()
                 .Property(a => a.Weight)
                 .HasPrecision(5, 2);
-            /* (Max Points Modelde commentlenib (men elememisem))
+            /* (Max Points Modelde commentlenib (men elememisem)) 
+             * 
+            - yalannn.. O gün sən demədin ki commentləyirəm max pointsi hələ?? 
+
             modelBuilder.Entity<Assessment>()
                 .Property(a => a.MaxPoints)
-                .HasPrecision(5, 2);
+                .HasPrecision(5, 2); 
             */
             modelBuilder.Entity<AssessmentResult>()
                 .Property(ar => ar.Score)
