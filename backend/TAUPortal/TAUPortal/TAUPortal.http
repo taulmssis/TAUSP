@@ -31,7 +31,7 @@ POST {{host}}/api/people/create-person
 Content-Type: application/json
 
 {
-    "firstName": "TestName",
+    "firstName": "Dewa",
     "lastName": "TestSurname",
     "fatherName": "TestFatherName"
     "birthDate": "2007-01-01",

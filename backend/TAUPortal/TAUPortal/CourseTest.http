@@ -1,4 +1,4 @@
-@baseUrl = https://localhost:7040
+@baseUrl = https://localhost:5056
 
 ### Get all courses
 GET {{baseUrl}}/api/courses
