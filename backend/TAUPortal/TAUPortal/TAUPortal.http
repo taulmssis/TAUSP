@@ -65,17 +65,18 @@ Content-Type: application/json
 }
 ###
 
-POST http://localhost:5056/api/people/create-person
+POST {{host}}/api/people/create-person
 Content-Type: application/json
+Authorization: bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjEiLCJuYW1lIjoiYWRtaW4zIiwiaHR0cDovL3NjaGVtYXMubWljcm9zb2Z0LmNvbS93cy8yMDA4LzA2L2lkZW50aXR5L2NsYWltcy9yb2xlIjoiQWRtaW4iLCJQZXJzb25JRCI6IjMiLCJleHAiOjE3ODcxMzUzNzUsImlzcyI6IlRBVVBvcnRhbCIsImF1ZCI6IlRBVVBvcnRhbCJ9.Tz8pFZGGgVFFUNehnNiBRIoIeQ5Kxsa579pMfgCE_RQ
 
 {
-  "firstName": "Ahmet",
-  "lastName": "Cosar",
-  "fatherName": "Baba",
-  "birthDate": "1961-01-01",
+  "firstName": "Yakup",
+  "lastName": "Akan",
+  "fatherName": "Bilmirem",
+  "birthDate": "1995-01-01",
   "phone": "+9945555555",
   "gender": "Male",
-  "personalEmail": "cosar@gmail.com",
+  "personalEmail": "ykpakan@gmail.com",
   "nationality": "Turkiye",
   "country": "Azerbaijan",
   "city": "Baku",
@@ -90,11 +91,12 @@ Content-Type: application/json
 ###
 POST {{host}}/api/users
 Content-Type: application/json
+Authorization: bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjEiLCJuYW1lIjoiYWRtaW4zIiwiaHR0cDovL3NjaGVtYXMubWljcm9zb2Z0LmNvbS93cy8yMDA4LzA2L2lkZW50aXR5L2NsYWltcy9yb2xlIjoiQWRtaW4iLCJQZXJzb25JRCI6IjMiLCJleHAiOjE3ODcxMzU3NTIsImlzcyI6IlRBVVBvcnRhbCIsImF1ZCI6IlRBVVBvcnRhbCJ9.9iIsIjsKqb8SXz07Cl_wq-uD6r-jWb8f53F_MAlK_b4
 
 {
-    "personID": 2,
-    "roleID": 1,
-    "universityEmail": "bayramovibra@tau.edu.az"
+    "personID": 4,
+    "roleID": 2,
+    "universityEmail": "ykpakan@tau.edu.az"
 }
 ###
 
@@ -123,14 +125,14 @@ POST {{host}}/api/auth/login
 Content-Type: application/json
 
 {
-    "username": "admin2",
-    "password": "YaL0OnuYwqHd"
+    "username": "admin3",
+    "password": "GiHP2s&0hq1^"
 }
 
 ###
 
-GET http://localhost:5056/api/instructors/me/sections/2/students
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjYiLCJuYW1lIjoiY29zYXIiLCJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3dzLzIwMDgvMDYvaWRlbnRpdHkvY2xhaW1zL3JvbGUiOiJJbnN0cnVjdG9yIiwiUGVyc29uSUQiOiIzIiwiZXhwIjoxNzg3MDcyNzE0LCJpc3MiOiJUQVVQb3J0YWwiLCJhdWQiOiJUQVVQb3J0YWwifQ.oeqmmXq5jJIR4OEOi2XgfJghyNdbQI2GF1Od_SFXEOs
+GET http://localhost:5056/api/people
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjEiLCJuYW1lIjoiYWRtaW4zIiwiaHR0cDovL3NjaGVtYXMubWljcm9zb2Z0LmNvbS93cy8yMDA4LzA2L2lkZW50aXR5L2NsYWltcy9yb2xlIjoiQWRtaW4iLCJQZXJzb25JRCI6IjMiLCJleHAiOjE3ODcxMzUzNzUsImlzcyI6IlRBVVBvcnRhbCIsImF1ZCI6IlRBVVBvcnRhbCJ9.Tz8pFZGGgVFFUNehnNiBRIoIeQ5Kxsa579pMfgCE_RQ
 
 ###
 
