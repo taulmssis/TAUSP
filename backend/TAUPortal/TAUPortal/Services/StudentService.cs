@@ -29,7 +29,11 @@ namespace TAUPortal.Services
                     s.Person.BirthDate,
                     s.AdmissionDate,
                     s.Department.DepartmentName,
-                    s.CurrentCGPA
+                    s.CurrentCGPA,
+                    s.Person.Nationality,
+                    s.Person.Country,
+                    s.Person.City,
+                    s.Person.Address
                 ))
                 .ToListAsync();
         }
@@ -48,7 +52,11 @@ namespace TAUPortal.Services
                     s.Person.BirthDate,
                     s.AdmissionDate,
                     s.Department.DepartmentName,
-                    s.CurrentCGPA
+                    s.CurrentCGPA,
+                    s.Person.Nationality,
+                    s.Person.Country,
+                    s.Person.City,
+                    s.Person.Address
                 ))
                 .FirstOrDefaultAsync();
         }
@@ -67,7 +75,11 @@ namespace TAUPortal.Services
                     s.Person.BirthDate,
                     s.AdmissionDate,
                     s.Department.DepartmentName,
-                    s.CurrentCGPA
+                    s.CurrentCGPA,
+                    s.Person.Nationality,
+                    s.Person.Country,
+                    s.Person.City,
+                    s.Person.Address
                 ))
                 .FirstOrDefaultAsync();
         }
@@ -109,7 +121,11 @@ namespace TAUPortal.Services
                 person.BirthDate,
                 student.AdmissionDate,
                 department.DepartmentName,
-                student.CurrentCGPA
+                student.CurrentCGPA,
+                person.Nationality,
+                person.Country,
+                person.City,
+                person.Address
             );
         }
 
@@ -156,7 +172,11 @@ namespace TAUPortal.Services
                 student.Person.BirthDate,
                 student.AdmissionDate,
                 student.Department.DepartmentName,
-                student.CurrentCGPA
+                student.CurrentCGPA,
+                student.Person.Nationality,
+                student.Person.Country,
+                student.Person.City,
+                student.Person.Address
             );
         }
 
@@ -187,7 +207,11 @@ namespace TAUPortal.Services
                 student.Person.BirthDate,
                 student.AdmissionDate,
                 student.Department.DepartmentName,
-                student.CurrentCGPA
+                student.CurrentCGPA,
+                student.Person.Nationality,
+                student.Person.Country,
+                student.Person.City,
+                student.Person.Address
             );
 
             _context.Students.Remove(student);

@@ -13,6 +13,10 @@
         DateOnly BirthDate,
         DateOnly AdmissionDate,
         string DepartmentName,
-        decimal? CurrentCGPA
+        decimal? CurrentCGPA,
+        string? Nationality,
+        string? Country,
+        string? City,
+        string? Address
     );
 }

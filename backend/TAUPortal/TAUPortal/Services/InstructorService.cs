@@ -141,7 +141,11 @@ namespace TAUPortal.Services
                     e.Student.Person.BirthDate,
                     e.Student.AdmissionDate,
                     e.Student.Department.DepartmentName,
-                    e.Student.CurrentCGPA
+                    e.Student.CurrentCGPA,
+                    e.Student.Person.Nationality,
+                    e.Student.Person.Country,
+                    e.Student.Person.City,
+                    e.Student.Person.Address
                 ))
                 .ToListAsync();
 
