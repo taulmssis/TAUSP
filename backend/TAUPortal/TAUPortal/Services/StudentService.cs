@@ -25,6 +25,7 @@ namespace TAUPortal.Services
                     s.Person.LastName,
                     s.Person.FatherName,
                     s.Person.User != null ? s.Person.User.UniversityEmail : null,
+                    s.Person.PersonalEmail,
                     s.Person.Phone,
                     s.Person.BirthDate,
                     s.AdmissionDate,
@@ -33,7 +34,8 @@ namespace TAUPortal.Services
                     s.Person.Nationality,
                     s.Person.Country,
                     s.Person.City,
-                    s.Person.Address
+                    s.Person.Address,
+                    s.Person.Gender
                 ))
                 .ToListAsync();
         }
@@ -48,6 +50,7 @@ namespace TAUPortal.Services
                     s.Person.LastName,
                     s.Person.FatherName,
                     s.Person.User != null ? s.Person.User.UniversityEmail : null,
+                    s.Person.PersonalEmail,
                     s.Person.Phone,
                     s.Person.BirthDate,
                     s.AdmissionDate,
@@ -56,7 +59,8 @@ namespace TAUPortal.Services
                     s.Person.Nationality,
                     s.Person.Country,
                     s.Person.City,
-                    s.Person.Address
+                    s.Person.Address,
+                    s.Person.Gender
                 ))
                 .FirstOrDefaultAsync();
         }
@@ -71,6 +75,7 @@ namespace TAUPortal.Services
                     s.Person.LastName,
                     s.Person.FatherName,
                     s.Person.User != null ? s.Person.User.UniversityEmail : null,
+                    s.Person.PersonalEmail,
                     s.Person.Phone,
                     s.Person.BirthDate,
                     s.AdmissionDate,
@@ -79,7 +84,8 @@ namespace TAUPortal.Services
                     s.Person.Nationality,
                     s.Person.Country,
                     s.Person.City,
-                    s.Person.Address
+                    s.Person.Address,
+                    s.Person.Gender
                 ))
                 .FirstOrDefaultAsync();
         }
@@ -117,6 +123,7 @@ namespace TAUPortal.Services
                 person.LastName,
                 person.FatherName,
                 person.User?.UniversityEmail,
+                person.PersonalEmail,
                 person.Phone,
                 person.BirthDate,
                 student.AdmissionDate,
@@ -125,7 +132,8 @@ namespace TAUPortal.Services
                 person.Nationality,
                 person.Country,
                 person.City,
-                person.Address
+                person.Address,
+                person.Gender
             );
         }
 
@@ -168,6 +176,7 @@ namespace TAUPortal.Services
                 student.Person.LastName,
                 student.Person.FatherName,
                 student.Person.User?.UniversityEmail,
+                student.Person.PersonalEmail,
                 student.Person.Phone,
                 student.Person.BirthDate,
                 student.AdmissionDate,
@@ -176,7 +185,8 @@ namespace TAUPortal.Services
                 student.Person.Nationality,
                 student.Person.Country,
                 student.Person.City,
-                student.Person.Address
+                student.Person.Address,
+                student.Person.Gender
             );
         }
 
@@ -203,6 +213,7 @@ namespace TAUPortal.Services
                 student.Person.LastName,
                 student.Person.FatherName,
                 student.Person.User?.UniversityEmail,
+                student.Person.PersonalEmail,
                 student.Person.Phone,
                 student.Person.BirthDate,
                 student.AdmissionDate,
@@ -211,7 +222,8 @@ namespace TAUPortal.Services
                 student.Person.Nationality,
                 student.Person.Country,
                 student.Person.City,
-                student.Person.Address
+                student.Person.Address,
+                student.Person.Gender
             );
 
             _context.Students.Remove(student);

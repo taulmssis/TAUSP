@@ -137,6 +137,7 @@ namespace TAUPortal.Services
                     e.Student.Person.User != null
                         ? e.Student.Person.User.UniversityEmail
                         : null,
+                    e.Student.Person.PersonalEmail,
                     e.Student.Person.Phone,
                     e.Student.Person.BirthDate,
                     e.Student.AdmissionDate,
@@ -145,7 +146,8 @@ namespace TAUPortal.Services
                     e.Student.Person.Nationality,
                     e.Student.Person.Country,
                     e.Student.Person.City,
-                    e.Student.Person.Address
+                    e.Student.Person.Address,
+                    e.Student.Person.Gender
                 ))
                 .ToListAsync();
 

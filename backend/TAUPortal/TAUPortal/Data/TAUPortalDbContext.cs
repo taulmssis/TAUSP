@@ -421,6 +421,8 @@ namespace TAUPortal.Data
              * 
             - yalannn.. O gün sən demədin ki commentləyirəm max pointsi hələ?? 
 
+            hesenbeyy: bi de meni incitmiyin haqsiz yere
+
             modelBuilder.Entity<Assessment>()
                 .Property(a => a.MaxPoints)
                 .HasPrecision(5, 2); 
