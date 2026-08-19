@@ -1,61 +1,35 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 
 export default function MyCoursesT({
   setActivePage,
   setSelectedCourse
 }) {
-  const [courses, setCourses] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    const fetchMySections = async () => {
-      try {
-        const token = localStorage.getItem('token');
-
-        if (!token) {
-          setError('You are not logged in.');
-          return;
-        }
-
-        const response = await fetch('/api/instructors/me/sections', {
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        });
-
-        if (response.status === 401) {
-          setError('Your session has expired. Please log in again.');
-          return;
-        }
-
-        if (response.status === 403) {
-          setError('You are not authorized to access your sections.');
-          return;
-        }
-
-        if (!response.ok) {
-          throw new Error(`Request failed with status ${response.status}`);
-        }
-
-        const data = await response.json();
-
-        setCourses(data);
-      } catch (error) {
-        console.error('Error loading sections:', error);
-        setError('Could not load your courses.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchMySections();
-  }, []);
-
-  const handleCourseClick = (course) => {
-    setSelectedCourse(course);
-    setActivePage('CourseDetailsT');
-  };
+  const courses = [
+    {
+      code: "CNGB 111",
+      name: "Introduction to Computer Engineering",
+      department: "Computer Engineering",
+      semester: "Fall 2026",
+      studentsCount: 42,
+      color: "purple"
+    },
+    {
+      code: "CNGB 213",
+      name: "Advanced Computer Networks",
+      department: "Computer Engineering",
+      semester: "Fall 2026",
+      studentsCount: 38,
+      color: "teal"
+    },
+    {
+      code: "ENG 101",
+      name: "Academic Writing",
+      department: "YDYO",
+      semester: "Fall 2026",
+      studentsCount: 55,
+      color: "blue"
+    }
+  ];
 
   return (
     <>
@@ -85,73 +59,67 @@ export default function MyCoursesT({
             </span>
           </div>
 
-          {loading && (
-            <p>Loading your courses...</p>
-          )}
-
-          {!loading && error && (
-            <p>{error}</p>
-          )}
-
-          {!loading && !error && courses.length === 0 && (
-            <p>You are not assigned to any sections.</p>
-          )}
-
-          {!loading && !error && courses.length > 0 && (
-            <div className="course-grid">
-              {courses.map((course, index) => (
+          <div className="course-grid">
+            {courses.map((course) => (
+              <div
+                key={course.code}
+                className="course-card"
+                onClick={() => {
+                  setSelectedCourse(course);
+                  setActivePage('CourseDetailsT');
+                }}
+                style={{
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  height: '100%'
+                }}
+              >
                 <div
-                  key={course.id}
-                  className="course-card"
-                  onClick={() => handleCourseClick(course)}
-                  style={{
-                    cursor: 'pointer',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    height: '100%'
-                  }}
+                  className={`card-banner banner-${course.color}`}
+                ></div>
+
+                <div className="card-body"
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  flex: 1
+                }}
                 >
+                  <span
+                    className="course-title"
+                    style={{
+                      fontWeight: '700',
+                      fontSize: '0.9rem'
+                    }}
+                  >
+                    {course.code}: {course.name}
+                  </span>
+
+                  <span className="course-dept">
+                    {course.department}
+                  </span>
+
                   <div
-                    className={`card-banner banner-${
-                      ['purple', 'teal', 'blue'][index % 3]
-                    }`}
-                  />
+                    style={{
+                      marginTop: 'auto',
+                      paddingTop: '12px',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      fontSize: '0.75rem',
+                      color: '#666'
+                    }}
+                  >
+                    <span>{course.semester}</span>
 
-                  <div className="card-body">
-                    <span
-                      className="course-title"
-                      style={{
-                        fontWeight: '700',
-                        fontSize: '0.9rem'
-                      }}
-                    >
-                      {course.courseCode}: {course.courseName}
+                    <span>
+                      <strong>{course.studentsCount}</strong> Students
                     </span>
-
-                    <span className="course-dept">
-                      Section {course.sectionCode}
-                    </span>
-
-                    <div
-                      style={{
-                        marginTop: '8px',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        fontSize: '0.75rem',
-                        color: '#666'
-                      }}
-                    >
-                      <span>{course.semesterName}</span>
-
-                      <span>
-                        <strong>{course.enrollmentCount}</strong> Students
-                      </span>
-                    </div>
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
+              </div>
+            ))}
+          </div>
         </section>
       </main>
 
@@ -188,7 +156,12 @@ export default function MyCoursesT({
           <h4>Announcements</h4>
 
           <div className="widget-content">
-            <p>No announcements yet.</p>
+            <p><strong>Faculty Notice:</strong></p>
+            <p>Midterm grade entry closes on Nov 15th.</p>
+            <p style={{ marginTop: '8px' }}>
+              Best regards,<br />
+              Frontend Team
+            </p>
           </div>
         </div>
       </aside>
