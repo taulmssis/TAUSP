@@ -124,33 +124,6 @@ export default function MyCoursesT({
       </main>
 
       <aside className="right-sidebar">
-        <div className="widget-box">
-          <h4>Quick Actions</h4>
-
-          <div
-            className="widget-content"
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '8px',
-              marginTop: '6px'
-            }}
-          >
-            <button
-              className="btn-primary"
-              style={{
-                padding: '8px',
-                fontSize: '0.8rem',
-                borderRadius: '4px',
-                cursor: 'pointer',
-                border: 'none'
-              }}
-              onClick={() => alert('Post Announcement Modal...')}
-            >
-              + Post Announcement
-            </button>
-          </div>
-        </div>
 
         <div className="widget-box">
           <h4>Announcements</h4>
@@ -162,6 +135,21 @@ export default function MyCoursesT({
               Best regards,<br />
               Frontend Team
             </p>
+            <div>
+            <button
+              className="btn-primary"
+              style={{
+                padding: '8px',
+                fontSize: '0.8rem',
+                borderRadius: '4px',
+                cursor: 'pointer',
+                border: 'none'
+              }}
+              onClick={() => alert('Post Announcement Modal...')}
+            >
+              Post Announcement
+            </button>
+          </div>
           </div>
         </div>
       </aside>
