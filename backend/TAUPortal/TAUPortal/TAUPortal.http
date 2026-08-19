@@ -1,126 +1,6 @@
 ﻿@host = http://localhost:5056
 ### 
 
-GET {{host}}/api/people/
-
-###
-
-GET {{host}}/api/students/
-
-###
-
-POST {{host}}/api/students/create-student
-Content-Type: application/json
-
-{
-  "personId": 1,
-  "admissionDate": "2024-09-01",
-  "departmentId": 1,
-  "currentCGPA": 0
-}
-
-###
-
-DELETE {{host}}/api/students/1/delete
-Content-type: application/json
-
-
-###
-
-PUT {{host}}/api/people/1/update
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjUiLCJuYW1lIjoiYWRtaW4yIiwiaHR0cDovL3NjaGVtYXMubWljcm9zb2Z0LmNvbS93cy8yMDA4LzA2L2lkZW50aXR5L2NsYWltcy9yb2xlIjoiQWRtaW4iLCJQZXJzb25JRCI6IjIiLCJleHAiOjE3ODcwOTQ0MjMsImlzcyI6IlRBVVBvcnRhbCIsImF1ZCI6IlRBVVBvcnRhbCJ9.Et1CAGi4riHrkLTxMipQLvlJTYYbbTU0Cud6B5c5xf8
-Content-Type: application/json
-
-{
-  "firstName": "Ferhad",
-  "lastName": "Seferli",
-  "fatherName": "Elxan",
-  "birthDate": "2007-07-04",
-  "phone": "+994556910720",
-  "gender": "Male",
-  "personalEmail": "ferhad@gmail.com",
-  "nationality": "Azerbaijani",
-  "country": "Azerbaijan",
-  "city": "Baku",
-  "address": "Lokbatan"
-}
-
-###
-
-POST {{host}}/api/people/create-person
-Content-Type: application/json
-{
-    "firstName": "Admin",
-    "lastName": "Bayramov",
-    "fatherName": "Mikayil",
-    "birthDate": "2007-05-23",
-    "phone": "+994504225848",
-
-    "gender": "Male",
-    "personalEmail": "bayramovibra@gmail.com",
-    "nationality": "Azerbaijani",
-    "country": "Azerbaijan",
-    "city": "Baku",
-    "address": "Badamdar"
-}
-###
-
-POST {{host}}/api/people/create-person
-Content-Type: application/json
-Authorization: bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjEiLCJuYW1lIjoiYWRtaW4zIiwiaHR0cDovL3NjaGVtYXMubWljcm9zb2Z0LmNvbS93cy8yMDA4LzA2L2lkZW50aXR5L2NsYWltcy9yb2xlIjoiQWRtaW4iLCJQZXJzb25JRCI6IjMiLCJleHAiOjE3ODcxMzUzNzUsImlzcyI6IlRBVVBvcnRhbCIsImF1ZCI6IlRBVVBvcnRhbCJ9.Tz8pFZGGgVFFUNehnNiBRIoIeQ5Kxsa579pMfgCE_RQ
-
-{
-  "firstName": "Yakup",
-  "lastName": "Akan",
-  "fatherName": "Bilmirem",
-  "birthDate": "1995-01-01",
-  "phone": "+9945555555",
-  "gender": "Male",
-  "personalEmail": "ykpakan@gmail.com",
-  "nationality": "Turkiye",
-  "country": "Azerbaijan",
-  "city": "Baku",
-  "address": "Khatai"
-}
-
-
-###
-DELETE {{host}}/api/users/3
-Content-Type: application/json
-
-###
-POST {{host}}/api/users
-Content-Type: application/json
-Authorization: bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjEiLCJuYW1lIjoiYWRtaW4zIiwiaHR0cDovL3NjaGVtYXMubWljcm9zb2Z0LmNvbS93cy8yMDA4LzA2L2lkZW50aXR5L2NsYWltcy9yb2xlIjoiQWRtaW4iLCJQZXJzb25JRCI6IjMiLCJleHAiOjE3ODcxMzU3NTIsImlzcyI6IlRBVVBvcnRhbCIsImF1ZCI6IlRBVVBvcnRhbCJ9.9iIsIjsKqb8SXz07Cl_wq-uD6r-jWb8f53F_MAlK_b4
-
-{
-    "personID": 4,
-    "roleID": 2,
-    "universityEmail": "ykpakan@tau.edu.az"
-}
-###
-
-POST http://localhost:5056/api/instructors/create-instructor
-Content-Type: application/json
-
-{
-  "personID": 3,
-  "departmentID": 1
-}
-
-###
-
-POST http://localhost:5056/api/users
-Content-Type: application/json
-
-{
-  "personID": 3,
-  "roleID": 2,
-  "universityEmail": "cosar@tau.edu.az"
-}
-
-###
-
 POST {{host}}/api/auth/login
 Content-Type: application/json
 
@@ -129,44 +9,68 @@ Content-Type: application/json
     "password": "GiHP2s&0hq1^"
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ###
 
-GET http://localhost:5056/api/people
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjEiLCJuYW1lIjoiYWRtaW4zIiwiaHR0cDovL3NjaGVtYXMubWljcm9zb2Z0LmNvbS93cy8yMDA4LzA2L2lkZW50aXR5L2NsYWltcy9yb2xlIjoiQWRtaW4iLCJQZXJzb25JRCI6IjMiLCJleHAiOjE3ODcxMzUzNzUsImlzcyI6IlRBVVBvcnRhbCIsImF1ZCI6IlRBVVBvcnRhbCJ9.Tz8pFZGGgVFFUNehnNiBRIoIeQ5Kxsa579pMfgCE_RQ
-
-###
-
-GET {{host}}/api/instructors/me/sections
-Authorization : Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjYiLCJuYW1lIjoiY29zYXIiLCJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3dzLzIwMDgvMDYvaWRlbnRpdHkvY2xhaW1zL3JvbGUiOiJJbnN0cnVjdG9yIiwiUGVyc29uSUQiOiIzIiwiZXhwIjoxNzg3MDcyNzE0LCJpc3MiOiJUQVVQb3J0YWwiLCJhdWQiOiJUQVVQb3J0YWwifQ.oeqmmXq5jJIR4OEOi2XgfJghyNdbQI2GF1Od_SFXEOs
-###
-GET {{host}}/api/departments
-
-###
-POST {{host}}/api/faculties
+POST {{host}}/api/students/create-student
 Content-Type: application/json
 
 {
-  "name": "Faculty of Engineering"
+  "personId": 6,
+  "admissionDate": "2024-09-01",
+  "departmentId": 1,
+  "currentCGPA": 0
 }
 
 ###
 
-POST {{host}}/api/departments
-Content-Type: application/json
-
-{
-  "departmentName": "Test Engineering",
-  "belongedUni": "Dewa University",
-  "departmentHeadId": null,
-  "facultyId": 1,
-  "gradeSystem": "METUSystem"
-}
 
 ###
 
-DELETE {{host}}/api/faculties/3
+POST {{host}}/api/people/create-person
+Content-Type: application/json
+Authorization: bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjEiLCJuYW1lIjoiYWRtaW4zIiwiaHR0cDovL3NjaGVtYXMubWljcm9zb2Z0LmNvbS93cy8yMDA4LzA2L2lkZW50aXR5L2NsYWltcy9yb2xlIjoiQWRtaW4iLCJQZXJzb25JRCI6IjMiLCJleHAiOjE3ODcxMzg5ODAsImlzcyI6IlRBVVBvcnRhbCIsImF1ZCI6IlRBVVBvcnRhbCJ9.tUXiwng5SnTp2sjS-PH96dOqPuRtU-O9W8oMnXNNGZE
+
+{
+    "firstName": "Elnar",
+    "lastName": "Dursunov",
+    "fatherName": "Abdulla",
+    "birthDate": "2006-11-23",
+    "phone": "+994700343434",
+    "gender": "Male",
+    "personalEmail": "lelepawanski@gmail.com",
+    "nationality": "Azerbaijani",
+    "country": "Azerbaijan",
+    "city": "Qax",
+    "address": "Lelepawa"
+}
+
+###
+POST {{host}}/api/users
+Content-Type: application/json
+Authorization: bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjEiLCJuYW1lIjoiYWRtaW4zIiwiaHR0cDovL3NjaGVtYXMubWljcm9zb2Z0LmNvbS93cy8yMDA4LzA2L2lkZW50aXR5L2NsYWltcy9yb2xlIjoiQWRtaW4iLCJQZXJzb25JRCI6IjMiLCJleHAiOjE3ODcxMzg5ODAsImlzcyI6IlRBVVBvcnRhbCIsImF1ZCI6IlRBVVBvcnRhbCJ9.tUXiwng5SnTp2sjS-PH96dOqPuRtU-O9W8oMnXNNGZE
+
+{
+    "personID": 6,
+    "roleID": 4,
+    "universityEmail": "erunaru@tau.edu.az"
+}
 
 ### Create Assignment
+
 POST {{host}}/api/assignments
 Content-Type: application/json
 
@@ -177,3 +81,4 @@ Content-Type: application/json
   "allowLateSubmission": true,
   "allowResubmission": true
 }
+###
