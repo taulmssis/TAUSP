@@ -35,8 +35,8 @@ namespace TAUPortal.Controllers
             return Ok(assignment);
         }
 
-        // POST: api/assignments
-        [HttpPost]
+        // POST: api/assignments/create-assignment
+        [HttpPost("create-assignment")]
         public async Task<ActionResult<AssignmentDetailsDto>> CreateAssignment(
             AssignmentCreateDto request)
         {
@@ -57,8 +57,8 @@ namespace TAUPortal.Controllers
                 assignment);
         }
 
-        // PUT: api/assignments/{id}
-        [HttpPut("{id}")]
+        // PUT: api/assignments/{id}/update
+        [HttpPut("{id}/update")]
         public async Task<ActionResult<AssignmentDetailsDto>> UpdateAssignment(
             int id,
             AssignmentUpdateDto request)

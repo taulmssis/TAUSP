@@ -8,7 +8,7 @@ namespace TAUPortal.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    //[Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin")]
     public class UsersController : ControllerBase
     {
         private readonly IUserService _userService;
@@ -18,12 +18,14 @@ namespace TAUPortal.Controllers
             _userService = userService;
         }
 
+        // GET: api/Users
         [HttpGet]
         public async Task<ActionResult<List<UserDetailsDto>>> GetUsers()
         {
             return Ok(await _userService.GetUsersAsync());
         }
 
+        // GET: api/Users/{id}
         [HttpGet("{id}")]
         public async Task<ActionResult<UserDetailsDto>> GetUserById(int id)
         {
@@ -35,7 +37,8 @@ namespace TAUPortal.Controllers
             return Ok(user);
         }
 
-        [HttpPost]
+        //POST: api/Users/create-user
+        [HttpPost("create-user")]
         public async Task<ActionResult<UserCreatedDto>> CreateUser(UserCreateDto request)
         {
             var userInfo = await _userService.CreateUserAsync(request);
@@ -50,7 +53,8 @@ namespace TAUPortal.Controllers
             );
         }
 
-        [HttpPut("{id}")]
+        // PUT: api/Users/{id}/update
+        [HttpPut("{id}/update")]
         public async Task<ActionResult<UserDetailsDto>> UpdateUser(
             int id,
             UserUpdateDto request)
@@ -63,6 +67,7 @@ namespace TAUPortal.Controllers
             return Ok(user);
         }
 
+        // DELETE: api/Users/{id}
         [HttpDelete("{id}")]
         public async Task<ActionResult<ServiceResult<UserDetailsDto>>> DeleteUser(int id)
         {

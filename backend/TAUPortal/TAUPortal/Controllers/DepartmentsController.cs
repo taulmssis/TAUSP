@@ -36,8 +36,8 @@ namespace TAUPortal.Controllers
             return Ok(department);
         }
 
-        // POST: api/departments
-        [HttpPost]
+        // POST: api/departments/create-department
+        [HttpPost("create-department")]
         public async Task<ActionResult<DepartmentDetailsDto>> CreateDepartment(
             DepartmentCreateDto request)
         {
@@ -53,7 +53,7 @@ namespace TAUPortal.Controllers
         }
 
         // PUT: api/departments/1
-        [HttpPut("{departmentId:int}")]
+        [HttpPut("{departmentId:int}/update")]
         public async Task<ActionResult<DepartmentDetailsDto>> UpdateDepartment(
             int departmentId,
             DepartmentUpdateDto request)
