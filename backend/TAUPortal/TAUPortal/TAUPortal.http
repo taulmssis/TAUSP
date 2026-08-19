@@ -27,21 +27,59 @@ Content-type: application/json
 
 ###
 
-POST {{host}}/api/people/create-person
+PUT {{host}}/api/people/1/update
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjUiLCJuYW1lIjoiYWRtaW4yIiwiaHR0cDovL3NjaGVtYXMubWljcm9zb2Z0LmNvbS93cy8yMDA4LzA2L2lkZW50aXR5L2NsYWltcy9yb2xlIjoiQWRtaW4iLCJQZXJzb25JRCI6IjIiLCJleHAiOjE3ODcwOTQ0MjMsImlzcyI6IlRBVVBvcnRhbCIsImF1ZCI6IlRBVVBvcnRhbCJ9.Et1CAGi4riHrkLTxMipQLvlJTYYbbTU0Cud6B5c5xf8
 Content-Type: application/json
 
 {
-    "firstName": "TestName",
-    "lastName": "TestSurname",
-    "fatherName": "TestFatherName"
-    "birthDate": "2007-01-01",
-    "phone": "+994511234567",
+  "firstName": "Ferhad",
+  "lastName": "Seferli",
+  "fatherName": "Elxan",
+  "birthDate": "2007-07-04",
+  "phone": "+994556910720",
+  "gender": "Male",
+  "personalEmail": "ferhad@gmail.com",
+  "nationality": "Azerbaijani",
+  "country": "Azerbaijan",
+  "city": "Baku",
+  "address": "Lokbatan"
+}
+
+###
+
+POST {{host}}/api/people/create-person
+Content-Type: application/json
+{
+    "firstName": "Admin",
+    "lastName": "Bayramov",
+    "fatherName": "Mikayil",
+    "birthDate": "2007-05-23",
+    "phone": "+994504225848",
+
     "gender": "Male",
-    "personalEmail": "test@gmail.com",
+    "personalEmail": "bayramovibra@gmail.com",
     "nationality": "Azerbaijani",
     "country": "Azerbaijan",
-    "city": "Qax",
-    "address": "Agcay"
+    "city": "Baku",
+    "address": "Badamdar"
+}
+###
+
+POST http://localhost:5056/api/people/create-person
+Content-Type: application/json
+
+{
+  "firstName": "Ahmet",
+  "lastName": "Cosar",
+  "fatherName": "Baba",
+  "birthDate": "1961-01-01",
+  "phone": "+9945555555",
+  "gender": "Male",
+  "personalEmail": "cosar@gmail.com",
+  "nationality": "Turkiye",
+  "country": "Azerbaijan",
+  "city": "Baku",
+  "address": "Khatai"
 }
 
 
@@ -54,20 +92,50 @@ POST {{host}}/api/users
 Content-Type: application/json
 
 {
-    "personID": 1,
-    "roleID": 4,
-    "universityEmail": "farhad@tau.edu.az"
+    "personID": 2,
+    "roleID": 1,
+    "universityEmail": "bayramovibra@tau.edu.az"
 }
+###
+
+POST http://localhost:5056/api/instructors/create-instructor
+Content-Type: application/json
+
+{
+  "personID": 3,
+  "departmentID": 1
+}
+
+###
+
+POST http://localhost:5056/api/users
+Content-Type: application/json
+
+{
+  "personID": 3,
+  "roleID": 2,
+  "universityEmail": "cosar@tau.edu.az"
+}
+
 ###
 
 POST {{host}}/api/auth/login
 Content-Type: application/json
 
 {
-    "username": "u1",
-    "password": "dEF%LVP%apa&"
+    "username": "admin2",
+    "password": "YaL0OnuYwqHd"
 }
 
+###
+
+GET http://localhost:5056/api/instructors/me/sections/2/students
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjYiLCJuYW1lIjoiY29zYXIiLCJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3dzLzIwMDgvMDYvaWRlbnRpdHkvY2xhaW1zL3JvbGUiOiJJbnN0cnVjdG9yIiwiUGVyc29uSUQiOiIzIiwiZXhwIjoxNzg3MDcyNzE0LCJpc3MiOiJUQVVQb3J0YWwiLCJhdWQiOiJUQVVQb3J0YWwifQ.oeqmmXq5jJIR4OEOi2XgfJghyNdbQI2GF1Od_SFXEOs
+
+###
+
+GET {{host}}/api/instructors/me/sections
+Authorization : Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjYiLCJuYW1lIjoiY29zYXIiLCJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3dzLzIwMDgvMDYvaWRlbnRpdHkvY2xhaW1zL3JvbGUiOiJJbnN0cnVjdG9yIiwiUGVyc29uSUQiOiIzIiwiZXhwIjoxNzg3MDcyNzE0LCJpc3MiOiJUQVVQb3J0YWwiLCJhdWQiOiJUQVVQb3J0YWwifQ.oeqmmXq5jJIR4OEOi2XgfJghyNdbQI2GF1Od_SFXEOs
 ###
 GET {{host}}/api/departments
 
@@ -94,9 +162,7 @@ Content-Type: application/json
 
 ###
 
-GET {{host}}/api/Departments
-
-###
+DELETE {{host}}/api/faculties/3
 
 ### Create Assignment
 POST {{host}}/api/assignments

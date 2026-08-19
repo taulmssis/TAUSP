@@ -11,7 +11,7 @@ using TAUPortal.Validations;
 
 var builder = WebApplication.CreateBuilder(args);
 
-/*builder.Services.Configure<JwtSettings>(
+builder.Services.Configure<JwtSettings>(
     builder.Configuration.GetSection("Jwt"));
 
 var jwtSettings = builder.Configuration
@@ -36,9 +36,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             IssuerSigningKey = new SymmetricSecurityKey(
                 Encoding.UTF8.GetBytes(jwtSettings.Key))
         };
-    });*/
+    });
 
-//builder.Services.AddAuthorization();
+builder.Services.AddAuthorization();
 
 
 builder.Services.AddControllers()
@@ -57,7 +57,7 @@ builder.Services.AddDbContext<TAUPortalDbContext>(options =>
 
 
 builder.Services.AddScoped<IPasswordService, PasswordService>();
-//builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IPersonService, PersonService>();
 builder.Services.AddScoped<IStudentService, StudentService>();
@@ -94,14 +94,15 @@ app.UseHttpsRedirection();
 
 app.UseCors("Frontend");
 
+/*
 app.UseStaticFiles(new StaticFileOptions
 {
     FileProvider = new PhysicalFileProvider(
         app.Configuration["FileStorage:BasePath"]!),
     RequestPath = app.Configuration["FileStorage:BaseUrl"]
 });
-
-// app.UseAuthentication();
+*/
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();

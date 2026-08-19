@@ -10,31 +10,44 @@ export default function Topbar({ setActivePage }) {
   const topbarRef = useRef(null);
 
   // Fetch student information
-  useEffect(() => {
-    async function loadStudent() {
-      try {
-        const response = await fetch(
-          "/api/students/3"
-        );
+useEffect(() => {
+  async function loadStudent() {
+    try {
+      const token = localStorage.getItem('token');
 
-        if (!response.ok) {
-          throw new Error(`HTTP error: ${response.status}`);
+      console.log('Token exists:', !!token);
+
+      const response = await fetch('/api/students/me', {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`
         }
+      });
 
-        const data = await response.json();
+      console.log('Student API status:', response.status);
 
-        console.log('Student loaded:', data);
+      const text = await response.text();
 
-        setStudent(data);
-      } catch (error) {
-        console.error('Failed to load student:', error);
-      } finally {
-        setLoading(false);
+      console.log('Student API response:', text);
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${text}`);
       }
-    }
 
-    loadStudent();
-  }, []);
+      const data = JSON.parse(text);
+
+      console.log('Student loaded:', data);
+
+      setStudent(data);
+    } catch (error) {
+      console.error('Failed to load student:', error);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  loadStudent();
+}, []);
 
   // Close dropdowns when clicking outside
   useEffect(() => {

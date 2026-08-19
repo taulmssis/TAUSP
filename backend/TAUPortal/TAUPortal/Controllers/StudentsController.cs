@@ -37,7 +37,7 @@ namespace TAUPortal.Controllers
             return Ok(student);
         }
 
-        // GET: api/students/me
+        // GET: api/students/me/courses/
      //   [Authorize(Roles = "Student")]
         [HttpGet("me")]
         public async Task<ActionResult<StudentDetailsDto>> GetMyStudentInfo()

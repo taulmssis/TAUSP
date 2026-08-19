@@ -1,8 +1,5 @@
 import React, { useState, useEffect } from 'react';
 
-
-// hesenbeyy: ai ile configure eledim, vite.config.js fileindan host addressinizi ozunuze uygun qoya bilersiniz
-
 export default function ProfilePage({ activePage, setActivePage }) {
   const [student, setStudent] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -11,17 +8,38 @@ export default function ProfilePage({ activePage, setActivePage }) {
   useEffect(() => {
     async function loadStudentProfile() {
       try {
-        const response = await fetch("/api/students/3");
+        const token = localStorage.getItem('token');
+
+        if (!token) {
+          throw new Error('No authentication token found.');
+        }
+
+        const response = await fetch('/api/students/me', {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        });
+
+        if (response.status === 401) {
+          throw new Error('You are not authenticated.');
+        }
+
+        if (response.status === 403) {
+          throw new Error('You are not authorized to access this profile.');
+        }
 
         if (!response.ok) {
           throw new Error(`HTTP error: ${response.status}`);
         }
 
         const data = await response.json();
-        setStudent(data);
 
+        console.log('Student profile:', data);
+
+        setStudent(data);
       } catch (err) {
-        console.error("Failed to load student:", err);
+        console.error('Failed to load student profile:', err);
         setError(err.message);
       } finally {
         setLoading(false);
@@ -33,11 +51,16 @@ export default function ProfilePage({ activePage, setActivePage }) {
 
   const fullName = student
     ? `${student.firstName} ${student.lastName}`
-    : "Walter White";
+    : loading
+      ? 'Loading...'
+      : 'Unknown Student';
 
   const email = student
-    ? `${student.firstName}.${student.lastName}@student.tau.edu.az`.toLowerCase()
-    : "name.surname@student.tau.edu.az";
+    ? (
+        student.universityEmail ??
+        `${student.firstName}.${student.lastName}@student.tau.edu.az`
+      ).toLowerCase()
+    : '—';
 
   return (
     <main className="content profile-content">
@@ -56,33 +79,36 @@ export default function ProfilePage({ activePage, setActivePage }) {
           </div>
 
           {loading && <p>Loading profile...</p>}
+
           {error && (
             <p className="error-text">
               Couldn't load profile: {error}
             </p>
           )}
 
-          <dl className="profile-meta">
-            <div>
-              <dt>Program</dt>
-              <dd>{student?.departmentName ?? "—"}</dd>
-            </div>
+          {!loading && !error && student && (
+            <dl className="profile-meta">
+              <div>
+                <dt>Program</dt>
+                <dd>{student.departmentName ?? '—'}</dd>
+              </div>
 
-            <div>
-              <dt>Enrollment status</dt>
-              <dd>Active</dd>
-            </div>
+              <div>
+                <dt>Enrollment status</dt>
+                <dd>Active</dd>
+              </div>
 
-            <div>
-              <dt>Semester</dt>
-              <dd>Spring 2026</dd>
-            </div>
+              <div>
+                <dt>Semester</dt>
+                <dd>Spring 2026</dd>
+              </div>
 
-            <div>
-              <dt>Email</dt>
-              <dd>{email}</dd>
-            </div>
-          </dl>
+              <div>
+                <dt>Email</dt>
+                <dd>{email}</dd>
+              </div>
+            </dl>
+          )}
         </div>
       </section>
 
@@ -114,7 +140,7 @@ export default function ProfilePage({ activePage, setActivePage }) {
           className="quick-link"
           onClick={(e) => {
             e.preventDefault();
-            setActivePage("PersonalInfo");
+            setActivePage('PersonalInfo');
           }}
         >
           <h4>Personal Info</h4>
@@ -125,7 +151,7 @@ export default function ProfilePage({ activePage, setActivePage }) {
           className="quick-link"
           onClick={(e) => {
             e.preventDefault();
-            setActivePage("AcademicRecord");
+            setActivePage('AcademicRecord');
           }}
         >
           <h4>Academic Record</h4>
@@ -136,7 +162,7 @@ export default function ProfilePage({ activePage, setActivePage }) {
           className="quick-link"
           onClick={(e) => {
             e.preventDefault();
-            setActivePage("Calendar");
+            setActivePage('Calendar');
           }}
         >
           <h4>Calendar</h4>
