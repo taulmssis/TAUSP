@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
+import { Routes, Route, useNavigate, Navigate } from 'react-router-dom';
+
 import Topbar from './components/Topbar';
 import TopbarT from './components/TopbarT';
 import Sidebar from './components/Sidebar';
+import SidebarT from './components/SidebarT';
 import Login from './pages/Login';
 
-//STUDENT
+// STUDENT PAGES
 import HomePage from './pages/HomePage';
 import DashboardPage from './pages/DashboardPage';
 import ProfilePage from './pages/ProfilePage';
@@ -17,91 +20,131 @@ import AcademicRecordPage from './pages/AcademicRecordPage';
 import NotificationsPage from './pages/NotificationsPage';
 import ForgotPass from './pages/ForgotPass';
 import Example1Page from './pages/Example1Page';
-
 import AssignmentDetailsPage from './pages/AssignmentDetailsPage';  
 
-//<<<<<<< HEAD
-//=======
-//INSTRUCTOR
+// INSTRUCTOR PAGES
 import MyCoursesT from './tePages/MyCoursesT';
 import NotificationsPageT from './tePages/NotificationsPageT';
 import ProfilePageT from './tePages/ProfilePageT';
 import ChangePasswordT from './tePages/ChangePasswordT';
 import CourseDetailsT from './tePages/CourseDetailsT';
-//>>>>>>> dea53bbe83055833831138ed44fcd2a7b6d5977a
-
 
 export default function App() {
-  const [activePage, setActivePage] = useState('login');
-  const [userRole, setUserRole] = useState('student');
+  const navigate = useNavigate();
+  const [userRole, setUserRole] = useState(
+    () => localStorage.getItem('userRole') || 'student'
+  );
   const [selectedAssignment, setSelectedAssignment] = useState(null);
+  const [selectedCourse, setSelectedCourse] = useState(null);
 
-  if (activePage === 'login') {
-    return <Login setActivePage={setActivePage} setUserRole={setUserRole}/>;
-  }
+  const handleSetUserRole = (role) => {
+    setUserRole(role);
+    localStorage.setItem('userRole', role);
+  };
 
-  if (activePage === 'ForgotPass') {
-    return <ForgotPass setActivePage={setActivePage} />;
-  }
+  // Helper function for backwards compatibility with legacy call sites
+  const handleSetActivePage = (pageName) => {
+    switch (pageName) {
+      case 'login': navigate('/login'); break;
+      case 'ForgotPass': navigate('/forgot-password'); break;
+      case 'home': navigate('/home'); break;
+      case 'dashboard': navigate('/dashboard'); break;
+      case 'my-courses': navigate('/my-courses'); break;
+      case 'profile': navigate('/profile'); break;
+      case 'PersonalInfo': navigate('/personal-info'); break;
+      case 'ChangePassword': navigate('/change-password'); break;
+      case 'advisor': navigate('/advisor'); break;
+      case 'AcademicRecord': navigate('/academic-record'); break;
+      case 'Notifications': navigate('/notifications'); break;
+      case 'Calendar': navigate('/calendar'); break;
+      case 'example1': navigate('/example1'); break;
+      case 'assignment-details': navigate('/assignment-details'); break;
+      
+      // Teacher Pages
+      case 'MyCoursesT': navigate('/teacher/my-courses'); break;
+      case 'ProfilePageT': navigate('/teacher/profile'); break;
+      case 'CourseDetailsT': navigate('/teacher/course-details'); break;
+      case 'ChangePasswordT': navigate('/teacher/change-password'); break;
+      default: navigate('/dashboard');
+
+    }
+  };
 
   return (
-    <div className="app-container">
-      {userRole === 'teacher' ? (
-        <TopbarT setActivePage={setActivePage} userRole={userRole} />
-      ) : (
-        <Topbar setActivePage={setActivePage} userRole={userRole} />
-      )}
+    <Routes>
+      {/* Standalone Pages */}
+      <Route path="/login" 
+      element={
+        <Login 
+          setActivePage={handleSetActivePage} 
+          setUserRole={handleSetUserRole} />} />
+      <Route path="/forgot-password" element={<ForgotPass setActivePage={handleSetActivePage} />} />
 
-      <div className={activePage === 'dashboard' ? 'dashboard-layout' : 'layout'}>
-        {userRole !== 'teacher' && (
-          <Sidebar activePage={activePage} setActivePage={setActivePage} />
-        )}
+      {/* Main Portal App Layout */}
+      <Route
+        path="/*"
+        element={
+          <div className="app-container">
+            {userRole === 'teacher' ? (
+              <TopbarT setActivePage={handleSetActivePage} userRole={userRole} />
+            ) : (
+              <Topbar setActivePage={handleSetActivePage} userRole={userRole} />
+            )}
 
-        {activePage === 'home' && <HomePage />}
-        
-        {activePage === 'profile' && (
-          <ProfilePage setActivePage={setActivePage} />
-        )}
+            <div className="layout">
+              {userRole !== 'teacher' && (
+                <Sidebar setActivePage={handleSetActivePage} />
+              )}
 
-        {activePage === 'ChangePassword' && (
-          <ChangePasswordPage setActivePage={setActivePage} />
-        )}
+              <Routes>
+                {/* Fallback redirect */}
+                <Route path="/" element={<Navigate to="/login" replace />} />
 
+                {/* Student Routes */}
+                <Route path="home" element={<HomePage />} />
+                <Route path="dashboard" element={<DashboardPage setActivePage={handleSetActivePage} />} />
+                <Route path="my-courses" element={<MyCoursesPage setActivePage={handleSetActivePage} />} />
+                <Route path="profile" element={<ProfilePage setActivePage={handleSetActivePage} />} />
+                <Route path="personal-info" element={<PersonalInfo />} />
+                <Route path="change-password" element={<ChangePasswordPage setActivePage={handleSetActivePage} />} />
+                <Route path="advisor" element={<AdvisorPage />} />
+                <Route path="academic-record" element={<AcademicRecordPage />} />
+                <Route path="notifications" element={<NotificationsPage />} />
+                <Route path="calendar" element={<CalendarPage setActivePage={handleSetActivePage} />} />
+                <Route path="example1" element={<Example1Page setActivePage={handleSetActivePage} setSelectedAssignment={setSelectedAssignment} />} />
+                <Route path="assignment-details" element={<AssignmentDetailsPage assignment={selectedAssignment} setActivePage={handleSetActivePage} />} />
 
-        {activePage === 'example1' && (
-          <Example1Page 
-            setActivePage={setActivePage} 
-            setSelectedAssignment={setSelectedAssignment} 
-          />
-        )}
+                {/* Teacher Routes */}
+                <Route 
+                  path="teacher/my-courses" 
+                  element={
+                    <MyCoursesT  
+                      setActivePage={handleSetActivePage} 
+                      setSelectedCourse={setSelectedCourse} />} />
+                <Route 
+                  path="teacher/profile" 
+                  element={
+                    <ProfilePageT 
+                      setActivePage={handleSetActivePage} />} />
+                <Route 
+                  path="teacher/change-password" 
+                  element={
+                    <ChangePasswordT 
+                      setActivePage={handleSetActivePage} /> } />
+                <Route 
+                  path="teacher/course-details" 
+                  element={
+                    <CourseDetailsT 
+                      courseData={selectedCourse} 
+                      onBack={() => handleSetActivePage('MyCoursesT')} />} />
 
-      {/* PASS setActivePage HERE */}
-        {activePage === 'dashboard' && <DashboardPage setActivePage={setActivePage} />}
-        {activePage === 'my-courses' && <MyCoursesPage setActivePage={setActivePage} />}
-        
-        {/* CALENDAR PAGE ROUTE */}
-        {activePage === 'Calendar' && <CalendarPage setActivePage={setActivePage} />}
-
-
-        {activePage === 'PersonalInfo' && <PersonalInfo />}
-        {activePage === 'advisor' && <AdvisorPage/>}
-        {activePage === 'AcademicRecord' && <AcademicRecordPage/>}
-        {activePage === 'Notifications' && <NotificationsPage/>}
-        {activePage === 'ForgotPass' && <ForgotPass setActivePage={setActivePage} />}
-
-        {activePage === 'assignment-details' && (
-          <AssignmentDetailsPage 
-            assignment={selectedAssignment} 
-            setActivePage={setActivePage} 
-          />
-        )}
-
-        {/* TEACHER ROUTES */}
-        {activePage === 'MyCoursesT' && <MyCoursesT setActivePage={setActivePage} />}
-        {activePage === 'ProfilePageT' && <ProfilePageT setActivePage={setActivePage}/>}
-
-
-      </div>
-    </div>
+                {/* Wildcard Fallback to avoid blank screens */}
+                <Route path="*" element={<Navigate to="/login" replace />} />
+              </Routes>
+            </div>
+          </div>
+        }
+      />
+    </Routes>
   );
 }

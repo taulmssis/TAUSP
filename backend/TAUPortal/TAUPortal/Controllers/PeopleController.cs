@@ -38,8 +38,8 @@ namespace TAUPortal.Controllers
             return Ok(person);
         }
 
-        // POST: api/people/create-person
-        [HttpPost("create-person")]
+        // POST: api/people
+        [HttpPost]
         public async Task<IActionResult> CreatePerson(PersonCreateDto request)
         {
             var person = await _personService.CreatePersonAsync(request);
@@ -54,8 +54,8 @@ namespace TAUPortal.Controllers
             );
         }
 
-        // PUT: api/people/{id}/update
-        [HttpPut("{id}/update")]
+        // PUT: api/people/{id}
+        [HttpPut("{id}")]
         public async Task<IActionResult> UpdatePerson(int id, PersonUpdateDto request)
         {
             var person = await _personService.UpdatePersonByIdAsync(id, request);

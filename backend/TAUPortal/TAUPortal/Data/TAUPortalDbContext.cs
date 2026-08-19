@@ -349,6 +349,10 @@ namespace TAUPortal.Data
                 .HasFilter("\"IsActive\" = TRUE")
                 .IsUnique();
 
+            modelBuilder.Entity<Semester>()
+                .HasIndex(s => s.Name)
+                .IsUnique();
+
             modelBuilder.Entity<Section>(b =>
             {
                 b.HasIndex(s => new 

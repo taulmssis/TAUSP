@@ -55,12 +55,12 @@ export default function ChangePasswordPageT({ setActivePage }) {
         </div>
       )}
 
-      <div className="welcome">
-        <h1>Change Password</h1>
-        <p>Update your account security details.</p>
-      </div>
-
-      <div className="info-section" style={{ maxWidth: '500px' }}>
+      <div
+        className="info-section"
+        style={{
+          maxWidth: '500px',
+          margin: '0 auto'
+        }} >
         {error && <div style={{ color: 'var(--accent-red)', marginBottom: '12px', fontWeight: '500' }}>{error}</div>}
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -196,7 +196,7 @@ export default function ChangePasswordPageT({ setActivePage }) {
                 setShowConfirm(false);
                 
                 // Navigate back to profile
-                setActivePage('ProfileT');
+                setActivePage('ProfilePageT');
             }}
             style={{
                 padding: '10px 20px',
