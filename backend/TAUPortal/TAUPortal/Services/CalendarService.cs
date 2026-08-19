@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using TAUPortal.Data;
 using TAUPortal.Dtos.Calendar;
 using TAUPortal.Interfaces;
+using TAUPortal.Models.Common;
+using TAUPortal.Models.Enums;
 
 namespace TAUPortal.Services
 {
@@ -15,11 +17,21 @@ namespace TAUPortal.Services
             _db = db;
         }
 
-        public async Task<List<CalendarEventDto>> GetStudentCalendarAsync(int studentId)
+        public async Task<ServiceResult<List<CalendarEventDto>>> GetStudentCalendarAsync(int studentId)
         {
+            var studentExists = await _db.Students.AnyAsync(s => s.ID == studentId);
+            if (!studentExists)
+            {
+                return new ServiceResult<List<CalendarEventDto>>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.NotFound,
+                    ErrorMessage = "Student not found."
+                };
+            }
+
             var enrollments = await _db.Enrollments
-                .AsNoTracking()
-                .Where(e => e.StudentID == studentId)
+                .Where(e => e.StudentID == studentId && e.Status == EnrollmentStatus.Enrolled)
                 .Include(e => e.Section)
                     .ThenInclude(s => s.Course)
                 .Include(e => e.Section)
@@ -38,19 +50,9 @@ namespace TAUPortal.Services
                 var section = enrollment.Section;
                 var courseCode = section.Course.CourseCode;
 
-                // 1. Assessments (quizzes, midterms, finals, assignment-linked assessments)
                 foreach (var assessment in section.Assessments)
                 {
-                    events.Add(new CalendarEventDto(
-                        CalendarEventType.Assessment,
-                        assessment.Title,
-                        courseCode,
-                        assessment.ScheduledStart,
-                        assessment.ScheduledEnd
-                    ));
-
-                    // 2. Assignment deadlines (if this assessment has an attached Assignment)
-                    if (assessment.Assignment is not null)
+                    if (assessment.Type == AssessmentType.Assignment && assessment.Assignment is not null)
                     {
                         events.Add(new CalendarEventDto(
                             CalendarEventType.AssignmentDeadline,
@@ -60,9 +62,18 @@ namespace TAUPortal.Services
                             assessment.Assignment.Deadline
                         ));
                     }
+                    else
+                    {
+                        events.Add(new CalendarEventDto(
+                            CalendarEventType.Assessment,
+                            assessment.Title,
+                            courseCode,
+                            assessment.ScheduledStart,
+                            assessment.ScheduledEnd
+                        ));
+                    }
                 }
 
-                // 3. Section meetings, expanded across the semester's date range
                 var semester = section.Semester;
                 foreach (var meeting in section.Meetings)
                 {
@@ -82,7 +93,11 @@ namespace TAUPortal.Services
                 }
             }
 
-            return events.OrderBy(e => e.Start).ToList();
+            return new ServiceResult<List<CalendarEventDto>>
+            {
+                Success = true,
+                Data = events.OrderBy(e => e.Start).ToList()
+            };
         }
     }
 }

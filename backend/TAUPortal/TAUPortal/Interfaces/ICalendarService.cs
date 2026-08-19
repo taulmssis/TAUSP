@@ -4,6 +4,6 @@ namespace TAUPortal.Interfaces
 {
     public interface ICalendarService
     {
-        Task<List<CalendarEventDto>> GetStudentCalendarAsync(int id);
+        Task<ServiceResult<List<CalendarEventDto>>> GetStudentCalendarAsync(int id);
     }
 }
