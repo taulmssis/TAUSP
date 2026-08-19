@@ -55,9 +55,8 @@ namespace TAUPortal.Controllers
             return Ok(student);
         }
 
-        // POST: api/students/create-student
-     ///   [Authorize(Roles = "Admin")]
-        [HttpPost("create-student")]
+        // POST: api/students/create-student "Admin")]
+        [HttpPost]
         public async Task<ActionResult<StudentDetailsDto>> CreateStudent(StudentCreateDto request)
         {
             var student = await _studentService.CreateStudentAsync(request);
@@ -71,9 +70,9 @@ namespace TAUPortal.Controllers
                 student);
         }
 
-        // PUT: api/students/{id}/update
+        // PUT: api/students/{id}
       //  [Authorize(Roles = "Admin")]
-        [HttpPut("{id}/update")]
+        [HttpPut("{id}")]
         public async Task<ActionResult<StudentDetailsDto>> UpdateStudent(int id, StudentUpdateDto request)
         {
             var student = await _studentService.UpdateStudentByIdAsync(id, request);

@@ -44,8 +44,8 @@ namespace TAUPortal.Controllers
                 .GetAssessmentsBySectionIdAsync(sectionId));
         }
 
-        // POST: api/assessments/create-assessment
-        [HttpPost("create-assessment")]
+        // POST: api/assessments
+        [HttpPost]
         public async Task<ActionResult<AssessmentDetailsDto>> CreateAssessment(
             AssessmentCreateDto request)
         {
@@ -64,8 +64,8 @@ namespace TAUPortal.Controllers
                 assessment);
         }
 
-        // PUT: api/assessments/{id}/update
-        [HttpPut("{id}/update")]
+        // PUT: api/assessments/{id}
+        [HttpPut("{id}")]
         public async Task<ActionResult<AssessmentDetailsDto>> UpdateAssessment(
             int id,
             AssessmentUpdateDto request)

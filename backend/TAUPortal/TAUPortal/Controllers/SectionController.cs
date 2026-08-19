@@ -27,8 +27,8 @@ namespace TAUPortal.Controllers
             var section = await _sectionService.GetSectionByIdAsync(id);
             return section == null ? NotFound("Section not found.") : Ok(section);
         }
-        // POST: api/Sections/create-section
-        [HttpPost("create-section")]
+        // POST: api/Sections
+        [HttpPost]
         public async Task<IActionResult> Create(SectionCreateDto request)
         {
             try
@@ -42,8 +42,8 @@ namespace TAUPortal.Controllers
                 return Conflict(ex.Message);
             }
         }
-        // PUT: api/Sections/{id}/update
-        [HttpPut("{id}/update")]
+        // PUT: api/Sections/{id}
+        [HttpPut("{id}")]
         public async Task<IActionResult> Update(int id, SectionUpdateDto request)
         {
             var result = await _sectionService.UpdateSectionAsync(id, request);
@@ -66,7 +66,7 @@ namespace TAUPortal.Controllers
             return !result.Success ? Conflict(result.ErrorMessage) : Ok(result.Data);
         }
 
-        // DeELETE: api/Sections/{id}
+        // DELETE: api/Sections/{id}
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(int id)
         {

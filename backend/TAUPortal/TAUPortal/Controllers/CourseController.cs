@@ -24,8 +24,8 @@ namespace TAUPortal.Controllers
             return course == null ? NotFound("Course not found.") : Ok(course);
         }
 
-        // POST: api/Courses/create-course
-        [HttpPost("create-course")]
+        // POST: api/Courses
+        [HttpPost]
         public async Task<IActionResult> CreateCourse(CourseCreateDto request)
         {
             try
@@ -40,8 +40,8 @@ namespace TAUPortal.Controllers
             }
         }
 
-        // PUT : api/Courses/{id}/update
-        [HttpPut("{id}/update")]
+        // PUT : api/Courses/{id}
+        [HttpPut("{id}")]
         public async Task<IActionResult> UpdateCourse(int id, CourseUpdateDto request)
         {
             try

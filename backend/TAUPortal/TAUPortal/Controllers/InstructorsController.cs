@@ -111,9 +111,9 @@ namespace TAUPortal.Controllers
             return Ok(result);
         }
 
-        // POST: api/instructors/create-instructor
+        // POST: api/instructors
         [Authorize(Roles = "Admin")]
-        [HttpPost("create-instructor")]
+        [HttpPost]
         public async Task<IActionResult> CreateInstructor(InstructorCreateDto request)
         {
             var instructor = await _instructorService.CreateInstructorAsync(request);
@@ -128,9 +128,9 @@ namespace TAUPortal.Controllers
             );
         }
 
-        //PUT: api/instructors/{id}/update 
+        //PUT: api/instructors/{id}
         //[Authorize(Roles = "Admin")] 
-        [HttpPut("{id}/update")]
+        [HttpPut("{id}")]
         public async Task<IActionResult> UpdateInstructor(
             int id,
             InstructorUpdateDto request)
