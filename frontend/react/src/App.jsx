@@ -18,6 +18,8 @@ import NotificationsPage from './pages/NotificationsPage';
 import ForgotPass from './pages/ForgotPass';
 import Example1Page from './pages/Example1Page';
 
+import AssignmentDetailsPage from './pages/AssignmentDetailsPage';  
+
 //<<<<<<< HEAD
 //=======
 //INSTRUCTOR
@@ -86,6 +88,13 @@ export default function App() {
         {activePage === 'AcademicRecord' && <AcademicRecordPage/>}
         {activePage === 'Notifications' && <NotificationsPage/>}
         {activePage === 'ForgotPass' && <ForgotPass setActivePage={setActivePage} />}
+
+        {activePage === 'assignment-details' && (
+          <AssignmentDetailsPage 
+            assignment={selectedAssignment} 
+            setActivePage={setActivePage} 
+          />
+        )}
 
         {/* TEACHER ROUTES */}
         {activePage === 'MyCoursesT' && <MyCoursesT setActivePage={setActivePage} />}
