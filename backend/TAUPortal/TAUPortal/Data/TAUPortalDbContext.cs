@@ -36,6 +36,7 @@ namespace TAUPortal.Data
         public DbSet<Announcement> Announcements { get; set; }
         public DbSet<SectionGrade> SectionGrades { get; set; }
         public DbSet<GPARecord> GPARecords { get; set; }
+        public DbSet<RefreshToken> RefreshTokens { get; set; }
 
         public override int SaveChanges()
         {
@@ -293,6 +294,22 @@ namespace TAUPortal.Data
                 .WithOne(e => e.SectionGrade)
                 .HasForeignKey<SectionGrade>(g => g.EnrollmentID)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<RefreshToken>()
+                .HasOne(rt => rt.User)
+                .WithMany()
+                .HasForeignKey(rt => rt.UserID)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<RefreshToken>()
+                .HasOne(rt => rt.ReplacedByToken)
+                .WithMany()
+                .HasForeignKey(rt => rt.ReplacedByTokenID)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<RefreshToken>()
+                .HasIndex(rt => rt.TokenHash)
+                .IsUnique();
 
             // Index / Length
 

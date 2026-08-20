@@ -70,7 +70,7 @@ namespace TAUPortal.Services
 
             var tokenString = new JwtSecurityTokenHandler().WriteToken(token);
 
-            var loginResponse = new LoginResponseDto(tokenString, expiresAt, user.Role.RoleName.ToString();
+            var loginResponse = new LoginResponseDto(tokenString, expiresAt, user.Role.RoleName.ToString());
 
             return new ServiceResult<LoginResponseDto> { 
                 Success = true,
