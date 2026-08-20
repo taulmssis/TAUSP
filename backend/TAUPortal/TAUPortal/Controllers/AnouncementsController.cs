@@ -1,13 +1,15 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 using TAUPortal.Dtos.Announcement;
 using TAUPortal.Interfaces;
+using TAUPortal.Models.Common;
 
 namespace TAUPortal.Controllers
 {
     [Route("api/announcements")]
     [ApiController]
-    [Authorize]
+    //[Authorize]
     public class AnnouncementController : ControllerBase
     {
         private readonly IAnnouncementService _announcementService;
@@ -20,35 +22,32 @@ namespace TAUPortal.Controllers
 
         // GET: api/announcements
         [HttpGet]
-        public async Task<ActionResult<List<AnnouncementDetailsDto>>>
-            GetAnnouncements()
+        public async Task<IActionResult> GetAnnouncements(CancellationToken cancellationToken)
         {
-            var announcements =
-                await _announcementService.GetAnnouncementsAsync();
+            var result = await _announcementService.GetAnnouncementsAsync(cancellationToken);
 
-            return Ok(announcements);
+            return Ok(result.Data);
         }
 
         // GET: api/announcements/{id}
         [HttpGet("{id}")]
-        public async Task<ActionResult<AnnouncementDetailsDto>>
-            GetAnnouncementById(int id)
+        public async Task<IActionResult> GetAnnouncementById(int id, CancellationToken cancellationToken)
         {
-            var announcement =
-                await _announcementService.GetAnnouncementByIdAsync(id);
+            var result = await _announcementService.GetAnnouncementByIdAsync(id, cancellationToken);
 
-            if (announcement == null)
-                return NotFound("Announcement not found.");
+            if (!result.Success)
+                return this.ToActionResult(result);
 
-            return Ok(announcement);
+            return Ok(result.Data);
         }
 
         // POST: api/announcements
         [HttpPost("create")]
-        public async Task<ActionResult<AnnouncementDetailsDto>>
-            CreateAnnouncement(AnnouncementCreateDto request)
+        public async Task<IActionResult> CreateAnnouncement(
+            AnnouncementCreateDto request,
+            CancellationToken cancellationToken)
         {
-            var userIdClaim = User.FindFirst("UserID")?.Value;
+            var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
             if (userIdClaim == null ||
                 !int.TryParse(userIdClaim, out var userId))
@@ -56,21 +55,23 @@ namespace TAUPortal.Controllers
                 return Unauthorized();
             }
 
-            var announcement =
-                await _announcementService
-                    .CreateAnnouncementAsync(userId, request);
+            var result = await _announcementService
+                .CreateAnnouncementAsync(userId, request, cancellationToken);
 
-            return Ok(announcement);
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return Ok(result.Data);
         }
 
         // PUT: api/announcements/{id}
         [HttpPut("{id}/update")]
-        public async Task<ActionResult<AnnouncementDetailsDto>>
-            UpdateAnnouncement(
-                int id,
-                AnnouncementUpdateDto request)
+        public async Task<IActionResult> UpdateAnnouncement(
+            int id,
+            AnnouncementUpdateDto request,
+            CancellationToken cancellationToken)
         {
-            var userIdClaim = User.FindFirst("UserID")?.Value;
+            var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
             if (userIdClaim == null ||
                 !int.TryParse(userIdClaim, out var userId))
@@ -78,22 +79,20 @@ namespace TAUPortal.Controllers
                 return Unauthorized();
             }
 
-            var announcement =
-                await _announcementService
-                    .UpdateAnnouncementAsync(id, userId, request);
+            var result = await _announcementService
+                .UpdateAnnouncementAsync(id, userId, request, cancellationToken);
 
-            if (announcement == null)
-                return NotFound(
-                    "Announcement not found or you are not the creator.");
+            if (!result.Success)
+                return this.ToActionResult(result);
 
-            return Ok(announcement);
+            return Ok(result.Data);
         }
 
         // DELETE: api/announcements/{id}
         [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteAnnouncement(int id)
+        public async Task<IActionResult> DeleteAnnouncement(int id, CancellationToken cancellationToken)
         {
-            var userIdClaim = User.FindFirst("UserID")?.Value;
+            var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
             if (userIdClaim == null ||
                 !int.TryParse(userIdClaim, out var userId))
@@ -101,13 +100,11 @@ namespace TAUPortal.Controllers
                 return Unauthorized();
             }
 
-            var deleted =
-                await _announcementService
-                    .DeleteAnnouncementAsync(id, userId);
+            var result = await _announcementService
+                .DeleteAnnouncementAsync(id, userId, cancellationToken);
 
-            if (!deleted)
-                return NotFound(
-                    "Announcement not found or you are not the creator.");
+            if (!result.Success)
+                return this.ToActionResult(result);
 
             return NoContent();
         }

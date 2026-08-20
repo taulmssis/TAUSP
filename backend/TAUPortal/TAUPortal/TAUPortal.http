@@ -1,72 +1,114 @@
 ﻿@host = http://localhost:5056
-### 
+@token = PASTE_FRESH_TOKEN_FROM_LOGIN_RESPONSE
 
-GET {{host}}/api/people/
-=======
+### Login (copy the "token" field from the response into @token above)
 POST {{host}}/api/auth/login
 Content-Type: application/json
 
 {
-    "username": "admin3",
-    "password": "GiHP2s&0hq1^"
+    "username": "cosar",
+    "password": "QAF#ma#gpQ2Y"
 }
 
 ###
 
-POST {{host}}/api/students/create-student
+### Get all announcements — no token needed right now
+GET {{host}}/api/announcements
+
+###
+
+### Get announcement by id — no token needed right now
+GET {{host}}/api/announcements/1
+
+###
+
+### Get announcement by id — non-existent -> expect 404 NotFound
+GET {{host}}/api/announcements/999999
+
+###
+
+### Create announcement — needs a token (reads ClaimTypes.NameIdentifier)
+POST {{host}}/api/announcements/create
 Content-Type: application/json
+Authorization: bearer {{token}}
 
 {
-  "personId": 6,
-  "admissionDate": "2024-09-01",
-  "departmentId": 1,
-  "currentCGPA": 0
+    "title": "Midterm Schedule Released",
+    "content": "Check the portal for your midterm exam schedule.",
+    "audienceScope": "Department",
+    "sectionID": null,
+    "departmentID": 1
 }
 
 ###
 
-
-###
-
-POST {{host}}/api/people/create-person
+### Update announcement as the owner -> expect 200 OK
+PUT {{host}}/api/announcements/1/update
 Content-Type: application/json
-Authorization: bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjEiLCJuYW1lIjoiYWRtaW4zIiwiaHR0cDovL3NjaGVtYXMubWljcm9zb2Z0LmNvbS93cy8yMDA4LzA2L2lkZW50aXR5L2NsYWltcy9yb2xlIjoiQWRtaW4iLCJQZXJzb25JRCI6IjMiLCJleHAiOjE3ODcxMzg5ODAsImlzcyI6IlRBVVBvcnRhbCIsImF1ZCI6IlRBVVBvcnRhbCJ9.tUXiwng5SnTp2sjS-PH96dOqPuRtU-O9W8oMnXNNGZE
+Authorization: bearer {{token}}
 
 {
-    "firstName": "Elnar",
-    "lastName": "Dursunov",
-    "fatherName": "Abdulla",
-    "birthDate": "2006-11-23",
-    "phone": "+994700343434",
-    "gender": "Male",
-    "personalEmail": "lelepawanski@gmail.com",
-    "nationality": "Azerbaijani",
-    "country": "Azerbaijan",
-    "city": "Qax",
-    "address": "Lelepawa"
+    "title": "Midterm Schedule Released (Updated)",
+    "content": "Updated: check the portal for your midterm exam schedule.",
+    "audienceScope": "Department",
+    "sectionID": null,
+    "departmentID": 1
 }
 
 ###
-POST {{host}}/api/users
+
+### Update announcement as a DIFFERENT logged-in user -> expect 403 Forbidden
+PUT {{host}}/api/announcements/1/update
 Content-Type: application/json
-Authorization: bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjEiLCJuYW1lIjoiYWRtaW4zIiwiaHR0cDovL3NjaGVtYXMubWljcm9zb2Z0LmNvbS93cy8yMDA4LzA2L2lkZW50aXR5L2NsYWltcy9yb2xlIjoiQWRtaW4iLCJQZXJzb25JRCI6IjMiLCJleHAiOjE3ODcxMzg5ODAsImlzcyI6IlRBVVBvcnRhbCIsImF1ZCI6IlRBVVBvcnRhbCJ9.tUXiwng5SnTp2sjS-PH96dOqPuRtU-O9W8oMnXNNGZE
+Authorization: bearer {{other_user_token}}
 
 {
-    "personID": 6,
-    "roleID": 4,
-    "universityEmail": "erunaru@tau.edu.az"
+    "title": "Should be rejected",
+    "content": "This user does not own announcement 1.",
+    "audienceScope": "Department",
+    "sectionID": null,
+    "departmentID": 1
 }
 
-### Create Assignment
+###
 
-POST {{host}}/api/assignments
+### Update a non-existent announcement -> expect 404 NotFound
+PUT {{host}}/api/announcements/999999/update
+Content-Type: application/json
+Authorization: bearer {{token}}
+
+{
+    "title": "Doesn't matter",
+    "content": "Doesn't matter",
+    "audienceScope": "Department",
+    "sectionID": null,
+    "departmentID": 1
+}
+
+###
+
+### Create with NO token -> expect 401 (this is the intended behavior of the claim check)
+POST {{host}}/api/announcements/create
 Content-Type: application/json
 
 {
-  "assessmentId": 1,
-  "description": "Complete the linked list implementation and submit the source code.",
-  "deadline": "2026-09-01T23:59:00",
-  "allowLateSubmission": true,
-  "allowResubmission": true
+    "title": "Should fail with 401",
+    "content": "No Authorization header sent.",
+    "audienceScope": "Department",
+    "sectionID": null,
+    "departmentID": 1
 }
+
+###
+
+### Delete announcement as the owner -> expect 204 No Content
+DELETE {{host}}/api/announcements/1
+Authorization: bearer {{token}}
+
+###
+
+### Delete the same announcement again -> expect 404 NotFound
+DELETE {{host}}/api/announcements/1
+Authorization: bearer {{token}}
+
 ###

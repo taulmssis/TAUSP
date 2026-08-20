@@ -1,24 +1,31 @@
-﻿using TAUPortal.Dtos.Announcement;
+using TAUPortal.Dtos.Announcement;
+using TAUPortal.Models.Common;
 
 namespace TAUPortal.Interfaces
 {
     public interface IAnnouncementService
     {
-        Task<List<AnnouncementDetailsDto>> GetAnnouncementsAsync();
+        Task<ServiceResult<List<AnnouncementDetailsDto>>> GetAnnouncementsAsync(
+            CancellationToken cancellationToken = default);
 
-        Task<AnnouncementDetailsDto?> GetAnnouncementByIdAsync(int id);
+        Task<ServiceResult<AnnouncementDetailsDto>> GetAnnouncementByIdAsync(
+            int id,
+            CancellationToken cancellationToken = default);
 
-        Task<AnnouncementDetailsDto?> CreateAnnouncementAsync(
+        Task<ServiceResult<AnnouncementDetailsDto>> CreateAnnouncementAsync(
             int userId,
-            AnnouncementCreateDto request);
+            AnnouncementCreateDto request,
+            CancellationToken cancellationToken = default);
 
-        Task<AnnouncementDetailsDto?> UpdateAnnouncementAsync(
+        Task<ServiceResult<AnnouncementDetailsDto>> UpdateAnnouncementAsync(
             int id,
             int userId,
-            AnnouncementUpdateDto request);
+            AnnouncementUpdateDto request,
+            CancellationToken cancellationToken = default);
 
-        Task<bool> DeleteAnnouncementAsync(
+        Task<ServiceResult<AnnouncementDetailsDto>> DeleteAnnouncementAsync(
             int id,
-            int userId);
+            int userId,
+            CancellationToken cancellationToken = default);
     }
 }

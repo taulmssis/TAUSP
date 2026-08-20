@@ -1,7 +1,10 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using System.Linq.Expressions;
+using Microsoft.EntityFrameworkCore;
 using TAUPortal.Data;
 using TAUPortal.Dtos.Announcement;
 using TAUPortal.Interfaces;
+using TAUPortal.Models.Common;
+using TAUPortal.Models.Enums;
 using TAUPortal.Models.Tables;
 
 namespace TAUPortal.Services
@@ -15,44 +18,67 @@ namespace TAUPortal.Services
             _context = context;
         }
 
-        public async Task<List<AnnouncementDetailsDto>> GetAnnouncementsAsync()
+        private static readonly Expression<Func<Announcement, AnnouncementDetailsDto>> ProjectToDto =
+            a => new AnnouncementDetailsDto(
+                a.ID,
+                a.Title,
+                a.Content,
+                a.AudienceScope,
+                a.SectionID,
+                a.DepartmentID,
+                a.CreatedAt,
+                a.UserID
+            );
+
+        private static readonly Func<Announcement, AnnouncementDetailsDto> ToDto =
+            ProjectToDto.Compile();
+
+        public async Task<ServiceResult<List<AnnouncementDetailsDto>>> GetAnnouncementsAsync(
+            CancellationToken cancellationToken = default)
         {
-            return await _context.Announcements
+            var announcements = await _context.Announcements
                 .AsNoTracking()
-                .Select(a => new AnnouncementDetailsDto(
-                    a.ID,
-                    a.Title,
-                    a.Content,
-                    a.AudienceScope.ToString(),
-                    a.SectionID,
-                    a.DepartmentID,
-                    a.CreatedAt,
-                    a.UserID
-                ))
-                .ToListAsync();
+                .Select(ProjectToDto)
+                .ToListAsync(cancellationToken);
+
+            return new ServiceResult<List<AnnouncementDetailsDto>>
+            {
+                Success = true,
+                Data = announcements
+            };
         }
 
-        public async Task<AnnouncementDetailsDto?> GetAnnouncementByIdAsync(int id)
+        public async Task<ServiceResult<AnnouncementDetailsDto>> GetAnnouncementByIdAsync(
+            int id,
+            CancellationToken cancellationToken = default)
         {
-            return await _context.Announcements
+            var announcement = await _context.Announcements
                 .AsNoTracking()
                 .Where(a => a.ID == id)
-                .Select(a => new AnnouncementDetailsDto(
-                    a.ID,
-                    a.Title,
-                    a.Content,
-                    a.AudienceScope.ToString(),
-                    a.SectionID,
-                    a.DepartmentID,
-                    a.CreatedAt,
-                    a.UserID
-                ))
-                .FirstOrDefaultAsync();
+                .Select(ProjectToDto)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (announcement == null)
+            {
+                return new ServiceResult<AnnouncementDetailsDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.NotFound,
+                    ErrorMessage = "Announcement not found."
+                };
+            }
+
+            return new ServiceResult<AnnouncementDetailsDto>
+            {
+                Success = true,
+                Data = announcement
+            };
         }
 
-        public async Task<AnnouncementDetailsDto?> CreateAnnouncementAsync(
+        public async Task<ServiceResult<AnnouncementDetailsDto>> CreateAnnouncementAsync(
             int userId,
-            AnnouncementCreateDto request)
+            AnnouncementCreateDto request,
+            CancellationToken cancellationToken = default)
         {
             var announcement = new Announcement
             {
@@ -66,33 +92,55 @@ namespace TAUPortal.Services
 
             _context.Announcements.Add(announcement);
 
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return new ServiceResult<AnnouncementDetailsDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.Conflict,
+                    ErrorMessage = "Could not create announcement due to a data conflict."
+                };
+            }
 
-            return new AnnouncementDetailsDto(
-                announcement.ID,
-                announcement.Title,
-                announcement.Content,
-                announcement.AudienceScope.ToString(),
-                announcement.SectionID,
-                announcement.DepartmentID,
-                announcement.CreatedAt,
-                announcement.UserID
-            );
+            return new ServiceResult<AnnouncementDetailsDto>
+            {
+                Success = true,
+                Data = ToDto(announcement)
+            };
         }
 
-        public async Task<AnnouncementDetailsDto?> UpdateAnnouncementAsync(
+        public async Task<ServiceResult<AnnouncementDetailsDto>> UpdateAnnouncementAsync(
             int id,
             int userId,
-            AnnouncementUpdateDto request)
+            AnnouncementUpdateDto request,
+            CancellationToken cancellationToken = default)
         {
             var announcement = await _context.Announcements
-                .FirstOrDefaultAsync(a => a.ID == id);
+                .FirstOrDefaultAsync(a => a.ID == id, cancellationToken);
 
             if (announcement == null)
-                return null;
+            {
+                return new ServiceResult<AnnouncementDetailsDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.NotFound,
+                    ErrorMessage = "Announcement not found."
+                };
+            }
 
             if (announcement.UserID != userId)
-                return null;
+            {
+                return new ServiceResult<AnnouncementDetailsDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.Forbidden,
+                    ErrorMessage = "You are not the creator of this announcement."
+                };
+            }
 
             announcement.Title = request.Title;
             announcement.Content = request.Content;
@@ -100,38 +148,89 @@ namespace TAUPortal.Services
             announcement.SectionID = request.SectionID;
             announcement.DepartmentID = request.DepartmentID;
 
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return new ServiceResult<AnnouncementDetailsDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.Conflict,
+                    ErrorMessage =
+                        "This announcement was modified by someone else. Please reload and try again."
+                };
+            }
+            catch (DbUpdateException)
+            {
+                return new ServiceResult<AnnouncementDetailsDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.Conflict,
+                    ErrorMessage = "Could not update announcement due to a data conflict."
+                };
+            }
 
-            return new AnnouncementDetailsDto(
-                announcement.ID,
-                announcement.Title,
-                announcement.Content,
-                announcement.AudienceScope.ToString(),
-                announcement.SectionID,
-                announcement.DepartmentID,
-                announcement.CreatedAt,
-                announcement.UserID
-            );
+            return new ServiceResult<AnnouncementDetailsDto>
+            {
+                Success = true,
+                Data = ToDto(announcement)
+            };
         }
 
-        public async Task<bool> DeleteAnnouncementAsync(
+        public async Task<ServiceResult<AnnouncementDetailsDto>> DeleteAnnouncementAsync(
             int id,
-            int userId)
+            int userId,
+            CancellationToken cancellationToken = default)
         {
             var announcement = await _context.Announcements
-                .FirstOrDefaultAsync(a => a.ID == id);
+                .FirstOrDefaultAsync(a => a.ID == id, cancellationToken);
 
             if (announcement == null)
-                return false;
+            {
+                return new ServiceResult<AnnouncementDetailsDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.NotFound,
+                    ErrorMessage = "Announcement not found."
+                };
+            }
 
             if (announcement.UserID != userId)
-                return false;
+            {
+                return new ServiceResult<AnnouncementDetailsDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.Forbidden,
+                    ErrorMessage = "You are not the creator of this announcement."
+                };
+            }
+
+            var announcementDetails = ToDto(announcement);
 
             _context.Announcements.Remove(announcement);
 
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return new ServiceResult<AnnouncementDetailsDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.Conflict,
+                    ErrorMessage =
+                        "Cannot delete this announcement because related records still reference it."
+                };
+            }
 
-            return true;
+            return new ServiceResult<AnnouncementDetailsDto>
+            {
+                Success = true,
+                Data = announcementDetails
+            };
         }
     }
 }
