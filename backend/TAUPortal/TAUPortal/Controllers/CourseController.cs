@@ -11,10 +11,12 @@ namespace TAUPortal.Controllers
         private readonly ICourseService _courseService;
         public CourseController(ICourseService courseService) => _courseService = courseService;
 
+        // GET: api/Courses
         [HttpGet]
         public async Task<IActionResult> GetCourses()
             => Ok(await _courseService.GetCoursesAsync());
 
+        // GET: api/Courses/{id}
         [HttpGet("{id}")]
         public async Task<IActionResult> GetCourseById(int id)
         {
@@ -22,7 +24,8 @@ namespace TAUPortal.Controllers
             return course == null ? NotFound("Course not found.") : Ok(course);
         }
 
-        [HttpPost("create-course")]
+        // POST: api/Courses
+        [HttpPost]
         public async Task<IActionResult> CreateCourse(CourseCreateDto request)
         {
             try
@@ -37,7 +40,8 @@ namespace TAUPortal.Controllers
             }
         }
 
-        [HttpPut("{id}/update")]
+        // PUT : api/Courses/{id}
+        [HttpPut("{id}")]
         public async Task<IActionResult> UpdateCourse(int id, CourseUpdateDto request)
         {
             try
@@ -51,6 +55,7 @@ namespace TAUPortal.Controllers
             }
         }
 
+        // DELETE: api/Courses/{id}
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteCourse(int id)
         {

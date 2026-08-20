@@ -1,7 +1,10 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿// Services/SubmissionService.cs
+using Microsoft.EntityFrameworkCore;
 using TAUPortal.Data;
 using TAUPortal.Dtos.Submission;
 using TAUPortal.Interfaces;
+using TAUPortal.Models.Common;
+using TAUPortal.Models.Enums;
 using TAUPortal.Models.Tables;
 
 namespace TAUPortal.Services
@@ -17,11 +20,18 @@ namespace TAUPortal.Services
             _fileStorageService = fileStorageService;
         }
 
-        public async Task<SubmissionDetailsDto> SubmitAsync(int assignmentId, int enrollmentId, SubmissionUploadDto dto)
+        public async Task<ServiceResult<SubmissionDetailsDto>> SubmitAsync(int assignmentId, int enrollmentId, SubmissionUploadDto dto)
         {
-            var assignment = await _db.Assignments
-                .FirstOrDefaultAsync(a => a.ID == assignmentId)
-                ?? throw new KeyNotFoundException("Assignment not found.");
+            var assignment = await _db.Assignments.FirstOrDefaultAsync(a => a.ID == assignmentId);
+            if (assignment is null)
+            {
+                return new ServiceResult<SubmissionDetailsDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.NotFound,
+                    ErrorMessage = "Assignment not found."
+                };
+            }
 
             var submission = await _db.StudentSubmissions
                 .Include(s => s.SubmissionFiles)
@@ -31,10 +41,24 @@ namespace TAUPortal.Services
             var isLate = now > assignment.Deadline;
 
             if (isLate && !assignment.AllowLateSubmission)
-                throw new InvalidOperationException("The deadline has passed and late submissions are not allowed.");
+            {
+                return new ServiceResult<SubmissionDetailsDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.Validation,
+                    ErrorMessage = "The deadline has passed and late submissions are not allowed."
+                };
+            }
 
             if (submission is not null && !assignment.AllowResubmission)
-                throw new InvalidOperationException("Resubmission is not allowed for this assignment.");
+            {
+                return new ServiceResult<SubmissionDetailsDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.Conflict,
+                    ErrorMessage = "Resubmission is not allowed for this assignment."
+                };
+            }
 
             var folder = $"submissions/{assignmentId}-{enrollmentId}";
             var fileUrl = await _fileStorageService.SaveFileAsync(dto.File, folder);
@@ -48,7 +72,7 @@ namespace TAUPortal.Services
                     SubmittedAt = now
                 };
                 _db.StudentSubmissions.Add(submission);
-                await _db.SaveChangesAsync(); // need submission.ID before adding the file
+                await _db.SaveChangesAsync();
 
                 submission.SubmissionFiles.Add(new SubmissionFile
                 {
@@ -70,22 +94,20 @@ namespace TAUPortal.Services
                 }
                 else
                 {
-                    existingFile.FileURL = fileUrl; // overwrite in place
+                    existingFile.FileURL = fileUrl;
                 }
             }
 
             await _db.SaveChangesAsync();
 
-            return new SubmissionDetailsDto(
-                submission.ID,
-                submission.AssignmentID,
-                submission.SubmittedAt,
-                isLate,
-                fileUrl
-            );
+            return new ServiceResult<SubmissionDetailsDto>
+            {
+                Success = true,
+                Data = new SubmissionDetailsDto(submission.ID, submission.AssignmentID, submission.SubmittedAt, isLate, fileUrl)
+            };
         }
 
-        public async Task<SubmissionDetailsDto?> GetForStudentAsync(int assignmentId, int enrollmentId)
+        public async Task<ServiceResult<SubmissionDetailsDto>> GetForStudentAsync(int assignmentId, int enrollmentId)
         {
             var submission = await _db.StudentSubmissions
                 .Include(s => s.SubmissionFiles)
@@ -93,21 +115,26 @@ namespace TAUPortal.Services
                 .FirstOrDefaultAsync(s => s.AssignmentID == assignmentId && s.EnrollmentID == enrollmentId);
 
             if (submission is null)
-                return null;
+            {
+                return new ServiceResult<SubmissionDetailsDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.NotFound,
+                    ErrorMessage = "Submission not found."
+                };
+            }
 
             var isLate = submission.SubmittedAt > submission.Assignment.Deadline;
             var fileUrl = submission.SubmissionFiles.FirstOrDefault()?.FileURL;
 
-            return new SubmissionDetailsDto(
-                submission.ID,
-                submission.AssignmentID,
-                submission.SubmittedAt,
-                isLate,
-                fileUrl
-            );
+            return new ServiceResult<SubmissionDetailsDto>
+            {
+                Success = true,
+                Data = new SubmissionDetailsDto(submission.ID, submission.AssignmentID, submission.SubmittedAt, isLate, fileUrl)
+            };
         }
 
-        public async Task<List<SubmissionDetailsDto>> GetAllForAssignmentAsync(int assignmentId)
+        public async Task<ServiceResult<List<SubmissionDetailsDto>>> GetAllForAssignmentAsync(int assignmentId)
         {
             var submissions = await _db.StudentSubmissions
                 .Include(s => s.SubmissionFiles)
@@ -115,13 +142,19 @@ namespace TAUPortal.Services
                 .Where(s => s.AssignmentID == assignmentId)
                 .ToListAsync();
 
-            return submissions.Select(s => new SubmissionDetailsDto(
+            var dtos = submissions.Select(s => new SubmissionDetailsDto(
                 s.ID,
                 s.AssignmentID,
                 s.SubmittedAt,
                 s.SubmittedAt > s.Assignment.Deadline,
                 s.SubmissionFiles.FirstOrDefault()?.FileURL
             )).ToList();
+
+            return new ServiceResult<List<SubmissionDetailsDto>>
+            {
+                Success = true,
+                Data = dtos
+            };
         }
     }
 }

@@ -134,12 +134,15 @@ export default function Example1({ setActivePage, setSelectedAssignment }) {
                           href="#" 
                           onClick={(e) => {
                             e.preventDefault();
-                            handleAssignmentClick({
+                            setSelectedAssignment({
                               id: 'hw1',
                               title: 'Homework 1: Problem Set',
                               dueDate: '19 October 2026, 23:59',
-                              course: 'Example 1'
+                              course: 'Example 1',
+                              description: 'Please upload your solutions in PDF format.',
+                              isOpen: true // Change to false when testing closed submission state
                             });
+                            setActivePage('assignment-details');
                           }}
                           style={{ color: '#a01220', textDecoration: 'none', fontWeight: '600' }}
                         >

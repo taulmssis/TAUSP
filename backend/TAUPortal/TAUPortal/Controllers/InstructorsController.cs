@@ -116,7 +116,7 @@ namespace TAUPortal.Controllers
 
         // POST: api/instructors/create
         //[Authorize(Roles = "Admin")]
-        [HttpPost("create")]
+        [HttpPost]
         public async Task<IActionResult> CreateInstructor(
             InstructorCreateDto request,
             CancellationToken cancellationToken)
@@ -135,7 +135,7 @@ namespace TAUPortal.Controllers
 
         // PUT: api/instructors/{id}/update
         //[Authorize(Roles = "Admin")]
-        [HttpPut("{id}/update")]
+        [HttpPut("{id}")]
         public async Task<IActionResult> UpdateInstructor(
             int id,
             InstructorUpdateDto request,

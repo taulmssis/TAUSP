@@ -24,7 +24,7 @@ namespace TAUPortal.Controllers
             return Ok(faculties);
         }
 
-        // GET: api/Faculties/1
+        // GET: api/Faculties/id
         [HttpGet("{id}")]
         public async Task<ActionResult<FacultyDetailsDto>> GetFaculty(int id)
         {
@@ -53,7 +53,7 @@ namespace TAUPortal.Controllers
             );
         }
 
-        // PUT: api/Faculties/1
+        // PUT: api/Faculties/1/
         [HttpPut("{id}")]
         public async Task<ActionResult<FacultyDetailsDto>> UpdateFaculty(
             int id,

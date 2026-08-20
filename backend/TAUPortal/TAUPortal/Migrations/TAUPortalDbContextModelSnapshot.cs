@@ -629,6 +629,9 @@ namespace TAUPortal.Migrations
                         .IsUnique()
                         .HasFilter("\"IsActive\" = TRUE");
 
+                    b.HasIndex("Name")
+                        .IsUnique();
+
                     b.ToTable("Semesters");
                 });
 

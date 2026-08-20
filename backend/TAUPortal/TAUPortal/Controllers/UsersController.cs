@@ -8,7 +8,7 @@ namespace TAUPortal.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    //[Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin")]
     public class UsersController : ControllerBase
     {
         private readonly IUserService _userService;
@@ -76,7 +76,6 @@ namespace TAUPortal.Controllers
                 id,
                 request,
                 cancellationToken);
-
             if (!result.Success)
                 return this.ToActionResult(result);
 

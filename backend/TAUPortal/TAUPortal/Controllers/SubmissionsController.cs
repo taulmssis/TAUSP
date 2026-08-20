@@ -1,6 +1,8 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿// Controllers/SubmissionsController.cs
+using Microsoft.AspNetCore.Mvc;
 using TAUPortal.Dtos.Submission;
 using TAUPortal.Interfaces;
+using TAUPortal.Models.Enums;
 
 namespace TAUPortal.Controllers
 {
@@ -18,33 +20,38 @@ namespace TAUPortal.Controllers
         [HttpPost("{enrollmentId}")]
         public async Task<IActionResult> Submit(int assignmentId, int enrollmentId, [FromForm] SubmissionUploadDto dto)
         {
-            try
-            {
-                var result = await _submissionService.SubmitAsync(assignmentId, enrollmentId, dto);
-                return Ok(result);
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(ex.Message);
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+            var result = await _submissionService.SubmitAsync(assignmentId, enrollmentId, dto);
+            return ToActionResult(result);
         }
 
         [HttpGet("{enrollmentId}")]
         public async Task<IActionResult> GetForStudent(int assignmentId, int enrollmentId)
         {
             var result = await _submissionService.GetForStudentAsync(assignmentId, enrollmentId);
-            return result is null ? NotFound() : Ok(result);
+            return ToActionResult(result);
         }
 
         [HttpGet]
         public async Task<IActionResult> GetAll(int assignmentId)
         {
             var result = await _submissionService.GetAllForAssignmentAsync(assignmentId);
-            return Ok(result);
+            return ToActionResult(result);
+        }
+
+        private IActionResult ToActionResult<T>(ServiceResult<T> result)
+        {
+            if (result.Success)
+                return Ok(result.Data);
+
+            return result.ErrorType switch
+            {
+                ErrorType.NotFound => NotFound(result.ErrorMessage),
+                ErrorType.Validation => BadRequest(result.ErrorMessage),
+                ErrorType.Conflict => Conflict(result.ErrorMessage),
+                ErrorType.Unauthorized => Unauthorized(result.ErrorMessage),
+                ErrorType.Forbidden => Forbid(result.ErrorMessage ?? string.Empty),
+                _ => StatusCode(500, result.ErrorMessage)
+            };
         }
     }
 }

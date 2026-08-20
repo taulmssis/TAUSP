@@ -8,7 +8,7 @@ namespace TAUPortal.Controllers
 {
     [Route("api/people")]
     [ApiController]
-    //[Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin")]
     public class PeopleController : ControllerBase
     {
         private readonly IPersonService _personService;
@@ -44,8 +44,8 @@ namespace TAUPortal.Controllers
             return Ok(result.Data);
         }
 
-        // POST: api/people/create
-        [HttpPost("create")]
+        // POST: api/people
+        [HttpPost]
         public async Task<IActionResult> CreatePerson(
             PersonCreateDto request,
             CancellationToken cancellationToken = default)
@@ -62,8 +62,8 @@ namespace TAUPortal.Controllers
             );
         }
 
-        // PUT: api/people/{id}/update
-        [HttpPut("{id}/update")]
+        // PUT: api/people/{id}
+        [HttpPut("{id}")]
         public async Task<IActionResult> UpdatePerson(
             int id,
             PersonUpdateDto request,
