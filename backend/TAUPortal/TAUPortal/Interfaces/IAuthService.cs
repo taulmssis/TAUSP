@@ -1,9 +1,16 @@
-﻿using TAUPortal.Dtos.Login;
+﻿using TAUPortal.Dtos.Authentication;
+using TAUPortal.Dtos.Login;
 
 namespace TAUPortal.Interfaces
 {
     public interface IAuthService
     {
-        Task<LoginResponseDto?> LoginAsync(LoginRequestDto loginRequestDto);
+        Task<ServiceResult<LoginResponseDto>> LoginAsync(
+            LoginRequestDto loginRequestDto,
+            CancellationToken cancellationToken = default);
+        Task<ServiceResult<bool>> ChangePasswordAsync(
+            int UserId,
+            PasswordChangeDto request,
+            CancellationToken cancellationToken = default);
     }
 }

@@ -1,6 +1,9 @@
-﻿using TAUPortal.Dtos.Login;
+﻿using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+using TAUPortal.Dtos.Authentication;
+using TAUPortal.Dtos.Login;
 using TAUPortal.Interfaces;
-using Microsoft.AspNetCore.Mvc;
+using TAUPortal.Models.Common;
 
 namespace TAUPortal.Controllers
 {
@@ -13,17 +16,38 @@ namespace TAUPortal.Controllers
         public AuthController(IAuthService authService) { _authService = authService; }
 
         [HttpPost("login")]
-        public async Task<ActionResult<LoginResponseDto>> Login(LoginRequestDto request)
+        public async Task<IActionResult> Login(
+            LoginRequestDto request,
+            CancellationToken cancellationToken = default)
         {
-            var result = await _authService.LoginAsync(request);
+            var result = await _authService.LoginAsync(request, cancellationToken);
 
-            if (result == null)
-                return Unauthorized(new
-                {
-                    message = "Invalid username or password."
-                });
+            if (!result.Success)
+                return this.ToActionResult(result);
 
-            return Ok(result);
+            return Ok(result.Data);
+        }
+
+        [HttpPut("change-password")]
+        public async Task<IActionResult> ChangePassword(
+            PasswordChangeDto request,
+            CancellationToken cancellationToken = default)
+        {
+            var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (userIdClaim == null ||
+                !int.TryParse(userIdClaim, out var userId))
+            {
+                return Unauthorized();
+            }
+
+            var result = await _authService
+                .ChangePasswordAsync(userId, request, cancellationToken);
+
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return Ok(result.Data);
         }
     }
 }

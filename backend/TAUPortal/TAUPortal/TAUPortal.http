@@ -1,5 +1,5 @@
 ﻿@host = http://localhost:5056
-@token = PASTE_FRESH_TOKEN_FROM_LOGIN_RESPONSE
+@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjYiLCJuYW1lIjoiY29zYXIiLCJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3dzLzIwMDgvMDYvaWRlbnRpdHkvY2xhaW1zL3JvbGUiOiJJbnN0cnVjdG9yIiwiUGVyc29uSUQiOiIzIiwiZXhwIjoxNzg3MjM4NDkwLCJpc3MiOiJUQVVQb3J0YWwiLCJhdWQiOiJUQVVQb3J0YWwifQ.JkCTZ2GtygS83C0ssa8ZLTmjxUB7fF4Zc_uJgwz3EIE
 
 ### Login (copy the "token" field from the response into @token above)
 POST {{host}}/api/auth/login
