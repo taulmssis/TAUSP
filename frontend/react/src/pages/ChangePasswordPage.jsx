@@ -5,27 +5,28 @@ export default function ChangePasswordPage({ setActivePage }) {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   
-  // Visibility toggles for each field
+  // Visibility toggles
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
+  // Status states
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setSuccess('');
 
+    // --- VALIDATIONS ---
     if (newPassword.length < 6) {
       setError('New password must be at least 6 characters long.');
       return;
     }
 
-    // Check for at least one number
     const hasNumber = /\d/.test(newPassword);
-    // Check for at least one special character
     const hasSpecialChar = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(newPassword);
 
     if (!hasNumber || !hasSpecialChar) {
@@ -38,11 +39,39 @@ export default function ChangePasswordPage({ setActivePage }) {
       return;
     }
 
-    // Success simulation
-    setSuccess('Password updated successfully!');
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
+    // --- BACKEND API REQUEST ---
+    setLoading(true);
+    const token = localStorage.getItem('token');
+
+    try {
+      const response = await fetch('/api/user/change-password', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          currentPassword,
+          newPassword
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Failed to update password.');
+      }
+
+      // Clear fields on success
+      setSuccess('Password updated successfully!');
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (err) {
+      setError(err.message || 'An error occurred while communicating with the server.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -79,19 +108,15 @@ export default function ChangePasswordPage({ setActivePage }) {
                 }}
                 onInvalid={(e) => e.target.setCustomValidity('Please fill out this field.')}
                 required
+                disabled={loading}
                 style={{ width: '100%', padding: '10px 40px 10px 10px', borderRadius: '6px', border: '1px solid #ccc' }}
               />
               <button
                 type="button"
                 onClick={() => setShowCurrent(!showCurrent)}
                 style={{
-                  position: 'absolute',
-                  right: '10px',
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  color: '#666',
-                  fontSize: '0.9rem'
+                  position: 'absolute', right: '10px', background: 'none',
+                  border: 'none', cursor: 'pointer', color: '#666', fontSize: '0.9rem'
                 }}
               >
                 <i className={`fa-solid ${showCurrent ? 'fa-eye-slash' : 'fa-eye'}`}></i>
@@ -113,19 +138,15 @@ export default function ChangePasswordPage({ setActivePage }) {
                 }}
                 onInvalid={(e) => e.target.setCustomValidity('Please fill out this field.')}
                 required
+                disabled={loading}
                 style={{ width: '100%', padding: '10px 40px 10px 10px', borderRadius: '6px', border: '1px solid #ccc' }}
               />
               <button
                 type="button"
                 onClick={() => setShowNew(!showNew)}
                 style={{
-                  position: 'absolute',
-                  right: '10px',
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  color: '#666',
-                  fontSize: '0.9rem'
+                  position: 'absolute', right: '10px', background: 'none',
+                  border: 'none', cursor: 'pointer', color: '#666', fontSize: '0.9rem'
                 }}
               >
                 <i className={`fa-solid ${showNew ? 'fa-eye-slash' : 'fa-eye'}`}></i>
@@ -147,19 +168,15 @@ export default function ChangePasswordPage({ setActivePage }) {
                 }}
                 onInvalid={(e) => e.target.setCustomValidity('Please fill out this field.')}
                 required
+                disabled={loading}
                 style={{ width: '100%', padding: '10px 40px 10px 10px', borderRadius: '6px', border: '1px solid #ccc' }}
               />
               <button
                 type="button"
                 onClick={() => setShowConfirm(!showConfirm)}
                 style={{
-                  position: 'absolute',
-                  right: '10px',
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  color: '#666',
-                  fontSize: '0.9rem'
+                  position: 'absolute', right: '10px', background: 'none',
+                  border: 'none', cursor: 'pointer', color: '#666', fontSize: '0.9rem'
                 }}
               >
                 <i className={`fa-solid ${showConfirm ? 'fa-eye-slash' : 'fa-eye'}`}></i>
@@ -170,22 +187,24 @@ export default function ChangePasswordPage({ setActivePage }) {
           <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
             <button
               type="submit"
+              disabled={loading}
               style={{
                 padding: '10px 20px',
-                background: '#645067',
+                background: loading ? '#999' : '#645067',
                 color: '#fff',
                 border: 'none',
                 borderRadius: '6px',
-                cursor: 'pointer',
+                cursor: loading ? 'not-allowed' : 'pointer',
                 fontWeight: '600'
               }}
             >
-              Update Password
+              {loading ? 'Updating...' : 'Update Password'}
             </button>
+            
             <button
-            type="button"
-            onClick={() => {
-                // Reset all form state
+              type="button"
+              disabled={loading}
+              onClick={() => {
                 setCurrentPassword('');
                 setNewPassword('');
                 setConfirmPassword('');
@@ -194,19 +213,17 @@ export default function ChangePasswordPage({ setActivePage }) {
                 setShowCurrent(false);
                 setShowNew(false);
                 setShowConfirm(false);
-                
-                // Navigate back to profile
                 setActivePage('profile');
-            }}
-            style={{
+              }}
+              style={{
                 padding: '10px 20px',
                 background: '#ccc',
                 border: 'none',
                 borderRadius: '6px',
                 cursor: 'pointer'
-            }}
+              }}
             >
-            Cancel
+              Cancel
             </button>
           </div>
         </form>
