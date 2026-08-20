@@ -18,60 +18,85 @@ namespace TAUPortal.Controllers
             _userService = userService;
         }
 
+        // GET: api/users
         [HttpGet]
-        public async Task<ActionResult<List<UserDetailsDto>>> GetUsers()
+        public async Task<IActionResult> GetUsers(
+            CancellationToken cancellationToken)
         {
-            return Ok(await _userService.GetUsersAsync());
+            var result = await _userService.GetUsersAsync(
+                cancellationToken);
+
+            return Ok(result.Data);
         }
 
+        // GET: api/users/{id}
         [HttpGet("{id}")]
-        public async Task<ActionResult<UserDetailsDto>> GetUserById(int id)
+        public async Task<IActionResult> GetUserById(
+            int id,
+            CancellationToken cancellationToken)
         {
-            var user = await _userService.GetUserByIdAsync(id);
+            var result = await _userService.GetUserByIdAsync(
+                id,
+                cancellationToken);
 
-            if (user == null)
-                return NotFound("User not found.");
+            if (!result.Success)
+                return this.ToActionResult(result);
 
-            return Ok(user);
+            return Ok(result.Data);
         }
 
+        // POST: api/users
         [HttpPost]
-        public async Task<ActionResult<UserCreatedDto>> CreateUser(UserCreateDto request)
+        public async Task<IActionResult> CreateUser(
+            UserCreateDto request,
+            CancellationToken cancellationToken)
         {
-            var userInfo = await _userService.CreateUserAsync(request);
+            var result = await _userService.CreateUserAsync(
+                request,
+                cancellationToken);
 
-            if (userInfo == null)
-                return BadRequest("Could not create user.");
+            if (!result.Success)
+                return this.ToActionResult(result);
 
             return CreatedAtAction(
                 nameof(GetUserById),
-                new { id = userInfo.User.ID },
-                userInfo
+                new { id = result.Data!.User.ID },
+                result.Data
             );
         }
 
+        // PUT: api/users/{id}
         [HttpPut("{id}")]
-        public async Task<ActionResult<UserDetailsDto>> UpdateUser(
+        public async Task<IActionResult> UpdateUser(
             int id,
-            UserUpdateDto request)
+            UserUpdateDto request,
+            CancellationToken cancellationToken)
         {
-            var user = await _userService.UpdateUserAsync(id, request);
-
-            if (user == null)
-                return NotFound("User not found.");
-
-            return Ok(user);
-        }
-
-        [HttpDelete("{id}")]
-        public async Task<ActionResult<ServiceResult<UserDetailsDto>>> DeleteUser(int id)
-        {
-            var result = await _userService.DeleteUserAsync(id);
+            var result = await _userService.UpdateUserAsync(
+                id,
+                request,
+                cancellationToken);
 
             if (!result.Success)
-                return NotFound(result);
+                return this.ToActionResult(result);
 
-            return Ok(result);
+            return Ok(result.Data);
+        }
+
+        // DELETE: api/users/{id}
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> DeleteUser(
+            int id,
+            CancellationToken cancellationToken)
+        {
+            var result = await _userService.DeleteUserAsync(
+                id,
+                cancellationToken);
+
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return Ok(result.Data);
         }
     }
 }

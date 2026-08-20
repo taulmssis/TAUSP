@@ -5,16 +5,23 @@ namespace TAUPortal.Interfaces
 {
     public interface IUserService
     {
-        Task<List<UserDetailsDto>> GetUsersAsync();
+    Task<ServiceResult<List<UserDetailsDto>>> GetUsersAsync(
+        CancellationToken cancellationToken = default);
+    Task<ServiceResult<UserDetailsDto>> GetUserByIdAsync(
+        int id,
+        CancellationToken cancellationToken = default);
 
-        Task<UserDetailsDto?> GetUserByIdAsync(int id);
+    Task<ServiceResult<UserCreatedDto>> CreateUserAsync(
+        UserCreateDto request,
+        CancellationToken cancellationToken = default);
 
-        Task<UserCreatedDto?> CreateUserAsync(UserCreateDto request);
+    Task<ServiceResult<UserDetailsDto>> UpdateUserAsync(
+        int id,
+        UserUpdateDto request,
+        CancellationToken cancellationToken = default);
 
-        Task<UserDetailsDto?> UpdateUserAsync(
-            int id,
-            UserUpdateDto request);
-
-        Task<ServiceResult<UserDetailsDto>> DeleteUserAsync(int id);
+    Task<ServiceResult<UserDetailsDto>> DeleteUserAsync(
+        int id,
+        CancellationToken cancellationToken = default);
     }
 }

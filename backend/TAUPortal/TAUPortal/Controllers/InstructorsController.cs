@@ -20,138 +20,144 @@ namespace TAUPortal.Controllers
             _instructorService = instructorService;
         }
 
-        //GET: api/instructors
-        [Authorize(Roles = "Admin, Instructor, DepartmentHead")]
+        // GET: api/instructors
+        //[Authorize(Roles = "Admin, Instructor, DepartmentHead")]
         [HttpGet]
-        public async Task<IActionResult> GetInstructors()
+        public async Task<IActionResult> GetInstructors(CancellationToken cancellationToken)
         {
-            var instructors = await _instructorService.GetInstructorsAsync();
+            var result = await _instructorService.GetInstructorsAsync(cancellationToken);
 
-            return Ok(instructors);
+            return Ok(result.Data);
         }
 
-        //GET: api/instructors/{id}
-        [Authorize(Roles = "Admin, Instructor, DepartmentHead")]
+        // GET: api/instructors/{id}
+        //[Authorize(Roles = "Admin, Instructor, DepartmentHead")]
         [HttpGet("{id}")]
-        public async Task<IActionResult> GetInstructorById(int id)
+        public async Task<IActionResult> GetInstructorById(int id, CancellationToken cancellationToken)
         {
-            var instructor = await _instructorService.GetInstructorByIdAsync(id);
-
-            if (instructor == null)
-                return NotFound("Instructor not found.");
-
-            return Ok(instructor);
-        }
-
-        //GET: api/instructors/me
-        [Authorize(Roles = "Instructor, DepartmentHead")]
-        [HttpGet("me")]
-        public async Task<ActionResult<InstructorDetailsDto>> GetMyInstructorInfo()
-        {
-            var personIdClaim = User.FindFirst("PersonID")?.Value;
-
-            if (personIdClaim == null || !int.TryParse(personIdClaim, out var personId))
-                return Unauthorized();
-
-            var instructor = await _instructorService.GetInstructorByPersonIdAsync(personId);
-
-            if (instructor == null)
-                return NotFound();
-
-            return Ok(instructor);
-        }
-
-        //GET: api/instructors/me/sections
-        [Authorize(Roles = "Instructor")]
-        [HttpGet("me/sections")]
-        public async Task<ActionResult<List<SectionDetailsDto>>> GetMySections()
-        {
-            var personIdClaim = User.FindFirst("PersonID")?.Value;
-
-            Console.WriteLine($"JWT PersonID: {personIdClaim}");
-
-            if (personIdClaim == null || !int.TryParse(personIdClaim, out var personId))
-                return Unauthorized();
-
-            var instructor = await _instructorService.GetInstructorByPersonIdAsync(personId);
-
-            Console.WriteLine($"Instructor ID: {instructor?.InstructorId}");
-            Console.WriteLine($"Instructor Person ID: {personId}");
-
-            if (instructor == null)
-                return NotFound();
-
-            var services = await _instructorService.GetMySectionsAsync(instructor.InstructorId);
-
-            return Ok(services);
-
-        }
-
-        //GET: me/sections/{sectionId}/students
-        [Authorize(Roles = "Instructor")]
-        [HttpGet("me/sections/{sectionId}/students")]
-        public async Task<ActionResult<List<StudentDetailsDto>>> GetMySectionStudents(int sectionId)
-        {
-            var personIdClaim = User.FindFirst("PersonID")?.Value;
-
-            if (personIdClaim == null || !int.TryParse(personIdClaim, out var personId))
-                return Unauthorized();
-
-            var instructor = await _instructorService.GetInstructorByPersonIdAsync(personId);
-
-            if (instructor == null)
-                return NotFound();
-
-            var result = await _instructorService
-                .GetMySectionStudentsAsync(instructor.InstructorId, sectionId);
+            var result = await _instructorService.GetInstructorByIdAsync(id, cancellationToken);
 
             if (!result.Success)
-                return Unauthorized(result.ErrorMessage);
+                return this.ToActionResult(result);
 
-            return Ok(result);
+            return Ok(result.Data);
         }
 
-        // POST: api/instructors/create-instructor
-        [Authorize(Roles = "Admin")]
-        [HttpPost("create-instructor")]
-        public async Task<IActionResult> CreateInstructor(InstructorCreateDto request)
+        // GET: api/instructors/me
+        //[Authorize(Roles = "Instructor, DepartmentHead")]
+        [HttpGet("me")]
+        public async Task<IActionResult> GetMyInstructorInfo(CancellationToken cancellationToken)
         {
-            var instructor = await _instructorService.CreateInstructorAsync(request);
+            var personIdClaim = User.FindFirst("PersonID")?.Value;
 
-            if (instructor == null)
-                return NotFound("Person or Department not found.");
+            if (personIdClaim == null || !int.TryParse(personIdClaim, out var personId))
+                return Unauthorized();
+
+            var result = await _instructorService.GetInstructorByPersonIdAsync(personId, cancellationToken);
+
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return Ok(result.Data);
+        }
+
+        // GET: api/instructors/me/sections
+        //[Authorize(Roles = "Instructor")]
+        [HttpGet("me/sections")]
+        public async Task<IActionResult> GetMySections(CancellationToken cancellationToken)
+        {
+            var personIdClaim = User.FindFirst("PersonID")?.Value;
+
+            if (personIdClaim == null || !int.TryParse(personIdClaim, out var personId))
+                return Unauthorized();
+
+            var instructorResult = await _instructorService.GetInstructorByPersonIdAsync(personId, cancellationToken);
+
+            if (!instructorResult.Success)
+                return this.ToActionResult(instructorResult);
+
+            var result = await _instructorService.GetMySectionsAsync(
+                instructorResult.Data!.InstructorId,
+                cancellationToken);
+
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return Ok(result.Data);
+        }
+
+        // GET: api/instructors/me/sections/{sectionId}/students
+        //[Authorize(Roles = "Instructor")]
+        [HttpGet("me/sections/{sectionId}/students")]
+        public async Task<IActionResult> GetMySectionStudents(
+            int sectionId,
+            CancellationToken cancellationToken)
+        {
+            var personIdClaim = User.FindFirst("PersonID")?.Value;
+
+            if (personIdClaim == null || !int.TryParse(personIdClaim, out var personId))
+                return Unauthorized();
+
+            var instructorResult = await _instructorService.GetInstructorByPersonIdAsync(personId, cancellationToken);
+
+            if (!instructorResult.Success)
+                return this.ToActionResult(instructorResult);
+
+            var result = await _instructorService.GetMySectionStudentsAsync(
+                instructorResult.Data!.InstructorId,
+                sectionId,
+                cancellationToken);
+
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return Ok(result.Data);
+        }
+
+        // POST: api/instructors/create
+        //[Authorize(Roles = "Admin")]
+        [HttpPost("create")]
+        public async Task<IActionResult> CreateInstructor(
+            InstructorCreateDto request,
+            CancellationToken cancellationToken)
+        {
+            var result = await _instructorService.CreateInstructorAsync(request, cancellationToken);
+
+            if (!result.Success)
+                return this.ToActionResult(result);
 
             return CreatedAtAction(
                 nameof(GetInstructorById),
-                new { id = instructor.InstructorId },
-                instructor
+                new { id = result.Data!.InstructorId },
+                result.Data
             );
         }
 
-        //PUT: api/instructors/{id}/update 
-        //[Authorize(Roles = "Admin")] 
+        // PUT: api/instructors/{id}/update
+        //[Authorize(Roles = "Admin")]
         [HttpPut("{id}/update")]
         public async Task<IActionResult> UpdateInstructor(
             int id,
-            InstructorUpdateDto request)
+            InstructorUpdateDto request,
+            CancellationToken cancellationToken)
         {
-            var instructor = await _instructorService.UpdateInstructorAsync(id, request);
+            var result = await _instructorService.UpdateInstructorAsync(id, request, cancellationToken);
 
-            if (instructor == null)
-                return NotFound("Instructor or Department not found.");
+            if (!result.Success)
+                return this.ToActionResult(result);
 
-            return Ok(instructor);
+            return Ok(result.Data);
         }
 
         // DELETE: api/instructors/{id}
-        [Authorize(Roles = "Admin")]
+        //[Authorize(Roles = "Admin")]
         [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteInstructor(int id)
+        public async Task<IActionResult> DeleteInstructor(int id, CancellationToken cancellationToken)
         {
-            var result = await _instructorService.DeleteInstructorAsync(id);
+            var result = await _instructorService.DeleteInstructorAsync(id, cancellationToken);
 
             if (!result.Success)
-                return NotFound(result.ErrorMessage);
+                return this.ToActionResult(result);
 
             return Ok(result.Data);
         }

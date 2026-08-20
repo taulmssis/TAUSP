@@ -1,9 +1,12 @@
-﻿using TAUPortal.Interfaces;
-using TAUPortal.Data;
-using TAUPortal.Models.Tables;
+﻿using System.Data;
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
-using TAUPortal.Models.Common;
+using TAUPortal.Data;
 using TAUPortal.Dtos.Person;
+using TAUPortal.Interfaces;
+using TAUPortal.Models.Common;
+using TAUPortal.Models.Enums;
+using TAUPortal.Models.Tables;
 
 namespace TAUPortal.Services
 {
@@ -16,59 +19,89 @@ namespace TAUPortal.Services
             _context = context;
         }
 
-        public async Task<List<PersonDetailsDto>> GetPeopleAsync()
-        {
-            return await _context.People
-                .Select(p => new PersonDetailsDto(
-                    p.ID,
-                    p.FirstName,
-                    p.LastName,
-                    p.FatherName,
-                    p.BirthDate,
-                    p.Phone,
-                    p.PersonalEmail,
-                    p.Nationality,
-                    p.Country,
-                    p.City,
-                    p.Address,
-                    p.Gender
-                ))
-                .ToListAsync();
-        }
-
-        public async Task<PersonDetailsDto?> GetPersonByIdAsync(int id)
-        {
-            var person = await _context.People
-                .FirstOrDefaultAsync(p => p.ID == id);
-
-            if (person == null)
-                return null;
-
-            return new PersonDetailsDto(
-                person.ID,
-                person.FirstName,
-                person.LastName,
-                person.FatherName,
-                person.BirthDate,
-                person.Phone,
-                person.PersonalEmail,
-                person.Nationality,
-                person.Country,
-                person.City,
-                person.Address,
-                person.Gender
+        private static readonly Expression<Func<Person, PersonDetailsDto>> ProjectToDto =
+            p => new PersonDetailsDto(
+                p.ID,
+                p.FirstName,
+                p.LastName,
+                p.FatherName,
+                p.BirthDate,
+                p.Phone,
+                p.PersonalEmail,
+                p.Nationality,
+                p.Country,
+                p.City,
+                p.Address,
+                p.Gender
             );
+
+        private static readonly Func<Person, PersonDetailsDto> ToDto = ProjectToDto.Compile();
+
+        public async Task<ServiceResult<List<PersonDetailsDto>>> GetPeopleAsync(
+            int page,
+            int pageSize,
+            CancellationToken cancellationToken = default)
+        {
+            if (page < 1)
+                page = 1;
+
+            if (pageSize < 1)
+                pageSize = 20;
+
+            var people = await _context.People
+                .AsNoTracking()
+                .OrderBy(p => p.ID)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .Select(ProjectToDto)
+                .ToListAsync(cancellationToken);
+            return new ServiceResult<List<PersonDetailsDto>>
+            {
+                Success = true,
+                Data = people
+            };
         }
 
-        public async Task<PersonDetailsDto?> UpdatePersonByIdAsync(
+        public async Task<ServiceResult<PersonDetailsDto>> GetPersonByIdAsync(
             int id,
-            PersonUpdateDto request)
+            CancellationToken cancellationToken = default)
         {
             var person = await _context.People
-                .FirstOrDefaultAsync(p => p.ID == id);
+                .AsNoTracking()
+                .Where(p => p.ID == id)
+                .Select(ProjectToDto)
+                .FirstOrDefaultAsync(cancellationToken);
 
             if (person == null)
-                return null;
+                return new ServiceResult<PersonDetailsDto>
+                { 
+                    Success = false,
+                    ErrorType = ErrorType.NotFound,
+                    ErrorMessage = "Person not found."
+                };
+
+            return new ServiceResult<PersonDetailsDto>
+            {
+                Success = true,
+                Data = person
+            };
+        }
+
+        public async Task<ServiceResult<PersonDetailsDto>> UpdatePersonByIdAsync(
+            int id,
+            PersonUpdateDto request,
+            CancellationToken cancellationToken = default)
+        {
+            var person = await _context.People
+                .FirstOrDefaultAsync(p => p.ID == id, cancellationToken);
+
+            if (person == null)
+                return new ServiceResult<PersonDetailsDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.NotFound,
+                    ErrorMessage = "Person not found."
+                };
 
             if (request.FirstName != null)
                 person.FirstName = request.FirstName;
@@ -103,27 +136,47 @@ namespace TAUPortal.Services
             if (request.Address != null)
                 person.Address = request.Address;
 
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return new ServiceResult<PersonDetailsDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.Conflict,
+                    ErrorMessage = "This person was modified by someone else. Please reload and try again."
+                };
+            }
 
-            return new PersonDetailsDto(
-                person.ID,
-                person.FirstName,
-                person.LastName,
-                person.FatherName,
-                person.BirthDate,
-                person.Phone,
-                person.PersonalEmail,
-                person.Nationality,
-                person.Country,
-                person.City,
-                person.Address,
-                person.Gender
-            );
+            return new ServiceResult<PersonDetailsDto>
+            {
+                Success = true,
+                Data = ToDto(person)
+            };
         }
-
-        public async Task<PersonDetailsDto?> CreatePersonAsync(
-            PersonCreateDto request)
+        public async Task<ServiceResult<PersonDetailsDto>> CreatePersonAsync(
+            PersonCreateDto request,
+            CancellationToken cancellationToken = default)
         {
+            var existingPerson = await _context.People
+                .AnyAsync(p =>
+                p.FirstName == request.FirstName &&
+                p.LastName == request.LastName &&
+                p.FatherName == request.FatherName &&
+                p.BirthDate == request.BirthDate &&
+                p.Phone == request.Phone, cancellationToken);
+
+            if (existingPerson)
+            {
+                return new ServiceResult<PersonDetailsDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.Conflict,
+                    ErrorMessage = "A person with the same personal information already exists."
+                };
+            }
             var person = new Person
             {
                 FirstName = request.FirstName,
@@ -140,57 +193,63 @@ namespace TAUPortal.Services
             };
 
             _context.People.Add(person);
-            await _context.SaveChangesAsync();
 
-            return new PersonDetailsDto(
-                person.ID,
-                person.FirstName,
-                person.LastName,
-                person.FatherName,
-                person.BirthDate,
-                person.Phone,
-                person.PersonalEmail,
-                person.Nationality,
-                person.Country,
-                person.City,
-                person.Address,
-                person.Gender
-            );
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return new ServiceResult<PersonDetailsDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.Conflict,
+                    ErrorMessage = "Could not create person due to a data conflict."
+                };
+            }
+
+            return new ServiceResult<PersonDetailsDto>
+            {
+                Success = true,
+                Data = ToDto(person)
+            };
         }
 
         public async Task<ServiceResult<PersonDetailsDto>> DeletePersonByIdAsync(
-            int id)
+            int id,
+            CancellationToken cancellationToken = default)
         {
             var person = await _context.People
-                .FirstOrDefaultAsync(p => p.ID == id);
+                .FirstOrDefaultAsync(p => p.ID == id, cancellationToken);
 
             if (person == null)
             {
                 return new ServiceResult<PersonDetailsDto>
                 {
                     Success = false,
-                    ErrorMessage = "Person not found"
+                    ErrorType = ErrorType.NotFound,
+                    ErrorMessage = "Person not found."
+
                 };
             }
 
-            var personDetails = new PersonDetailsDto(
-                person.ID,
-                person.FirstName,
-                person.LastName,
-                person.FatherName,
-                person.BirthDate,
-                person.Phone,
-                person.PersonalEmail,
-                person.Nationality,
-                person.Country,
-                person.City,
-                person.Address,
-                person.Gender
-            );
+            var personDetails = ToDto(person);
 
             _context.People.Remove(person);
-            await _context.SaveChangesAsync();
 
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return new ServiceResult<PersonDetailsDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.Conflict,
+                    ErrorMessage = "Cannot delete this person because related records still reference them."
+                };
+            }
             return new ServiceResult<PersonDetailsDto>
             {
                 Success = true,

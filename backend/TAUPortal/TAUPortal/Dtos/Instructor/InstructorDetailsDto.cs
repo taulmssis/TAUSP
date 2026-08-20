@@ -5,7 +5,6 @@
         string FirstName,
         string LastName,
         string FatherName,
-        string? Username,
         string? UniversityEmail,  
         string? Phone,
         DateOnly BirthDate,

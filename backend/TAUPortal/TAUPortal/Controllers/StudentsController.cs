@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TAUPortal.Dtos.Student;
 using TAUPortal.Interfaces;
+using TAUPortal.Models.Common;
 
 namespace TAUPortal.Controllers
 {
@@ -17,82 +18,87 @@ namespace TAUPortal.Controllers
         }
 
         // GET: api/students
-      //  [Authorize(Roles = "Instructor, DepartmentHead, Admin")]
+        //[Authorize(Roles = "Instructor, DepartmentHead, Admin")]
         [HttpGet]
-        public async Task<ActionResult<List<StudentDetailsDto>>> GetStudents()
+        public async Task<IActionResult> GetStudents(CancellationToken cancellationToken)
         {
-            return Ok(await _studentService.GetStudentsAsync());
+            var result = await _studentService.GetStudentsAsync(cancellationToken);
+
+            return Ok(result.Data);
         }
 
         // GET: api/students/{id}
-      //  [Authorize(Roles = "Instructor, DepartmentHead, Admin")] //enrollment falan hazr olandan sonra instructorlar anca oz telebelerini department headlar da oz departmentindekileri gore bilecek (mence)
+        //[Authorize(Roles = "DepartmentHead, Admin")]
         [HttpGet("{id}")]
-        public async Task<ActionResult<StudentDetailsDto>> GetStudentById(int id)
+        public async Task<IActionResult> GetStudentById(int id, CancellationToken cancellationToken)
         {
-            var student = await _studentService.GetStudentByIdAsync(id);
+            var result = await _studentService.GetStudentByIdAsync(id, cancellationToken);
 
-            if (student == null)
-                return NotFound(new { message = "Student not found." });
+            if (!result.Success)
+                return this.ToActionResult(result);
 
-            return Ok(student);
+            return Ok(result.Data);
         }
 
-        // GET: api/students/me/courses/
-     //   [Authorize(Roles = "Student")]
+        // GET: api/students/me
+        //[Authorize(Roles = "Student")]
         [HttpGet("me")]
-        public async Task<ActionResult<StudentDetailsDto>> GetMyStudentInfo()
+        public async Task<IActionResult> GetMyStudentInfo(CancellationToken cancellationToken)
         {
             var personIdClaim = User.FindFirst("PersonID")?.Value;
 
             if (personIdClaim == null || !int.TryParse(personIdClaim, out var personId))
                 return Unauthorized();
 
-            var student = await _studentService.GetStudentByPersonIdAsync(personId);
+            var result = await _studentService.GetStudentByPersonIdAsync(personId, cancellationToken);
 
-            if (student == null)
-                return NotFound();
+            if (!result.Success)
+                return this.ToActionResult(result);
 
-            return Ok(student);
+            return Ok(result.Data);
         }
 
-        // POST: api/students/create-student
-     ///   [Authorize(Roles = "Admin")]
-        [HttpPost("create-student")]
-        public async Task<ActionResult<StudentDetailsDto>> CreateStudent(StudentCreateDto request)
+        // POST: api/students/create
+        //[Authorize(Roles = "Admin")]
+        [HttpPost("create")]
+        public async Task<IActionResult> CreateStudent(StudentCreateDto request, CancellationToken cancellationToken)
         {
-            var student = await _studentService.CreateStudentAsync(request);
+            var result = await _studentService.CreateStudentAsync(request, cancellationToken);
 
-            if (student == null)
-                return BadRequest(new { message = "Invalid Person or Department ID" });
+            if (!result.Success)
+                return this.ToActionResult(result);
 
             return CreatedAtAction(
                 nameof(GetStudentById),
-                new { id = student.StudentId },
-                student);
+                new { id = result.Data!.StudentId },
+                result.Data);
         }
 
         // PUT: api/students/{id}/update
-      //  [Authorize(Roles = "Admin")]
+        //[Authorize(Roles = "Admin")]
         [HttpPut("{id}/update")]
-        public async Task<ActionResult<StudentDetailsDto>> UpdateStudent(int id, StudentUpdateDto request)
+        public async Task<IActionResult> UpdateStudent(
+            int id,
+            StudentUpdateDto request,
+            CancellationToken cancellationToken)
         {
-            var student = await _studentService.UpdateStudentByIdAsync(id, request);
+            var result = await _studentService.UpdateStudentByIdAsync(id, request, cancellationToken);
 
-            if (student == null)
-                return NotFound(new { message = "Student not found" });
+            if (!result.Success)
+                return this.ToActionResult(result);
 
-            return Ok(student);
+            return Ok(result.Data);
         }
 
         // DELETE: api/students/{id}/delete
-    //    [Authorize(Roles = "Admin")]
+        //[Authorize(Roles = "Admin")]
         [HttpDelete("{id}/delete")]
-        public async Task<IActionResult> DeleteStudent(int id)
+        public async Task<IActionResult> DeleteStudent(int id, CancellationToken cancellationToken)
         {
-            var result = await _studentService.DeleteStudentAsync(id);
+            var result = await _studentService.DeleteStudentAsync(id, cancellationToken);
 
             if (!result.Success)
-                return NotFound(new { message = result.ErrorMessage });
+                return this.ToActionResult(result);
 
             return Ok(result.Data);
         }
