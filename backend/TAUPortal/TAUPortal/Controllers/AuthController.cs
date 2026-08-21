@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 using TAUPortal.Dtos.Authentication;
 using TAUPortal.Dtos.Login;
@@ -28,6 +29,19 @@ namespace TAUPortal.Controllers
             return Ok(result.Data);
         }
 
+        [HttpPost("refresh")]
+        public async Task<IActionResult> Refresh(
+            RefreshTokenRequestDto request,
+            CancellationToken cancellationToken = default)
+        {
+            var result = await _authService.RefreshAsync(request.RefreshToken, cancellationToken);
+
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return Ok(result.Data);
+        }
+
         [HttpPut("change-password")]
         public async Task<IActionResult> ChangePassword(
             PasswordChangeDto request,
@@ -49,5 +63,19 @@ namespace TAUPortal.Controllers
 
             return Ok(result.Data);
         }
+
+        [HttpPost("logout")]
+        public async Task<IActionResult> Logout(
+            RefreshTokenRequestDto request,
+            CancellationToken cancellationToken = default)
+        {
+            var result = await _authService.LogoutAsync(request.RefreshToken, cancellationToken);
+
+            if (!result.Success)
+                return this.ToActionResult(result);
+            return NoContent();
+        }
+
+
     }
 }

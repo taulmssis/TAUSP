@@ -16,63 +16,88 @@ export default function ChangePasswordPage({ setActivePage }) {
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
-    setSuccess('');
+  e.preventDefault();
+  setError('');
+  setSuccess('');
 
-    // --- VALIDATIONS ---
-    if (newPassword.length < 6) {
-      setError('New password must be at least 6 characters long.');
-      return;
+  // Frontend validation
+  if (newPassword.length < 6) {
+    setError('New password must be at least 6 characters long.');
+    return;
+  }
+
+  const hasNumber = /\d/.test(newPassword);
+  const hasSpecialChar = /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(newPassword);
+
+  if (!hasNumber || !hasSpecialChar) {
+    setError(
+      'New password must contain at least one number and one special character.'
+    );
+    return;
+  }
+
+  if (newPassword !== confirmPassword) {
+    setError('New passwords do not match.');
+    return;
+  }
+
+  setLoading(true);
+
+  const token = localStorage.getItem('token');
+
+  try {
+    const response = await fetch('/api/Auth/change-password', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({
+        oldPassword: currentPassword,
+        newPassword: newPassword
+      })
+    });
+
+    let data = null;
+
+    // Safely read response
+    const contentType = response.headers.get('content-type');
+
+    if (contentType?.includes('application/json')) {
+      data = await response.json();
+    } else {
+      data = await response.text();
     }
 
-    const hasNumber = /\d/.test(newPassword);
-    const hasSpecialChar = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(newPassword);
-
-    if (!hasNumber || !hasSpecialChar) {
-      setError('New password must contain at least one numerical and one special character.');
-      return;
+    if (!response.ok) {
+      // ServiceResult error
+      throw new Error(
+        data?.errorMessage ||
+        data?.message ||
+        data?.title ||
+        'Failed to update password.'
+      );
     }
 
-    if (newPassword !== confirmPassword) {
-      setError('New passwords do not match!');
-      return;
-    }
-
-    // --- BACKEND API REQUEST ---
-    setLoading(true);
-    const token = localStorage.getItem('token');
-
-    try {
-      const response = await fetch('/api/user/change-password', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          currentPassword,
-          newPassword
-        })
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Failed to update password.');
-      }
-
-      // Clear fields on success
+    // Backend returns: true
+    if (data === true) {
       setSuccess('Password updated successfully!');
+
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-    } catch (err) {
-      setError(err.message || 'An error occurred while communicating with the server.');
-    } finally {
-      setLoading(false);
+    } else {
+      throw new Error('Password update failed.');
     }
-  };
+
+  } catch (err) {
+    setError(
+      err.message || 'An error occurred while communicating with the server.'
+    );
+  } finally {
+    setLoading(false);
+  }
+};
 
   return (
     <div className="content">

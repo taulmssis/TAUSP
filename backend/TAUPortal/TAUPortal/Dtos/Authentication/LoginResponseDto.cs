@@ -3,6 +3,7 @@
     public record LoginResponseDto(
         string AccessToken,
         DateTime ExpiresAt,
-        string RoleName
+        string RoleName,
+        string RefreshToken
         );
 }
