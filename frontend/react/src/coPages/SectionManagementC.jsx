@@ -1,1 +1,3 @@
-//not ready yet
+export default function SectionManagementC() {
+  return <div>Coming soon</div>;
+}
