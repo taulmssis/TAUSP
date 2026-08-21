@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using TAUPortal.Dtos.Submission;
 using TAUPortal.Interfaces;
-using TAUPortal.Models.Enums;
+using TAUPortal.Models.Common;
 
 namespace TAUPortal.Controllers
 {
@@ -21,30 +21,21 @@ namespace TAUPortal.Controllers
         public async Task<IActionResult> Submit(int assignmentId, int enrollmentId, [FromForm] SubmissionUploadDto dto)
         {
             var result = await _submissionService.SubmitAsync(assignmentId, enrollmentId, dto);
-            return ToActionResult(result);
+            return this.ToActionResult(result);
         }
 
         [HttpGet("{enrollmentId}")]
         public async Task<IActionResult> GetForStudent(int assignmentId, int enrollmentId)
         {
             var result = await _submissionService.GetForStudentAsync(assignmentId, enrollmentId);
-            return ToActionResult(result);
+            return this.ToActionResult(result);
         }
 
         [HttpGet]
         public async Task<IActionResult> GetAll(int assignmentId)
         {
             var result = await _submissionService.GetAllForAssignmentAsync(assignmentId);
-            return ToActionResult(result);
-        }
-
-        private IActionResult ToActionResult<T>(ServiceResult<T> result)
-        {
-            if (result.Success)
-                return Ok(result.Data);
-
             return this.ToActionResult(result);
-            
         }
     }
 }

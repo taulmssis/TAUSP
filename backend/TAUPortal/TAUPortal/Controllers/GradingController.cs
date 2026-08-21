@@ -23,35 +23,27 @@ namespace TAUPortal.Controllers
         public async Task<IActionResult> UpsertResult(int assessmentId, AssessmentResultUpsertDto dto)
         {
             var result = await _resultService.UpsertAsync(assessmentId, dto);
-            return ToActionResult(result);
+            return this.ToActionResult(result);
         }
 
         [HttpGet("assessments/{assessmentId}/results")]
         public async Task<IActionResult> GetResults(int assessmentId)
         {
             var result = await _resultService.GetForAssessmentAsync(assessmentId);
-            return ToActionResult(result);
+            return this.ToActionResult(result);
         }
 
         [HttpGet("enrollments/{enrollmentId}/final-reference")]
         public async Task<IActionResult> GetFinalReference(int enrollmentId)
         {
             var result = await _gradingService.GetFinalReferenceAsync(enrollmentId);
-            return ToActionResult(result);
+            return this.ToActionResult(result);
         }
 
         [HttpPost("enrollments/{enrollmentId}/section-grade")]
         public async Task<IActionResult> SubmitLetterGrade(int enrollmentId, SectionGradeUpsertDto dto)
         {
             var result = await _gradingService.SubmitLetterGradeAsync(enrollmentId, dto);
-            return ToActionResult(result);
-        }
-
-        private IActionResult ToActionResult<T>(ServiceResult<T> result)
-        {
-            if (result.Success)
-                return Ok(result.Data);
-
             return this.ToActionResult(result);
         }
     }

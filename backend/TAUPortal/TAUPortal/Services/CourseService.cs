@@ -1,8 +1,9 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using TAUPortal.Data;
 using TAUPortal.Dtos.Course;
 using TAUPortal.Interfaces;
 using TAUPortal.Models.Common;
+using TAUPortal.Models.Enums;
 using TAUPortal.Models.Tables;
 
 namespace TAUPortal.Services
@@ -12,7 +13,12 @@ namespace TAUPortal.Services
         private readonly TAUPortalDbContext _context;
         public CourseService(TAUPortalDbContext context) => _context = context;
 
-        public async Task<List<CourseDto>> GetCoursesAsync()
+        private static CourseDto ToDto(Course course) => new(
+            course.ID, course.CourseName, course.CourseCode,
+            course.DepartmentID, course.Department.DepartmentName,
+            course.TAUCredits, course.ECTSCredits);
+
+        public async Task<List<CourseDto>> GetCoursesAsync(CancellationToken cancellationToken = default)
         {
             return await _context.Courses
                 .Include(c => c.Department)
@@ -20,32 +26,47 @@ namespace TAUPortal.Services
                     c.ID, c.CourseName, c.CourseCode,
                     c.DepartmentID, c.Department.DepartmentName,
                     c.TAUCredits, c.ECTSCredits))
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
         }
 
-        public async Task<CourseDto?> GetCourseByIdAsync(int courseId)
+        public async Task<ServiceResult<CourseDto>> GetCourseByIdAsync(int courseId, CancellationToken cancellationToken = default)
         {
             var course = await _context.Courses
                 .Include(c => c.Department)
-                .FirstOrDefaultAsync(c => c.ID == courseId);
+                .FirstOrDefaultAsync(c => c.ID == courseId, cancellationToken);
 
-            if (course == null) return null;
+            if (course == null)
+                return new ServiceResult<CourseDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.NotFound,
+                    ErrorMessage = "Course not found."
+                };
 
-            return new CourseDto(
-                course.ID, course.CourseName, course.CourseCode,
-                course.DepartmentID, course.Department.DepartmentName,
-                course.TAUCredits, course.ECTSCredits);
+            return new ServiceResult<CourseDto> { Success = true, Data = ToDto(course) };
         }
 
-        public async Task<CourseDto?> CreateCourseAsync(CourseCreateDto request)
+        public async Task<ServiceResult<CourseDto>> CreateCourseAsync(CourseCreateDto request, CancellationToken cancellationToken = default)
         {
-            var department = await _context.Departments.FirstOrDefaultAsync(d => d.ID == request.DepartmentID);
-            if (department == null) return null;
+            var department = await _context.Departments
+                .FirstOrDefaultAsync(d => d.ID == request.DepartmentID, cancellationToken);
+            if (department == null)
+                return new ServiceResult<CourseDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.NotFound,
+                    ErrorMessage = "Department not found."
+                };
 
             bool duplicate = await _context.Courses.AnyAsync(c =>
-                c.DepartmentID == request.DepartmentID && c.CourseCode == request.CourseCode);
+                c.DepartmentID == request.DepartmentID && c.CourseCode == request.CourseCode, cancellationToken);
             if (duplicate)
-                throw new InvalidOperationException("A course with this code already exists in this department.");
+                return new ServiceResult<CourseDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.Conflict,
+                    ErrorMessage = "A course with this code already exists in this department."
+                };
 
             var course = new Course
             {
@@ -53,59 +74,113 @@ namespace TAUPortal.Services
                 CourseCode = request.CourseCode,
                 DepartmentID = request.DepartmentID,
                 TAUCredits = request.TAUCredits,
-                ECTSCredits = request.ECTSCredits
+                ECTSCredits = request.ECTSCredits,
+                Department = department
             };
 
             _context.Courses.Add(course);
-            await _context.SaveChangesAsync();
 
-            return new CourseDto(
-                course.ID, course.CourseName, course.CourseCode,
-                course.DepartmentID, department.DepartmentName,
-                course.TAUCredits, course.ECTSCredits);
+            // The duplicate-code check above isn't atomic with this insert, so a second
+            // request racing in between can still hit the unique index; convert that into
+            // a clean Conflict instead of letting the exception bubble up unhandled.
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return new ServiceResult<CourseDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.Conflict,
+                    ErrorMessage = "Could not create course due to a data conflict."
+                };
+            }
+
+            return new ServiceResult<CourseDto> { Success = true, Data = ToDto(course) };
         }
 
-        public async Task<CourseDto?> UpdateCourseAsync(int courseId, CourseUpdateDto request)
+        public async Task<ServiceResult<CourseDto>> UpdateCourseAsync(int courseId, CourseUpdateDto request, CancellationToken cancellationToken = default)
         {
             var course = await _context.Courses
                 .Include(c => c.Department)
-                .FirstOrDefaultAsync(c => c.ID == courseId);
-            if (course == null) return null;
+                .FirstOrDefaultAsync(c => c.ID == courseId, cancellationToken);
+            if (course == null)
+                return new ServiceResult<CourseDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.NotFound,
+                    ErrorMessage = "Course not found."
+                };
 
             bool duplicate = await _context.Courses.AnyAsync(c =>
-                c.ID != courseId && c.DepartmentID == course.DepartmentID && c.CourseCode == request.CourseCode);
+                c.ID != courseId && c.DepartmentID == course.DepartmentID && c.CourseCode == request.CourseCode, cancellationToken);
             if (duplicate)
-                throw new InvalidOperationException("A course with this code already exists in this department.");
+                return new ServiceResult<CourseDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.Conflict,
+                    ErrorMessage = "A course with this code already exists in this department."
+                };
 
             course.CourseName = request.CourseName;
             course.CourseCode = request.CourseCode;
             course.TAUCredits = request.TAUCredits;
             course.ECTSCredits = request.ECTSCredits;
 
-            await _context.SaveChangesAsync();
+            // Same race as in CreateCourseAsync: the duplicate-code check above can be
+            // stale by the time this save runs, so let the unique index be the final word
+            // and translate its failure into a Conflict rather than a crash.
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return new ServiceResult<CourseDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.Conflict,
+                    ErrorMessage = "Could not update course due to a data conflict."
+                };
+            }
 
-            return new CourseDto(
-                course.ID, course.CourseName, course.CourseCode,
-                course.DepartmentID, course.Department.DepartmentName,
-                course.TAUCredits, course.ECTSCredits);
+            return new ServiceResult<CourseDto> { Success = true, Data = ToDto(course) };
         }
 
-        public async Task<ServiceResult<CourseDto>> DeleteCourseAsync(int courseId)
+        public async Task<ServiceResult<CourseDto>> DeleteCourseAsync(int courseId, CancellationToken cancellationToken = default)
         {
             var course = await _context.Courses
                 .Include(c => c.Department)
-                .FirstOrDefaultAsync(c => c.ID == courseId);
+                .FirstOrDefaultAsync(c => c.ID == courseId, cancellationToken);
 
             if (course == null)
-                return new ServiceResult<CourseDto> { Success = false, ErrorMessage = "Course not found." };
+                return new ServiceResult<CourseDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.NotFound,
+                    ErrorMessage = "Course not found."
+                };
 
-            var dto = new CourseDto(
-                course.ID, course.CourseName, course.CourseCode,
-                course.DepartmentID, course.Department.DepartmentName,
-                course.TAUCredits, course.ECTSCredits);
-
+            var dto = ToDto(course);
             _context.Courses.Remove(course);
-            await _context.SaveChangesAsync();
+
+            // Sections reference Course with a Restrict delete behavior on purpose (see
+            // TAUPortalDbContext), so deleting a course that still has sections throws
+            // here instead of silently cascading away academic data.
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return new ServiceResult<CourseDto>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.Conflict,
+                    ErrorMessage = "Cannot delete this course because related records still reference it."
+                };
+            }
 
             return new ServiceResult<CourseDto> { Success = true, Data = dto };
         }

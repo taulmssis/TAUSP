@@ -1,7 +1,9 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using TAUPortal.Data;
 using TAUPortal.Dtos.Assignment;
 using TAUPortal.Interfaces;
+using TAUPortal.Models.Common;
+using TAUPortal.Models.Enums;
 using TAUPortal.Models.Tables;
 
 namespace TAUPortal.Services
@@ -9,69 +11,42 @@ namespace TAUPortal.Services
     public class AssessmentService : IAssessmentService
     {
         private readonly TAUPortalDbContext _context;
+        public AssessmentService(TAUPortalDbContext context) => _context = context;
 
-        public AssessmentService(TAUPortalDbContext context)
-        {
-            _context = context;
-        }
+        private static AssessmentDetailsDto ToDto(Assessment a) => new(
+            a.ID, a.SectionID, a.Title, a.Weight, a.Type, a.ScheduledStart, a.ScheduledEnd);
 
-        public async Task<List<AssessmentDetailsDto>> GetAssessmentsAsync()
+        public async Task<List<AssessmentDetailsDto>> GetAssessmentsAsync(CancellationToken cancellationToken = default)
         {
             return await _context.Assessments
                 .Select(a => new AssessmentDetailsDto(
-                    a.ID,
-                    a.SectionID,
-                    a.Title,
-                    a.Weight,
-                    a.Type,
-                    a.ScheduledStart,
-                    a.ScheduledEnd
-                ))
-                .ToListAsync();
+                    a.ID, a.SectionID, a.Title, a.Weight, a.Type, a.ScheduledStart, a.ScheduledEnd))
+                .ToListAsync(cancellationToken);
         }
 
-        public async Task<AssessmentDetailsDto?> GetAssessmentDetailsAsync(
-            int assessmentId)
+        public async Task<ServiceResult<AssessmentDetailsDto>> GetAssessmentDetailsAsync(int assessmentId, CancellationToken cancellationToken = default)
         {
-            return await _context.Assessments
-                .Where(a => a.ID == assessmentId)
-                .Select(a => new AssessmentDetailsDto(
-                    a.ID,
-                    a.SectionID,
-                    a.Title,
-                    a.Weight,
-                    a.Type,
-                    a.ScheduledStart,
-                    a.ScheduledEnd
-                ))
-                .FirstOrDefaultAsync();
+            var assessment = await _context.Assessments.FirstOrDefaultAsync(a => a.ID == assessmentId, cancellationToken);
+            if (assessment == null)
+                return Fail(ErrorType.NotFound, "Assessment not found.");
+
+            return new ServiceResult<AssessmentDetailsDto> { Success = true, Data = ToDto(assessment) };
         }
 
-        public async Task<List<AssessmentDetailsDto>> GetAssessmentsBySectionIdAsync(
-            int sectionId)
+        public async Task<List<AssessmentDetailsDto>> GetAssessmentsBySectionIdAsync(int sectionId, CancellationToken cancellationToken = default)
         {
             return await _context.Assessments
                 .Where(a => a.SectionID == sectionId)
                 .Select(a => new AssessmentDetailsDto(
-                    a.ID,
-                    a.SectionID,
-                    a.Title,
-                    a.Weight,
-                    a.Type,
-                    a.ScheduledStart,
-                    a.ScheduledEnd
-                ))
-                .ToListAsync();
+                    a.ID, a.SectionID, a.Title, a.Weight, a.Type, a.ScheduledStart, a.ScheduledEnd))
+                .ToListAsync(cancellationToken);
         }
 
-        public async Task<AssessmentDetailsDto?> CreateAssessmentAsync(
-            AssessmentCreateDto request)
+        public async Task<ServiceResult<AssessmentDetailsDto>> CreateAssessmentAsync(AssessmentCreateDto request, CancellationToken cancellationToken = default)
         {
-            var section = await _context.Sections
-                .FirstOrDefaultAsync(s => s.ID == request.SectionId);
-
+            var section = await _context.Sections.FirstOrDefaultAsync(s => s.ID == request.SectionId, cancellationToken);
             if (section == null)
-                return null;
+                return Fail(ErrorType.NotFound, "Section not found.");
 
             var assessment = new Assessment
             {
@@ -85,28 +60,26 @@ namespace TAUPortal.Services
 
             _context.Assessments.Add(assessment);
 
-            await _context.SaveChangesAsync();
+            // No uniqueness rule is pre-checked above, so this is purely a safety net:
+            // any constraint violation the DB itself enforces surfaces as a Conflict
+            // instead of an unhandled exception.
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return Fail(ErrorType.Conflict, "Could not create assessment due to a data conflict.");
+            }
 
-            return new AssessmentDetailsDto(
-                assessment.ID,
-                assessment.SectionID,
-                assessment.Title,
-                assessment.Weight,
-                assessment.Type,
-                assessment.ScheduledStart,
-                assessment.ScheduledEnd
-            );
+            return new ServiceResult<AssessmentDetailsDto> { Success = true, Data = ToDto(assessment) };
         }
 
-        public async Task<AssessmentDetailsDto?> UpdateAssessmentAsync(
-            int assessmentId,
-            AssessmentUpdateDto request)
+        public async Task<ServiceResult<AssessmentDetailsDto>> UpdateAssessmentAsync(int assessmentId, AssessmentUpdateDto request, CancellationToken cancellationToken = default)
         {
-            var assessment = await _context.Assessments
-                .FirstOrDefaultAsync(a => a.ID == assessmentId);
-
+            var assessment = await _context.Assessments.FirstOrDefaultAsync(a => a.ID == assessmentId, cancellationToken);
             if (assessment == null)
-                return null;
+                return Fail(ErrorType.NotFound, "Assessment not found.");
 
             if (request.Title != null)
                 assessment.Title = request.Title;
@@ -123,32 +96,45 @@ namespace TAUPortal.Services
             if (request.ScheduledEnd.HasValue)
                 assessment.ScheduledEnd = request.ScheduledEnd.Value;
 
-            await _context.SaveChangesAsync();
+            // Same as CreateAssessmentAsync: no uniqueness pre-check exists here, so this
+            // only guards against constraint violations the DB itself enforces.
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return Fail(ErrorType.Conflict, "Could not update assessment due to a data conflict.");
+            }
 
-            return new AssessmentDetailsDto(
-                assessment.ID,
-                assessment.SectionID,
-                assessment.Title,
-                assessment.Weight,
-                assessment.Type,
-                assessment.ScheduledStart,
-                assessment.ScheduledEnd
-            );
+            return new ServiceResult<AssessmentDetailsDto> { Success = true, Data = ToDto(assessment) };
         }
 
-        public async Task<bool> DeleteAssessmentAsync(int assessmentId)
+        public async Task<ServiceResult<AssessmentDetailsDto>> DeleteAssessmentAsync(int assessmentId, CancellationToken cancellationToken = default)
         {
-            var assessment = await _context.Assessments
-                .FirstOrDefaultAsync(a => a.ID == assessmentId);
-
+            var assessment = await _context.Assessments.FirstOrDefaultAsync(a => a.ID == assessmentId, cancellationToken);
             if (assessment == null)
-                return false;
+                return Fail(ErrorType.NotFound, "Assessment not found.");
 
+            var dto = ToDto(assessment);
             _context.Assessments.Remove(assessment);
 
-            await _context.SaveChangesAsync();
+            // AssessmentResult/Assignment are Cascade-deleted from Assessment, so this
+            // mainly guards against any other constraint violation the DB enforces
+            // rather than a foreign-key conflict.
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return Fail(ErrorType.Conflict, "Cannot delete this assessment because related records still reference it.");
+            }
 
-            return true;
+            return new ServiceResult<AssessmentDetailsDto> { Success = true, Data = dto };
         }
+
+        private static ServiceResult<AssessmentDetailsDto> Fail(ErrorType errorType, string message)
+            => new() { Success = false, ErrorType = errorType, ErrorMessage = message };
     }
 }
