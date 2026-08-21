@@ -27,7 +27,7 @@ export async function apiFetch(url, options = {}) {
       res = await fetch(url, { ...options, headers: { ...options.headers, Authorization: `Bearer ${newToken}` } });
     } catch {
       clearTokens();
-      window.location.href = '/'; // or your login route
+      window.location.href = '/login';
     }
   }
   return res;
