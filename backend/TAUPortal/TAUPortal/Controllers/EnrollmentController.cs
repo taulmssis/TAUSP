@@ -16,7 +16,7 @@ namespace TAUPortal.Controllers
         public EnrollmentController(IEnrollmentService enrollmentService) => _enrollmentService = enrollmentService;
 
         [HttpGet]
-        [Authorize(Roles = "Admin,Instructor")]
+        [Authorize(Roles = "Admin,Instructor,DepartmentHead")]
         public async Task<IActionResult> GetEnrollments(
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 20,
@@ -27,7 +27,7 @@ namespace TAUPortal.Controllers
         }
 
         [HttpGet("by-section/{sectionId}")]
-        [Authorize(Roles = "Admin,Instructor")]
+        [Authorize(Roles = "Admin,Instructor,DepartmentHead")]
         public async Task<IActionResult> GetBySection(int sectionId, CancellationToken cancellationToken = default)
         {
             var result = await _enrollmentService.GetEnrollmentsBySectionAsync(sectionId, cancellationToken);
@@ -35,7 +35,7 @@ namespace TAUPortal.Controllers
         }
 
         [HttpGet("by-student/{studentId}")]
-        [Authorize(Roles = "Admin,Instructor")]
+        [Authorize(Roles = "Admin,Instructor,DepartmentHead")]
         public async Task<IActionResult> GetByStudent(int studentId, CancellationToken cancellationToken = default)
         {
             var result = await _enrollmentService.GetEnrollmentsByStudentAsync(studentId, cancellationToken);
