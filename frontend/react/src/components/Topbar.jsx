@@ -1,49 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { clearTokens } from '../utils/auth';
-import { apiFetch } from '../utils/api';
+import { useAuth } from '../context/AuthContext';
 
 export default function Topbar({ setActivePage }) {
+  const { currentUser: student, loading } = useAuth();
+
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
-  const [student, setStudent] = useState(null);
-  const [loading, setLoading] = useState(true);
-
   const topbarRef = useRef(null);
-
-  // Fetch student information
-useEffect(() => {
-  async function loadStudent() {
-    try {
-
-      const response = await apiFetch('/api/students/me', {
-        method: 'GET'
-      });
-
-      console.log('Student API status:', response.status);
-
-      const text = await response.text();
-
-      console.log('Student API response:', text);
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${text}`);
-      }
-
-      const data = JSON.parse(text);
-
-      console.log('Student loaded:', data);
-
-      setStudent(data);
-    } catch (error) {
-      console.error('Failed to load student:', error);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  loadStudent();
-}, []);
 
   // Close dropdowns when clicking outside
   useEffect(() => {
