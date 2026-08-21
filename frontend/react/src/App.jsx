@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Routes, Route, useNavigate, Navigate } from 'react-router-dom';
+import { getUserRoleFromToken } from './utils/jwt';
 
 import Topbar from './components/Topbar';
 import TopbarT from './components/TopbarT';
@@ -29,20 +30,48 @@ import ProfilePageT from './tePages/ProfilePageT';
 import ChangePasswordT from './tePages/ChangePasswordT';
 import CourseDetailsT from './tePages/CourseDetailsT';
 
+// Route Guard Component
+function ProtectedRoute({ allowedRoles, userRole, children }) {
+  const token = localStorage.getItem('accessToken') || localStorage.getItem('token');
+
+  if (!token) {
+    return <Navigate to="/login" replace />;
+  }
+
+  // Derive role from JWT token claim as primary source of truth
+  const activeRole = (getUserRoleFromToken() || userRole || 'student').toLowerCase();
+  const isTeacherRole = activeRole === 'teacher' || activeRole === 'instructor';
+  
+  const hasAccess = allowedRoles.some((role) => {
+    if (role === 'teacher' && isTeacherRole) return true;
+    return role.toLowerCase() === activeRole;
+  });
+
+  if (!hasAccess) {
+    // Redirect unauthorized navigation attempt to their respective home screen
+    return <Navigate to={isTeacherRole ? '/teacher/my-courses' : '/dashboard'} replace />;
+  }
+
+  return children;
+}
+
 export default function App() {
   const navigate = useNavigate();
+  
+  // Initialize role from verified JWT claim (fallback to localStorage)
   const [userRole, setUserRole] = useState(
-    () => localStorage.getItem('userRole') || 'student'
+    () => (getUserRoleFromToken() || localStorage.getItem('userRole') || 'student').toLowerCase()
   );
+  
   const [selectedAssignment, setSelectedAssignment] = useState(null);
   const [selectedCourse, setSelectedCourse] = useState(null);
 
   const handleSetUserRole = (role) => {
-    setUserRole(role);
-    localStorage.setItem('userRole', role);
+    const normalizedRole = role.toLowerCase();
+    setUserRole(normalizedRole);
+    localStorage.setItem('userRole', normalizedRole);
   };
 
-  // Helper function for backwards compatibility with legacy call sites
   const handleSetActivePage = (pageName) => {
     switch (pageName) {
       case 'login': navigate('/login'); break;
@@ -66,79 +95,203 @@ export default function App() {
       case 'CourseDetailsT': navigate('/teacher/course-details'); break;
       case 'ChangePasswordT': navigate('/teacher/change-password'); break;
       default: navigate('/dashboard');
-
     }
   };
 
+  const isTeacher = userRole === 'teacher' || userRole === 'instructor';
+
   return (
     <Routes>
-      {/* Standalone Pages */}
-      <Route path="/login" 
-      element={
-        <Login 
-          setActivePage={handleSetActivePage} 
-          setUserRole={handleSetUserRole} />} />
-      <Route path="/forgot-password" element={<ForgotPass setActivePage={handleSetActivePage} />} />
+      {/* Standalone Unprotected Pages */}
+      <Route
+        path="/login"
+        element={
+          <Login
+            setActivePage={handleSetActivePage}
+            setUserRole={handleSetUserRole}
+          />
+        }
+      />
+      <Route
+        path="/forgot-password"
+        element={<ForgotPass setActivePage={handleSetActivePage} />}
+      />
 
       {/* Main Portal App Layout */}
       <Route
         path="/*"
         element={
           <div className="app-container">
-            {userRole === 'teacher' ? (
+            {isTeacher ? (
               <TopbarT setActivePage={handleSetActivePage} userRole={userRole} />
             ) : (
               <Topbar setActivePage={handleSetActivePage} userRole={userRole} />
             )}
 
             <div className="layout">
-              {userRole !== 'teacher' && (
+              {isTeacher ? (
+                <SidebarT setActivePage={handleSetActivePage} />
+              ) : (
                 <Sidebar setActivePage={handleSetActivePage} />
               )}
 
               <Routes>
-                {/* Fallback redirect */}
-                <Route path="/" element={<Navigate to="/login" replace />} />
+                {/* Fallback Redirect */}
+                <Route
+                  path="/"
+                  element={
+                    <Navigate
+                      to={isTeacher ? '/teacher/my-courses' : '/dashboard'}
+                      replace
+                    />
+                  }
+                />
 
-                {/* Student Routes */}
-                <Route path="home" element={<HomePage />} />
-                <Route path="dashboard" element={<DashboardPage setActivePage={handleSetActivePage} />} />
-                <Route path="my-courses" element={<MyCoursesPage setActivePage={handleSetActivePage} />} />
-                <Route path="profile" element={<ProfilePage setActivePage={handleSetActivePage} />} />
-                <Route path="personal-info" element={<PersonalInfo />} />
-                <Route path="change-password" element={<ChangePasswordPage setActivePage={handleSetActivePage} />} />
-                <Route path="advisor" element={<AdvisorPage />} />
-                <Route path="academic-record" element={<AcademicRecordPage />} />
-                <Route path="notifications" element={<NotificationsPage />} />
-                <Route path="calendar" element={<CalendarPage setActivePage={handleSetActivePage} />} />
-                <Route path="example1" element={<Example1Page setActivePage={handleSetActivePage} setSelectedAssignment={setSelectedAssignment} />} />
-                <Route path="assignment-details" element={<AssignmentDetailsPage assignment={selectedAssignment} setActivePage={handleSetActivePage} />} />
+                {/* Protected Student Routes */}
+                <Route
+                  path="home"
+                  element={
+                    <ProtectedRoute allowedRoles={['student']} userRole={userRole}>
+                      <HomePage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="dashboard"
+                  element={
+                    <ProtectedRoute allowedRoles={['student']} userRole={userRole}>
+                      <DashboardPage setActivePage={handleSetActivePage} />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="my-courses"
+                  element={
+                    <ProtectedRoute allowedRoles={['student']} userRole={userRole}>
+                      <MyCoursesPage setActivePage={handleSetActivePage} />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="profile"
+                  element={
+                    <ProtectedRoute allowedRoles={['student']} userRole={userRole}>
+                      <ProfilePage setActivePage={handleSetActivePage} />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="personal-info"
+                  element={
+                    <ProtectedRoute allowedRoles={['student']} userRole={userRole}>
+                      <PersonalInfo />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="change-password"
+                  element={
+                    <ProtectedRoute allowedRoles={['student']} userRole={userRole}>
+                      <ChangePasswordPage setActivePage={handleSetActivePage} />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="advisor"
+                  element={
+                    <ProtectedRoute allowedRoles={['student']} userRole={userRole}>
+                      <AdvisorPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="academic-record"
+                  element={
+                    <ProtectedRoute allowedRoles={['student']} userRole={userRole}>
+                      <AcademicRecordPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="notifications"
+                  element={
+                    <ProtectedRoute allowedRoles={['student']} userRole={userRole}>
+                      <NotificationsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="calendar"
+                  element={
+                    <ProtectedRoute allowedRoles={['student']} userRole={userRole}>
+                      <CalendarPage setActivePage={handleSetActivePage} />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="example1"
+                  element={
+                    <ProtectedRoute allowedRoles={['student']} userRole={userRole}>
+                      <Example1Page
+                        setActivePage={handleSetActivePage}
+                        setSelectedAssignment={setSelectedAssignment}
+                      />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="assignment-details"
+                  element={
+                    <ProtectedRoute allowedRoles={['student']} userRole={userRole}>
+                      <AssignmentDetailsPage
+                        assignment={selectedAssignment}
+                        setActivePage={handleSetActivePage}
+                      />
+                    </ProtectedRoute>
+                  }
+                />
 
-                {/* Teacher Routes */}
-                <Route 
-                  path="teacher/my-courses" 
+                {/* Protected Teacher Routes */}
+                <Route
+                  path="teacher/my-courses"
                   element={
-                    <MyCoursesT  
-                      setActivePage={handleSetActivePage} 
-                      setSelectedCourse={setSelectedCourse} />} />
-                <Route 
-                  path="teacher/profile" 
+                    <ProtectedRoute allowedRoles={['teacher']} userRole={userRole}>
+                      <MyCoursesT
+                        setActivePage={handleSetActivePage}
+                        setSelectedCourse={setSelectedCourse}
+                      />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="teacher/profile"
                   element={
-                    <ProfilePageT 
-                      setActivePage={handleSetActivePage} />} />
-                <Route 
-                  path="teacher/change-password" 
+                    <ProtectedRoute allowedRoles={['teacher']} userRole={userRole}>
+                      <ProfilePageT setActivePage={handleSetActivePage} />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="teacher/change-password"
                   element={
-                    <ChangePasswordT 
-                      setActivePage={handleSetActivePage} /> } />
-                <Route 
-                  path="teacher/course-details" 
+                    <ProtectedRoute allowedRoles={['teacher']} userRole={userRole}>
+                      <ChangePasswordT setActivePage={handleSetActivePage} />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="teacher/course-details"
                   element={
-                    <CourseDetailsT 
-                      courseData={selectedCourse} 
-                      onBack={() => handleSetActivePage('MyCoursesT')} />} />
+                    <ProtectedRoute allowedRoles={['teacher']} userRole={userRole}>
+                      <CourseDetailsT
+                        courseData={selectedCourse}
+                        onBack={() => handleSetActivePage('MyCoursesT')}
+                      />
+                    </ProtectedRoute>
+                  }
+                />
 
-                {/* Wildcard Fallback to avoid blank screens */}
+                {/* Wildcard Fallback */}
                 <Route path="*" element={<Navigate to="/login" replace />} />
               </Routes>
             </div>
