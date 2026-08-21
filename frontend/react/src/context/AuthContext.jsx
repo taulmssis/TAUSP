@@ -1,4 +1,6 @@
+// src/context/AuthContext.jsx
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { apiFetch } from '../utils/api';
 
 const AuthContext = createContext(null);
 
@@ -6,37 +8,44 @@ export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Fetch student profile ONCE when the app mounts or session starts
-  const fetchCurrentUser = async () => {
+  // Exact load function written by your peer:
+  async function loadUser() {
     try {
-      const response = await fetch('/api/students/me');
-      if (response.ok) {
-        const data = await response.json();
-        setCurrentUser(data);
+      const response = await apiFetch('/api/students/me', {
+        method: 'GET',
+      });
+
+      console.log('Student API status:', response.status);
+
+      const text = await response.text();
+
+      console.log('Student API response:', text);
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${text}`);
       }
+
+      const data = JSON.parse(text);
+
+      console.log('Student loaded:', data);
+
+      setCurrentUser(data);
     } catch (error) {
-      console.error('Error fetching current user:', error);
+      console.error('Failed to load student:', error);
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   useEffect(() => {
-    fetchCurrentUser();
+    loadUser();
   }, []);
 
   return (
-    <AuthContext.Provider value={{ currentUser, setCurrentUser, refetchUser: fetchCurrentUser, loading }}>
+    <AuthContext.Provider value={{ currentUser, setCurrentUser, loading, refetchUser: loadUser }}>
       {children}
     </AuthContext.Provider>
   );
 }
 
-// Custom hook for easy access
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
-};
+export const useAuth = () => useContext(AuthContext);
