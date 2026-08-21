@@ -1,20 +1,16 @@
-import React, { useState, useEffect } from 'react';
-import { apiFetch } from '../utils/api';
+import React from 'react';
 import { useAuth } from '../context/AuthContext';
 
 export default function ProfilePage({ activePage, setActivePage }) {
-  const {currentUser, loading } = useAuth;
-  const [student, setStudent] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const { currentUser: student, loading } = useAuth();
 
-  if(loading) return <div>Loading profile...</div>;
+  if (loading) {
+    return <div className="loading-container">Loading profile...</div>;
+  }
 
   const fullName = student
     ? `${student.firstName} ${student.lastName}`
-    : loading
-      ? 'Loading...'
-      : 'Unknown Student';
+    : 'Unknown Student';
 
   const email = student
     ? (
@@ -39,15 +35,7 @@ export default function ProfilePage({ activePage, setActivePage }) {
             <span className="badge badge-metu">METU</span>
           </div>
 
-          {loading && <p>Loading profile...</p>}
-
-          {error && (
-            <p className="error-text">
-              Couldn't load profile: {error}
-            </p>
-          )}
-
-          {!loading && !error && student && (
+          {student ? (
             <dl className="profile-meta">
               <div>
                 <dt>Program</dt>
@@ -69,6 +57,8 @@ export default function ProfilePage({ activePage, setActivePage }) {
                 <dd>{email}</dd>
               </div>
             </dl>
+          ) : (
+            <p className="error-text">Couldn't load profile details.</p>
           )}
         </div>
       </section>
