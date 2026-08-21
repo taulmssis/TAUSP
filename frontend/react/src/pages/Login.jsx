@@ -1,5 +1,6 @@
+// src/pages/Login.jsx
 import React, { useState } from 'react';
-import { saveTokens } from '../utils/auth'
+import { saveTokens } from '../utils/auth';
 
 export default function Login({ setActivePage, setUserRole }) {
   const [username, setUsername] = useState('');
@@ -13,9 +14,7 @@ export default function Login({ setActivePage, setUserRole }) {
     try {
       const response = await fetch('/api/auth/login', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           username: username.trim(),
           password: password,
@@ -29,37 +28,19 @@ export default function Login({ setActivePage, setUserRole }) {
         return;
       }
 
-      // Save authentication data
+      // Save tokens using uniform keys
       saveTokens(data);
 
       const role = String(data.roleName).trim().toLowerCase();
 
-      // Redirect based on role
-      switch (role) {
-        case 'student':
-          setUserRole('student');
-          setActivePage('home');
-          break;
-
-        case 'instructor':
-          setUserRole('teacher');
-          setActivePage('MyCoursesT');
-          break;
-
-        case 'departmentHead':
-          setUserRole('departmenthead');
-          setActivePage('home');
-          break;
-
-        case 'admin':
-          setUserRole('admin');
-          setActivePage('home');
-          break;
-
-        default:
-          setErrorMsg('Unknown user role.');
+      // Normalize role state
+      if (role === 'instructor' || role === 'teacher') {
+        setUserRole('teacher');
+        setActivePage('MyCoursesT');
+      } else {
+        setUserRole(role);
+        setActivePage('home');
       }
-
     } catch (error) {
       console.error('Login error:', error);
       setErrorMsg('Could not connect to the server.');
@@ -70,21 +51,10 @@ export default function Login({ setActivePage, setUserRole }) {
     <div className="login-page">
       <div className="card-container">
         <header className="head-container">
-          <a
-            href="https://tau.edu.az/az"
-            target="_blank"
-            rel="noreferrer"
-          >
-            <img
-              className="portal-logo"
-              src="/assets/TAU.png"
-              alt="TAU Logo"
-            />
+          <a href="https://tau.edu.az/az" target="_blank" rel="noreferrer">
+            <img className="portal-logo" src="/assets/TAU.png" alt="TAU Logo" />
           </a>
-
-          <h3 className="portal-title">
-            Türkiye-Azerbaijan University Portal
-          </h3>
+          <h3 className="portal-title">Türkiye-Azerbaijan University Portal</h3>
         </header>
 
         <div className="container">
@@ -97,7 +67,7 @@ export default function Login({ setActivePage, setUserRole }) {
                 borderRadius: '6px',
                 fontSize: '0.82rem',
                 marginBottom: '16px',
-                border: '1px solid #f5c6cb'
+                border: '1px solid #f5c6cb',
               }}
             >
               {errorMsg}
