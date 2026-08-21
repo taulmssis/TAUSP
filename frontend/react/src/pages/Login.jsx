@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { saveTokens } from '../utils/auth'
 
 export default function Login({ setActivePage, setUserRole }) {
   const [username, setUsername] = useState('');
@@ -29,9 +30,7 @@ export default function Login({ setActivePage, setUserRole }) {
       }
 
       // Save authentication data
-      localStorage.setItem('token', data.accessToken);
-      localStorage.setItem('role', data.roleName);
-      localStorage.setItem('expiresAt', data.expiresAt);
+      saveTokens(data);
 
       const role = String(data.roleName).trim().toLowerCase();
 

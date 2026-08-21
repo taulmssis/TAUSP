@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { clearTokens } from '../utils/auth';
+import { apiFetch } from '../utils/api';
 
 export default function Topbar({ setActivePage }) {
   const [isNotifOpen, setIsNotifOpen] = useState(false);
@@ -13,15 +15,9 @@ export default function Topbar({ setActivePage }) {
 useEffect(() => {
   async function loadStudent() {
     try {
-      const token = localStorage.getItem('token');
 
-      console.log('Token exists:', !!token);
-
-      const response = await fetch('/api/students/me', {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
+      const response = await apiFetch('/api/students/me', {
+        method: 'GET'
       });
 
       console.log('Student API status:', response.status);
@@ -240,9 +236,18 @@ useEffect(() => {
               <a
                 className="dropdown-item"
                 href="#"
-                onClick={(e) => {
+                onClick={async (e) => {
                   e.preventDefault();
                   setIsProfileOpen(false);
+                  const refreshToken = localStorage.getItem('refreshToken');
+                  try {
+                    await fetch('/api/auth/logout', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ refreshToken }),
+                    });
+                  } catch {}
+                  clearTokens();
                   setActivePage('login');
                 }}
               >

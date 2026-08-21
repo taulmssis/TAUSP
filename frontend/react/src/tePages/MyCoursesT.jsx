@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { apiFetch } from '../utils/api';
 
 export default function MyCoursesT({
   setActivePage,
@@ -11,18 +12,8 @@ export default function MyCoursesT({
   useEffect(() => {
     const fetchMySections = async () => {
       try {
-        const token = localStorage.getItem('token');
-
-        if (!token) {
-          setError('You are not logged in.');
-          return;
-        }
-
-        const response = await fetch('/api/instructors/me/sections', {
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        });
+        const response = await 
+        apiFetch('/api/instructors/me/sections');
 
         if (response.status === 401) {
           setError('Your session has expired. Please log in again.');

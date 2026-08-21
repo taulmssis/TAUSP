@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { apiFetch } from '../utils/api';
 
 export default function ChangePasswordPage({ setActivePage }) {
   const [currentPassword, setCurrentPassword] = useState('');
@@ -43,20 +44,18 @@ export default function ChangePasswordPage({ setActivePage }) {
 
   setLoading(true);
 
-  const token = localStorage.getItem('token');
-
-  try {
-    const response = await fetch('/api/Auth/change-password', {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
-      body: JSON.stringify({
-        oldPassword: currentPassword,
-        newPassword: newPassword
-      })
-    });
+    try {
+      const response = await 
+      apiFetch('/api/Auth/change-password', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          oldPassword: currentPassword,
+          newPassword: newPassword
+        })
+      });
 
     let data = null;
 

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { apiFetch } from '../utils/api';
 
 export default function ProfilePage({ activePage, setActivePage }) {
   const [student, setStudent] = useState(null);
@@ -8,17 +9,9 @@ export default function ProfilePage({ activePage, setActivePage }) {
   useEffect(() => {
     async function loadStudentProfile() {
       try {
-        const token = localStorage.getItem('token');
-
-        if (!token) {
-          throw new Error('No authentication token found.');
-        }
-
-        const response = await fetch('/api/students/me', {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
+        const response = await 
+        apiFetch('/api/students/me', {
+          method: 'GET'
         });
 
         if (response.status === 401) {

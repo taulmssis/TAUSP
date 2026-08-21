@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { apiFetch } from '../utils/api';
 
 export default function PersonalInfo() {
   const [student, setStudent] = useState(null);
@@ -8,17 +9,9 @@ export default function PersonalInfo() {
   useEffect(() => {
     async function loadStudent() {
       try {
-        const token = localStorage.getItem("token");
-
-        if (!token) {
-          throw new Error("No authentication token found.");
-        }
-
-        const response = await fetch("/api/students/me", {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
+        const response = await apiFetch("/api/students/me", 
+        {
+          method: "GET"
         });
 
         if (!response.ok) {
