@@ -1,14 +1,24 @@
-﻿using TAUPortal.Dtos.Course;
+using TAUPortal.Dtos.Course;
 using TAUPortal.Models.Common;
 
 namespace TAUPortal.Interfaces
 {
     public interface ICourseService
     {
-        Task<List<CourseDto>> GetCoursesAsync();
-        Task<CourseDto?> GetCourseByIdAsync(int courseId);
-        Task<CourseDto?> CreateCourseAsync(CourseCreateDto request);
-        Task<CourseDto?> UpdateCourseAsync(int courseId, CourseUpdateDto request);
-        Task<ServiceResult<CourseDto>> DeleteCourseAsync(int courseId);
+        Task<List<CourseDetailsDto>> GetCoursesAsync(
+            CancellationToken cancellationToken = default);
+        Task<ServiceResult<CourseDetailsDto>> GetCourseByIdAsync(
+            int courseId,
+            CancellationToken cancellationToken = default);
+        Task<ServiceResult<CourseDetailsDto>> CreateCourseAsync(
+            CourseCreateDto request,
+            CancellationToken cancellationToken = default);
+        Task<ServiceResult<CourseDetailsDto>> UpdateCourseAsync(
+            int courseId,
+            CourseUpdateDto request,
+            CancellationToken cancellationToken = default);
+        Task<ServiceResult<CourseDetailsDto>> DeleteCourseAsync(
+            int courseId,
+            CancellationToken cancellationToken = default);
     }
 }

@@ -1,6 +1,7 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using TAUPortal.Dtos.Department;
 using TAUPortal.Interfaces;
+using TAUPortal.Models.Common;
 
 namespace TAUPortal.Controllers
 {
@@ -9,73 +10,53 @@ namespace TAUPortal.Controllers
     public class DepartmentsController : ControllerBase
     {
         private readonly IDepartmentService _departmentService;
-
-        public DepartmentsController(IDepartmentService departmentService)
-        {
-            _departmentService = departmentService;
-        }
+        public DepartmentsController(IDepartmentService departmentService) => _departmentService = departmentService;
 
         // GET: api/departments
         [HttpGet]
-        public async Task<ActionResult<List<DepartmentDetailsDto>>> GetDepartments()
-        {
-            var departments = await _departmentService.GetDepartmentsAsync();
-
-            return Ok(departments);
-        }
+        public async Task<IActionResult> GetDepartments(CancellationToken cancellationToken)
+            => Ok(await _departmentService.GetDepartmentsAsync(cancellationToken));
 
         // GET: api/departments/1
         [HttpGet("{departmentId:int}")]
-        public async Task<ActionResult<DepartmentDetailsDto>> GetDepartment(int departmentId)
+        public async Task<IActionResult> GetDepartment(int departmentId, CancellationToken cancellationToken)
         {
-            var department = await _departmentService.GetDepartmentByIdAsync(departmentId);
+            var result = await _departmentService.GetDepartmentByIdAsync(departmentId, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
 
-            if (department == null)
-                return NotFound("Department not found.");
-
-            return Ok(department);
+            return Ok(result.Data);
         }
 
         // POST: api/departments
         [HttpPost]
-        public async Task<ActionResult<DepartmentDetailsDto>> CreateDepartment(
-            DepartmentCreateDto request)
+        public async Task<IActionResult> CreateDepartment(DepartmentCreateDto request, CancellationToken cancellationToken)
         {
-            var department = await _departmentService.CreateDepartmentAsync(request);
+            var result = await _departmentService.CreateDepartmentAsync(request, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
 
-            if (department == null)
-                return BadRequest("Invalid FacultyId or DepartmentHeadId.");
-
-            return CreatedAtAction(
-                nameof(GetDepartment),
-                new { departmentId = department.DepartmentId },
-                department);
+            return CreatedAtAction(nameof(GetDepartment), new { departmentId = result.Data!.DepartmentId }, result.Data);
         }
 
         // PUT: api/departments/1
         [HttpPut("{departmentId:int}")]
-        public async Task<ActionResult<DepartmentDetailsDto>> UpdateDepartment(
-            int departmentId,
-            DepartmentUpdateDto request)
+        public async Task<IActionResult> UpdateDepartment(int departmentId, DepartmentUpdateDto request, CancellationToken cancellationToken)
         {
-            var department = await _departmentService
-                .UpdateDepartmentByIdAsync(departmentId, request);
+            var result = await _departmentService.UpdateDepartmentByIdAsync(departmentId, request, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
 
-            if (department == null)
-                return NotFound("Department not found or referenced entity does not exist.");
-
-            return Ok(department);
+            return Ok(result.Data);
         }
 
         // DELETE: api/departments/1
         [HttpDelete("{departmentId:int}")]
-        public async Task<ActionResult<DepartmentDetailsDto>> DeleteDepartment(
-            int departmentId)
+        public async Task<IActionResult> DeleteDepartment(int departmentId, CancellationToken cancellationToken)
         {
-            var result = await _departmentService.DeleteDepartmentAsync(departmentId);
-
+            var result = await _departmentService.DeleteDepartmentAsync(departmentId, cancellationToken);
             if (!result.Success)
-                return NotFound(result.ErrorMessage);
+                return this.ToActionResult(result);
 
             return Ok(result.Data);
         }

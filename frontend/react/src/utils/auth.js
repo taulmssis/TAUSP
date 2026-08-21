@@ -1,13 +1,13 @@
 export function saveTokens({ accessToken, refreshToken, expiresAt, roleName }) {
-  localStorage.setItem('token', accessToken);
+  localStorage.setItem('accessToken', accessToken);
   localStorage.setItem('refreshToken', refreshToken);
-  localStorage.setItem('expiresAt', expiresAt);
-  localStorage.setItem('role', roleName);
+  if (expiresAt) localStorage.setItem('expiresAt', expiresAt);
+  if (roleName) localStorage.setItem('userRole', roleName.toLowerCase());
 }
 
 export function clearTokens() {
-  localStorage.removeItem('token');
+  localStorage.removeItem('accessToken');
   localStorage.removeItem('refreshToken');
   localStorage.removeItem('expiresAt');
-  localStorage.removeItem('role');
+  localStorage.removeItem('userRole');
 }

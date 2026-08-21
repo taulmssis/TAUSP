@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using TAUPortal.Data;
 using TAUPortal.Dtos.Section;
 using TAUPortal.Interfaces;
@@ -14,18 +14,18 @@ namespace TAUPortal.Services
         public SectionService(TAUPortalDbContext context) => _context = context;
 
         private static SectionDto ToDto(Section s) => new(
-            s.ID, 
-            s.SectionCode, 
-            s.CourseID, 
+            s.ID,
+            s.SectionCode,
+            s.CourseID,
             s.Course.CourseName,
-            s.SemesterID, 
-            s.Semester.Name, 
+            s.SemesterID,
+            s.Semester.Name,
             s.Capacity,
             s.Enrollments.Count(e => e.Status == EnrollmentStatus.Enrolled),
             s.Staff.Select(st => new SectionStaffDto(
-                st.PersonID, 
-                st.Person.FirstName, 
-                st.Person.LastName, 
+                st.PersonID,
+                st.Person.FirstName,
+                st.Person.LastName,
                 st.Role.ToString()
             )).ToList());
 
@@ -36,49 +36,53 @@ namespace TAUPortal.Services
                 .Include(s => s.Enrollments)
                 .Include(s => s.Staff).ThenInclude(st => st.Person);
 
-        public async Task<List<SectionDto>> GetSectionsAsync()
-            => await BaseQuery().Select(s => ToDto(s)).ToListAsync();
+        public async Task<List<SectionDto>> GetSectionsAsync(CancellationToken cancellationToken = default)
+            => await BaseQuery().Select(s => ToDto(s)).ToListAsync(cancellationToken);
 
-        public async Task<List<SectionDto>> GetSectionsByCourseAsync(int courseId)
-            => await BaseQuery().Where(s => s.CourseID == courseId).Select(s => ToDto(s)).ToListAsync();
+        public async Task<List<SectionDto>> GetSectionsByCourseAsync(int courseId, CancellationToken cancellationToken = default)
+            => await BaseQuery().Where(s => s.CourseID == courseId).Select(s => ToDto(s)).ToListAsync(cancellationToken);
 
-        public async Task<SectionDto?> GetSectionByIdAsync(int sectionId)
+        public async Task<ServiceResult<SectionDto>> GetSectionByIdAsync(int sectionId, CancellationToken cancellationToken = default)
         {
-            var section = await BaseQuery().FirstOrDefaultAsync(s => s.ID == sectionId);
-            return section == null ? null : ToDto(section);
+            var section = await BaseQuery().FirstOrDefaultAsync(s => s.ID == sectionId, cancellationToken);
+            if (section == null)
+                return Fail(ErrorType.NotFound, "Section not found.");
+
+            return new ServiceResult<SectionDto> { Success = true, Data = ToDto(section) };
         }
 
-        public async Task<SectionDto?> CreateSectionAsync(SectionCreateDto request)
+        public async Task<ServiceResult<SectionDto>> CreateSectionAsync(SectionCreateDto request, CancellationToken cancellationToken = default)
         {
-            var course = await _context.Courses.FindAsync(request.CourseID);
-            var semester = await _context.Semesters.FindAsync(request.SemesterID);
-            if (course == null || semester == null) return null;
+            var course = await _context.Courses.FindAsync(new object?[] { request.CourseID }, cancellationToken);
+            var semester = await _context.Semesters.FindAsync(new object?[] { request.SemesterID }, cancellationToken);
+            if (course == null || semester == null)
+                return Fail(ErrorType.NotFound, "Course or Semester not found.");
 
             bool duplicate = await _context.Sections.AnyAsync(s =>
                 s.CourseID == request.CourseID &&
                 s.SemesterID == request.SemesterID &&
-                s.SectionCode == request.SectionCode);
+                s.SectionCode == request.SectionCode, cancellationToken);
             if (duplicate)
-                throw new InvalidOperationException("This section code already exists for this course and semester.");
+                return Fail(ErrorType.Conflict, "This section code already exists for this course and semester.");
 
             if (!request.Staff.Any(s => s.Role == nameof(SectionRole.Instructor)))
-                throw new InvalidOperationException("A section must have at least one Instructor.");
+                return Fail(ErrorType.Validation, "A section must have at least one Instructor.");
 
             foreach (var s in request.Staff)
             {
                 if (!Enum.TryParse<SectionRole>(s.Role, out _))
-                    throw new InvalidOperationException($"Invalid role: {s.Role}");
+                    return Fail(ErrorType.Validation, $"Invalid role: {s.Role}");
             }
 
             var personIds = request.Staff.Select(s => s.PersonID).ToList();
             var existingPeople = await _context.People
                 .Where(p => personIds.Contains(p.ID))
                 .Select(p => p.ID)
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
 
             var missing = personIds.Except(existingPeople).ToList();
             if (missing.Count > 0)
-                throw new InvalidOperationException($"Person(s) not found: {string.Join(", ", missing)}");
+                return Fail(ErrorType.NotFound, $"Person(s) not found: {string.Join(", ", missing)}");
 
             var section = new Section
             {
@@ -94,49 +98,70 @@ namespace TAUPortal.Services
             };
 
             _context.Sections.Add(section);
-            await _context.SaveChangesAsync();
 
-            return await GetSectionByIdAsync(section.ID);
+            // The duplicate section-code check above isn't atomic with this insert, so a
+            // concurrent request can still slip past it; the unique index catches it and
+            // this turns that into a clean Conflict instead of an unhandled exception.
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return Fail(ErrorType.Conflict, "Could not create section due to a data conflict.");
+            }
+
+            return await GetSectionByIdAsync(section.ID, cancellationToken);
         }
 
-        public async Task<ServiceResult<SectionDto>> UpdateSectionAsync(int sectionId, SectionUpdateDto request)
+        public async Task<ServiceResult<SectionDto>> UpdateSectionAsync(int sectionId, SectionUpdateDto request, CancellationToken cancellationToken = default)
         {
-            var section = await BaseQuery().FirstOrDefaultAsync(s => s.ID == sectionId);
+            var section = await BaseQuery().FirstOrDefaultAsync(s => s.ID == sectionId, cancellationToken);
             if (section == null)
-                return Fail("Section not found.");
+                return Fail(ErrorType.NotFound, "Section not found.");
 
             bool duplicate = await _context.Sections.AnyAsync(s =>
                 s.ID != sectionId &&
                 s.CourseID == section.CourseID &&
                 s.SemesterID == section.SemesterID &&
-                s.SectionCode == request.SectionCode);
+                s.SectionCode == request.SectionCode, cancellationToken);
             if (duplicate)
-                return Fail("This section code already exists for this course and semester.");
+                return Fail(ErrorType.Conflict, "This section code already exists for this course and semester.");
 
             section.SectionCode = request.SectionCode;
             section.Capacity = request.Capacity;
 
-            await _context.SaveChangesAsync();
+            // Same TOCTOU gap as in CreateSectionAsync: the duplicate check above can be
+            // stale by the time this save runs, so fall back on the unique index and
+            // report the race as a Conflict rather than letting it crash the request.
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return Fail(ErrorType.Conflict, "Could not update section due to a data conflict.");
+            }
 
             return new ServiceResult<SectionDto> { Success = true, Data = ToDto(section) };
         }
 
-        public async Task<ServiceResult<SectionDto>> AddStaffAsync(int sectionId, SectionAddStaffDto request)
+        public async Task<ServiceResult<SectionDto>> AddStaffAsync(int sectionId, SectionAddStaffDto request, CancellationToken cancellationToken = default)
         {
-            var section = await BaseQuery().FirstOrDefaultAsync(s => s.ID == sectionId);
+            var section = await BaseQuery().FirstOrDefaultAsync(s => s.ID == sectionId, cancellationToken);
             if (section == null)
-                return Fail("Section not found.");
+                return Fail(ErrorType.NotFound, "Section not found.");
 
-            var person = await _context.People.FindAsync(request.PersonID);
+            var person = await _context.People.FindAsync(new object?[] { request.PersonID }, cancellationToken);
             if (person == null)
-                return Fail("Person not found.");
+                return Fail(ErrorType.NotFound, "Person not found.");
 
             bool alreadyAssigned = section.Staff.Any(s => s.PersonID == request.PersonID);
             if (alreadyAssigned)
-                return Fail("This person is already assigned to this section.");
+                return Fail(ErrorType.Conflict, "This person is already assigned to this section.");
 
             if (!Enum.TryParse<SectionRole>(request.Role, out var role))
-                return Fail("Invalid role.");
+                return Fail(ErrorType.Validation, "Invalid role.");
 
             _context.SectionStaff.Add(new SectionStaff
             {
@@ -145,48 +170,59 @@ namespace TAUPortal.Services
                 Role = role
             });
 
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(cancellationToken);
 
-            var updated = await BaseQuery().FirstAsync(s => s.ID == sectionId);
+            var updated = await BaseQuery().FirstAsync(s => s.ID == sectionId, cancellationToken);
             return new ServiceResult<SectionDto> { Success = true, Data = ToDto(updated) };
         }
 
-        public async Task<ServiceResult<SectionDto>> RemoveStaffAsync(int sectionId, int personId)
+        public async Task<ServiceResult<SectionDto>> RemoveStaffAsync(int sectionId, int personId, CancellationToken cancellationToken = default)
         {
-            var section = await BaseQuery().FirstOrDefaultAsync(s => s.ID == sectionId);
+            var section = await BaseQuery().FirstOrDefaultAsync(s => s.ID == sectionId, cancellationToken);
             if (section == null)
-                return Fail("Section not found.");
+                return Fail(ErrorType.NotFound, "Section not found.");
 
             var staffEntry = section.Staff.FirstOrDefault(s => s.PersonID == personId);
             if (staffEntry == null)
-                return Fail("This person is not assigned to this section.");
+                return Fail(ErrorType.NotFound, "This person is not assigned to this section.");
 
             bool isOnlyInstructor = staffEntry.Role == SectionRole.Instructor &&
                 section.Staff.Count(s => s.Role == SectionRole.Instructor) == 1;
             if (isOnlyInstructor)
-                return Fail("Cannot remove the only instructor from a section.");
+                return Fail(ErrorType.Validation, "Cannot remove the only instructor from a section.");
 
             _context.SectionStaff.Remove(staffEntry);
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(cancellationToken);
 
-            var updated = await BaseQuery().FirstAsync(s => s.ID == sectionId);
+            var updated = await BaseQuery().FirstAsync(s => s.ID == sectionId, cancellationToken);
             return new ServiceResult<SectionDto> { Success = true, Data = ToDto(updated) };
         }
 
-        public async Task<ServiceResult<SectionDto>> DeleteSectionAsync(int sectionId)
+        public async Task<ServiceResult<SectionDto>> DeleteSectionAsync(int sectionId, CancellationToken cancellationToken = default)
         {
-            var section = await BaseQuery().FirstOrDefaultAsync(s => s.ID == sectionId);
+            var section = await BaseQuery().FirstOrDefaultAsync(s => s.ID == sectionId, cancellationToken);
             if (section == null)
-                return Fail("Section not found.");
+                return Fail(ErrorType.NotFound, "Section not found.");
 
             var dto = ToDto(section);
             _context.Sections.Remove(section);
-            await _context.SaveChangesAsync();
+
+            // Enrollment references Section with a Restrict delete behavior on purpose,
+            // so removing a section that still has enrollments throws here instead of
+            // silently cascading away student records.
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return Fail(ErrorType.Conflict, "Cannot delete this section because related records still reference it.");
+            }
 
             return new ServiceResult<SectionDto> { Success = true, Data = dto };
         }
 
-        private static ServiceResult<SectionDto> Fail(string message)
-            => new() { Success = false, ErrorMessage = message };
+        private static ServiceResult<SectionDto> Fail(ErrorType errorType, string message)
+            => new() { Success = false, ErrorType = errorType, ErrorMessage = message };
     }
 }
