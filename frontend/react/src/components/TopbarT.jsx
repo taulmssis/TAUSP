@@ -103,7 +103,4 @@ export default function TopbarT({ setActivePage }) {
       </div>
     </header>
   );
-//<<<<<<< HEAD
 }
-//=======
-//>>>>>>> 4aabc621648418f0249b4aefd8b336e3a86c38eb

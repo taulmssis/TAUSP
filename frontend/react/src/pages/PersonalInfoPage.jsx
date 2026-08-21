@@ -20,7 +20,6 @@ export default function PersonalInfo() {
 
         const data = await response.json();
 
-        console.log("Student:", data);
         setStudent(data);
       } catch (err) {
         console.error("Failed to load student:", err);
