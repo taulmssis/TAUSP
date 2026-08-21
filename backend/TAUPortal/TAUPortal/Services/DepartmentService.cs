@@ -1,8 +1,9 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using TAUPortal.Data;
 using TAUPortal.Dtos.Department;
 using TAUPortal.Interfaces;
 using TAUPortal.Models.Common;
+using TAUPortal.Models.Enums;
 using TAUPortal.Models.Tables;
 
 namespace TAUPortal.Services
@@ -10,57 +11,40 @@ namespace TAUPortal.Services
     public class DepartmentService : IDepartmentService
     {
         private readonly TAUPortalDbContext _context;
+        public DepartmentService(TAUPortalDbContext context) => _context = context;
 
-        public DepartmentService(TAUPortalDbContext context)
-        {
-            _context = context;
-        }
+        private static DepartmentDetailsDto ToDto(Department d) => new(
+            d.ID, d.DepartmentName, d.BelongedUni, d.DepartmentHeadID, d.FacultyID, d.GradeSystem);
 
-        public async Task<List<DepartmentDetailsDto>> GetDepartmentsAsync()
+        public async Task<List<DepartmentDetailsDto>> GetDepartmentsAsync(CancellationToken cancellationToken = default)
         {
             return await _context.Departments
                 .Select(d => new DepartmentDetailsDto(
-                    d.ID,
-                    d.DepartmentName,
-                    d.BelongedUni,
-                    d.DepartmentHeadID,
-                    d.FacultyID,
-                    d.GradeSystem
-                ))
-                .ToListAsync();
+                    d.ID, d.DepartmentName, d.BelongedUni, d.DepartmentHeadID, d.FacultyID, d.GradeSystem))
+                .ToListAsync(cancellationToken);
         }
 
-        public async Task<DepartmentDetailsDto?> GetDepartmentByIdAsync(int departmentId)
+        public async Task<ServiceResult<DepartmentDetailsDto>> GetDepartmentByIdAsync(int departmentId, CancellationToken cancellationToken = default)
         {
-            return await _context.Departments
-                .Where(d => d.ID == departmentId)
-                .Select(d => new DepartmentDetailsDto(
-                    d.ID,
-                    d.DepartmentName,
-                    d.BelongedUni,
-                    d.DepartmentHeadID,
-                    d.FacultyID,
-                    d.GradeSystem
-                ))
-                .FirstOrDefaultAsync();
+            var department = await _context.Departments.FirstOrDefaultAsync(d => d.ID == departmentId, cancellationToken);
+            if (department == null)
+                return Fail(ErrorType.NotFound, "Department not found.");
+
+            return new ServiceResult<DepartmentDetailsDto> { Success = true, Data = ToDto(department) };
         }
 
-        public async Task<DepartmentDetailsDto?> CreateDepartmentAsync(
-            DepartmentCreateDto request)
+        public async Task<ServiceResult<DepartmentDetailsDto>> CreateDepartmentAsync(DepartmentCreateDto request, CancellationToken cancellationToken = default)
         {
-            var faculty = await _context.Faculties
-                .FirstOrDefaultAsync(f => f.ID == request.FacultyId);
-
+            var faculty = await _context.Faculties.FirstOrDefaultAsync(f => f.ID == request.FacultyId, cancellationToken);
             if (faculty == null)
-                return null;
+                return Fail(ErrorType.NotFound, "Faculty not found.");
 
             if (request.DepartmentHeadId.HasValue)
             {
                 var instructorExists = await _context.Instructors
-                    .AnyAsync(i => i.ID == request.DepartmentHeadId.Value);
-
+                    .AnyAsync(i => i.ID == request.DepartmentHeadId.Value, cancellationToken);
                 if (!instructorExists)
-                    return null;
+                    return Fail(ErrorType.NotFound, "Department head (instructor) not found.");
             }
 
             var department = new Department
@@ -73,27 +57,27 @@ namespace TAUPortal.Services
             };
 
             _context.Departments.Add(department);
-            await _context.SaveChangesAsync();
 
-            return new DepartmentDetailsDto(
-                department.ID,
-                department.DepartmentName,
-                department.BelongedUni,
-                department.DepartmentHeadID,
-                department.FacultyID,
-                department.GradeSystem
-            );
+            // No uniqueness rule is pre-checked above (unlike Course/Section/Semester), so
+            // this is purely a safety net: any constraint violation the DB itself enforces
+            // surfaces as a Conflict instead of an unhandled exception.
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return Fail(ErrorType.Conflict, "Could not create department due to a data conflict.");
+            }
+
+            return new ServiceResult<DepartmentDetailsDto> { Success = true, Data = ToDto(department) };
         }
 
-        public async Task<DepartmentDetailsDto?> UpdateDepartmentByIdAsync(
-            int departmentId,
-            DepartmentUpdateDto request)
+        public async Task<ServiceResult<DepartmentDetailsDto>> UpdateDepartmentByIdAsync(int departmentId, DepartmentUpdateDto request, CancellationToken cancellationToken = default)
         {
-            var department = await _context.Departments
-                .FirstOrDefaultAsync(d => d.ID == departmentId);
-
+            var department = await _context.Departments.FirstOrDefaultAsync(d => d.ID == departmentId, cancellationToken);
             if (department == null)
-                return null;
+                return Fail(ErrorType.NotFound, "Department not found.");
 
             if (request.DepartmentName != null)
                 department.DepartmentName = request.DepartmentName;
@@ -104,10 +88,9 @@ namespace TAUPortal.Services
             if (request.DepartmentHeadId.HasValue)
             {
                 var instructorExists = await _context.Instructors
-                    .AnyAsync(i => i.ID == request.DepartmentHeadId.Value);
-
+                    .AnyAsync(i => i.ID == request.DepartmentHeadId.Value, cancellationToken);
                 if (!instructorExists)
-                    return null;
+                    return Fail(ErrorType.NotFound, "Department head (instructor) not found.");
 
                 department.DepartmentHeadID = request.DepartmentHeadId.Value;
             }
@@ -115,10 +98,9 @@ namespace TAUPortal.Services
             if (request.FacultyId.HasValue)
             {
                 var facultyExists = await _context.Faculties
-                    .AnyAsync(f => f.ID == request.FacultyId.Value);
-
+                    .AnyAsync(f => f.ID == request.FacultyId.Value, cancellationToken);
                 if (!facultyExists)
-                    return null;
+                    return Fail(ErrorType.NotFound, "Faculty not found.");
 
                 department.FacultyID = request.FacultyId.Value;
             }
@@ -126,50 +108,46 @@ namespace TAUPortal.Services
             if (request.GradeSystem.HasValue)
                 department.GradeSystem = request.GradeSystem.Value;
 
-            await _context.SaveChangesAsync();
-
-            return new DepartmentDetailsDto(
-                department.ID,
-                department.DepartmentName,
-                department.BelongedUni,
-                department.DepartmentHeadID,
-                department.FacultyID,
-                department.GradeSystem
-            );
-        }
-
-        public async Task<ServiceResult<DepartmentDetailsDto>> DeleteDepartmentAsync(
-            int departmentId)
-        {
-            var department = await _context.Departments
-                .FirstOrDefaultAsync(d => d.ID == departmentId);
-
-            if (department == null)
+            // Same as CreateDepartmentAsync: no uniqueness pre-check exists for this
+            // entity, so this only guards against constraint violations the DB itself
+            // enforces, turning them into a Conflict instead of a crash.
+            try
             {
-                return new ServiceResult<DepartmentDetailsDto>
-                {
-                    Success = false,
-                    ErrorMessage = "Department not found."
-                };
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return Fail(ErrorType.Conflict, "Could not update department due to a data conflict.");
             }
 
-            var departmentDetails = new DepartmentDetailsDto(
-                department.ID,
-                department.DepartmentName,
-                department.BelongedUni,
-                department.DepartmentHeadID,
-                department.FacultyID,
-                department.GradeSystem
-            );
-
-            _context.Departments.Remove(department);
-            await _context.SaveChangesAsync();
-
-            return new ServiceResult<DepartmentDetailsDto>
-            {
-                Success = true,
-                Data = departmentDetails
-            };
+            return new ServiceResult<DepartmentDetailsDto> { Success = true, Data = ToDto(department) };
         }
+
+        public async Task<ServiceResult<DepartmentDetailsDto>> DeleteDepartmentAsync(int departmentId, CancellationToken cancellationToken = default)
+        {
+            var department = await _context.Departments.FirstOrDefaultAsync(d => d.ID == departmentId, cancellationToken);
+            if (department == null)
+                return Fail(ErrorType.NotFound, "Department not found.");
+
+            var dto = ToDto(department);
+            _context.Departments.Remove(department);
+
+            // Course references Department with a Restrict delete behavior on purpose, so
+            // deleting a department that still has courses throws here instead of
+            // silently cascading away academic data.
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return Fail(ErrorType.Conflict, "Cannot delete this department because related records still reference it.");
+            }
+
+            return new ServiceResult<DepartmentDetailsDto> { Success = true, Data = dto };
+        }
+
+        private static ServiceResult<DepartmentDetailsDto> Fail(ErrorType errorType, string message)
+            => new() { Success = false, ErrorType = errorType, ErrorMessage = message };
     }
 }

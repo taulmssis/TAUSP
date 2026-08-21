@@ -1,6 +1,7 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using TAUPortal.Dtos.Assignment;
 using TAUPortal.Interfaces;
+using TAUPortal.Models.Common;
 
 namespace TAUPortal.Controllers
 {
@@ -9,93 +10,60 @@ namespace TAUPortal.Controllers
     public class AssessmentsController : ControllerBase
     {
         private readonly IAssessmentService _assessmentService;
-
-        public AssessmentsController(IAssessmentService assessmentService)
-        {
-            _assessmentService = assessmentService;
-        }
+        public AssessmentsController(IAssessmentService assessmentService) => _assessmentService = assessmentService;
 
         // GET: api/assessments
         [HttpGet]
-        public async Task<ActionResult<List<AssessmentDetailsDto>>> GetAssessments()
-        {
-            return Ok(await _assessmentService.GetAssessmentsAsync());
-        }
+        public async Task<IActionResult> GetAssessments(CancellationToken cancellationToken)
+            => Ok(await _assessmentService.GetAssessmentsAsync(cancellationToken));
 
         // GET: api/assessments/{id}
         [HttpGet("{id}")]
-        public async Task<ActionResult<AssessmentDetailsDto>> GetAssessmentById(int id)
+        public async Task<IActionResult> GetAssessmentById(int id, CancellationToken cancellationToken)
         {
-            var assessment = await _assessmentService
-                .GetAssessmentDetailsAsync(id);
+            var result = await _assessmentService.GetAssessmentDetailsAsync(id, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
 
-            if (assessment == null)
-                return NotFound(new { message = "Assessment not found." });
-
-            return Ok(assessment);
+            return Ok(result.Data);
         }
 
         // GET: api/assessments/section/{sectionId}
         [HttpGet("section/{sectionId}")]
-        public async Task<ActionResult<List<AssessmentDetailsDto>>> GetAssessmentsBySectionId(
-            int sectionId)
-        {
-            return Ok(await _assessmentService
-                .GetAssessmentsBySectionIdAsync(sectionId));
-        }
+        public async Task<IActionResult> GetAssessmentsBySectionId(int sectionId, CancellationToken cancellationToken)
+            => Ok(await _assessmentService.GetAssessmentsBySectionIdAsync(sectionId, cancellationToken));
 
         // POST: api/assessments
         [HttpPost]
-        public async Task<ActionResult<AssessmentDetailsDto>> CreateAssessment(
-            AssessmentCreateDto request)
+        public async Task<IActionResult> CreateAssessment(AssessmentCreateDto request, CancellationToken cancellationToken)
         {
-            var assessment = await _assessmentService
-                .CreateAssessmentAsync(request);
+            var result = await _assessmentService.CreateAssessmentAsync(request, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
 
-            if (assessment == null)
-                return BadRequest(new
-                {
-                    message = "Invalid Section ID."
-                });
-
-            return CreatedAtAction(
-                nameof(GetAssessmentById),
-                new { id = assessment.AssessmentId },
-                assessment);
+            return CreatedAtAction(nameof(GetAssessmentById), new { id = result.Data!.AssessmentId }, result.Data);
         }
 
         // PUT: api/assessments/{id}
         [HttpPut("{id}")]
-        public async Task<ActionResult<AssessmentDetailsDto>> UpdateAssessment(
-            int id,
-            AssessmentUpdateDto request)
+        public async Task<IActionResult> UpdateAssessment(int id, AssessmentUpdateDto request, CancellationToken cancellationToken)
         {
-            var assessment = await _assessmentService
-                .UpdateAssessmentAsync(id, request);
+            var result = await _assessmentService.UpdateAssessmentAsync(id, request, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
 
-            if (assessment == null)
-                return NotFound(new
-                {
-                    message = "Assessment not found."
-                });
-
-            return Ok(assessment);
+            return Ok(result.Data);
         }
 
         // DELETE: api/assessments/{id}
         [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteAssessment(int id)
+        public async Task<IActionResult> DeleteAssessment(int id, CancellationToken cancellationToken)
         {
-            var deleted = await _assessmentService
-                .DeleteAssessmentAsync(id);
+            var result = await _assessmentService.DeleteAssessmentAsync(id, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
 
-            if (!deleted)
-                return NotFound(new
-                {
-                    message = "Assessment not found."
-                });
-
-            return NoContent();
+            return Ok(result.Data);
         }
     }
 }

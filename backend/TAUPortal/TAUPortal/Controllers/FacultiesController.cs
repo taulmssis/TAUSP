@@ -1,6 +1,7 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using TAUPortal.Dtos.Faculty;
 using TAUPortal.Interfaces;
+using TAUPortal.Models.Common;
 
 namespace TAUPortal.Controllers
 {
@@ -9,75 +10,53 @@ namespace TAUPortal.Controllers
     public class FacultiesController : ControllerBase
     {
         private readonly IFacultyService _facultyService;
-
-        public FacultiesController(IFacultyService facultyService)
-        {
-            _facultyService = facultyService;
-        }
+        public FacultiesController(IFacultyService facultyService) => _facultyService = facultyService;
 
         // GET: api/Faculties
         [HttpGet]
-        public async Task<ActionResult<List<FacultyDetailsDto>>> GetFaculties()
-        {
-            var faculties = await _facultyService.GetFacultiesAsync();
-
-            return Ok(faculties);
-        }
+        public async Task<IActionResult> GetFaculties(CancellationToken cancellationToken)
+            => Ok(await _facultyService.GetFacultiesAsync(cancellationToken));
 
         // GET: api/Faculties/id
         [HttpGet("{id}")]
-        public async Task<ActionResult<FacultyDetailsDto>> GetFaculty(int id)
+        public async Task<IActionResult> GetFaculty(int id, CancellationToken cancellationToken)
         {
-            var faculty = await _facultyService.GetFacultyByIdAsync(id);
+            var result = await _facultyService.GetFacultyByIdAsync(id, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
 
-            if (faculty == null)
-                return NotFound("Faculty not found.");
-
-            return Ok(faculty);
+            return Ok(result.Data);
         }
 
         // POST: api/Faculties
         [HttpPost]
-        public async Task<ActionResult<FacultyDetailsDto>> CreateFaculty(
-            FacultyCreateDto request)
+        public async Task<IActionResult> CreateFaculty(FacultyCreateDto request, CancellationToken cancellationToken)
         {
-            var faculty = await _facultyService.CreateFacultyAsync(request);
+            var result = await _facultyService.CreateFacultyAsync(request, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
 
-            if (faculty == null)
-                return BadRequest();
-
-            return CreatedAtAction(
-                nameof(GetFaculty),
-                new { id = faculty.FacultyId },
-                faculty
-            );
+            return CreatedAtAction(nameof(GetFaculty), new { id = result.Data!.FacultyId }, result.Data);
         }
 
         // PUT: api/Faculties/1/
         [HttpPut("{id}")]
-        public async Task<ActionResult<FacultyDetailsDto>> UpdateFaculty(
-            int id,
-            FacultyUpdateDto request)
+        public async Task<IActionResult> UpdateFaculty(int id, FacultyUpdateDto request, CancellationToken cancellationToken)
         {
-            var faculty = await _facultyService.UpdateFacultyByIdAsync(
-                id,
-                request
-            );
+            var result = await _facultyService.UpdateFacultyByIdAsync(id, request, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
 
-            if (faculty == null)
-                return NotFound("Faculty not found.");
-
-            return Ok(faculty);
+            return Ok(result.Data);
         }
 
         // DELETE: api/Faculties/1
         [HttpDelete("{id}")]
-        public async Task<ActionResult<FacultyDetailsDto>> DeleteFaculty(int id)
+        public async Task<IActionResult> DeleteFaculty(int id, CancellationToken cancellationToken)
         {
-            var result = await _facultyService.DeleteFacultyAsync(id);
-
+            var result = await _facultyService.DeleteFacultyAsync(id, cancellationToken);
             if (!result.Success)
-                return NotFound(result.ErrorMessage);
+                return this.ToActionResult(result);
 
             return Ok(result.Data);
         }

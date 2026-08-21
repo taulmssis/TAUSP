@@ -1,6 +1,7 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using TAUPortal.Dtos.Course;
 using TAUPortal.Interfaces;
+using TAUPortal.Models.Common;
 
 namespace TAUPortal.Controllers
 {
@@ -13,54 +14,51 @@ namespace TAUPortal.Controllers
 
         // GET: api/Courses
         [HttpGet]
-        public async Task<IActionResult> GetCourses()
-            => Ok(await _courseService.GetCoursesAsync());
+        public async Task<IActionResult> GetCourses(CancellationToken cancellationToken)
+            => Ok(await _courseService.GetCoursesAsync(cancellationToken));
 
         // GET: api/Courses/{id}
         [HttpGet("{id}")]
-        public async Task<IActionResult> GetCourseById(int id)
+        public async Task<IActionResult> GetCourseById(int id, CancellationToken cancellationToken)
         {
-            var course = await _courseService.GetCourseByIdAsync(id);
-            return course == null ? NotFound("Course not found.") : Ok(course);
+            var result = await _courseService.GetCourseByIdAsync(id, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return Ok(result.Data);
         }
 
         // POST: api/Courses
         [HttpPost]
-        public async Task<IActionResult> CreateCourse(CourseCreateDto request)
+        public async Task<IActionResult> CreateCourse(CourseCreateDto request, CancellationToken cancellationToken)
         {
-            try
-            {
-                var course = await _courseService.CreateCourseAsync(request);
-                if (course == null) return NotFound("Department not found.");
-                return CreatedAtAction(nameof(GetCourseById), new { id = course.ID }, course);
-            }
-            catch (InvalidOperationException ex)
-            {
-                return Conflict(ex.Message);
-            }
+            var result = await _courseService.CreateCourseAsync(request, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return CreatedAtAction(nameof(GetCourseById), new { id = result.Data!.ID }, result.Data);
         }
 
         // PUT : api/Courses/{id}
         [HttpPut("{id}")]
-        public async Task<IActionResult> UpdateCourse(int id, CourseUpdateDto request)
+        public async Task<IActionResult> UpdateCourse(int id, CourseUpdateDto request, CancellationToken cancellationToken)
         {
-            try
-            {
-                var course = await _courseService.UpdateCourseAsync(id, request);
-                return course == null ? NotFound("Course not found.") : Ok(course);
-            }
-            catch (InvalidOperationException ex)
-            {
-                return Conflict(ex.Message);
-            }
+            var result = await _courseService.UpdateCourseAsync(id, request, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return Ok(result.Data);
         }
 
         // DELETE: api/Courses/{id}
         [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteCourse(int id)
+        public async Task<IActionResult> DeleteCourse(int id, CancellationToken cancellationToken)
         {
-            var result = await _courseService.DeleteCourseAsync(id);
-            return !result.Success ? NotFound(result.ErrorMessage) : Ok(result.Data);
+            var result = await _courseService.DeleteCourseAsync(id, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return Ok(result.Data);
         }
     }
 }

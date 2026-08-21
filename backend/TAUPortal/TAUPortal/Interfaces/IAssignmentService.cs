@@ -1,22 +1,14 @@
-﻿using TAUPortal.Dtos.Assignment;
+using TAUPortal.Dtos.Assignment;
 using TAUPortal.Models.Common;
 
 namespace TAUPortal.Interfaces
 {
     public interface IAssignmentService
     {
-        Task<List<AssignmentDetailsDto>> GetAssignmentsAsync();
-
-        Task<AssignmentDetailsDto?> GetAssignmentByIdAsync(int assignmentId);
-
-        Task<AssignmentDetailsDto?> CreateAssignmentAsync(
-            AssignmentCreateDto request);
-
-        Task<AssignmentDetailsDto?> UpdateAssignmentAsync(
-            int assignmentId,
-            AssignmentUpdateDto request);
-
-        Task<ServiceResult<AssignmentDetailsDto>> DeleteAssignmentAsync(
-            int assignmentId);
+        Task<List<AssignmentDetailsDto>> GetAssignmentsAsync(CancellationToken cancellationToken = default);
+        Task<ServiceResult<AssignmentDetailsDto>> GetAssignmentByIdAsync(int assignmentId, CancellationToken cancellationToken = default);
+        Task<ServiceResult<AssignmentDetailsDto>> CreateAssignmentAsync(AssignmentCreateDto request, CancellationToken cancellationToken = default);
+        Task<ServiceResult<AssignmentDetailsDto>> UpdateAssignmentAsync(int assignmentId, AssignmentUpdateDto request, CancellationToken cancellationToken = default);
+        Task<ServiceResult<AssignmentDetailsDto>> DeleteAssignmentAsync(int assignmentId, CancellationToken cancellationToken = default);
     }
 }

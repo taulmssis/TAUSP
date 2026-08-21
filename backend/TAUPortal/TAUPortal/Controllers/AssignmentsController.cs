@@ -1,6 +1,7 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using TAUPortal.Dtos.Assignment;
 using TAUPortal.Interfaces;
+using TAUPortal.Models.Common;
 
 namespace TAUPortal.Controllers
 {
@@ -9,78 +10,53 @@ namespace TAUPortal.Controllers
     public class AssignmentsController : ControllerBase
     {
         private readonly IAssignmentService _assignmentService;
-
-        public AssignmentsController(IAssignmentService assignmentService)
-        {
-            _assignmentService = assignmentService;
-        }
+        public AssignmentsController(IAssignmentService assignmentService) => _assignmentService = assignmentService;
 
         // GET: api/assignments
         [HttpGet]
-        public async Task<ActionResult<List<AssignmentDetailsDto>>> GetAssignments()
-        {
-            return Ok(await _assignmentService.GetAssignmentsAsync());
-        }
+        public async Task<IActionResult> GetAssignments(CancellationToken cancellationToken)
+            => Ok(await _assignmentService.GetAssignmentsAsync(cancellationToken));
 
         // GET: api/assignments/{id}
         [HttpGet("{id}")]
-        public async Task<ActionResult<AssignmentDetailsDto>> GetAssignmentById(int id)
+        public async Task<IActionResult> GetAssignmentById(int id, CancellationToken cancellationToken)
         {
-            var assignment =
-                await _assignmentService.GetAssignmentByIdAsync(id);
+            var result = await _assignmentService.GetAssignmentByIdAsync(id, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
 
-            if (assignment == null)
-                return NotFound(new { message = "Assignment not found." });
-
-            return Ok(assignment);
+            return Ok(result.Data);
         }
 
         // POST: api/assignments
         [HttpPost]
-        public async Task<ActionResult<AssignmentDetailsDto>> CreateAssignment(
-            AssignmentCreateDto request)
+        public async Task<IActionResult> CreateAssignment(AssignmentCreateDto request, CancellationToken cancellationToken)
         {
-            var assignment =
-                await _assignmentService.CreateAssignmentAsync(request);
+            var result = await _assignmentService.CreateAssignmentAsync(request, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
 
-            if (assignment == null)
-            {
-                return BadRequest(new
-                {
-                    message = "Invalid Assessment ID or an Assignment already exists for this Assessment."
-                });
-            }
-
-            return CreatedAtAction(
-                nameof(GetAssignmentById),
-                new { id = assignment.AssignmentId },
-                assignment);
+            return CreatedAtAction(nameof(GetAssignmentById), new { id = result.Data!.AssignmentId }, result.Data);
         }
 
         // PUT: api/assignments/{id}
         [HttpPut("{id}")]
-        public async Task<ActionResult<AssignmentDetailsDto>> UpdateAssignment(
-            int id,
-            AssignmentUpdateDto request)
+        public async Task<IActionResult> UpdateAssignment(int id, AssignmentUpdateDto request, CancellationToken cancellationToken)
         {
-            var assignment =
-                await _assignmentService.UpdateAssignmentAsync(id, request);
+            var result = await _assignmentService.UpdateAssignmentAsync(id, request, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
 
-            if (assignment == null)
-                return NotFound(new { message = "Assignment not found." });
-
-            return Ok(assignment);
+            return Ok(result.Data);
         }
 
         // DELETE: api/assignments/{id}
         [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteAssignment(int id)
+        public async Task<IActionResult> DeleteAssignment(int id, CancellationToken cancellationToken)
         {
-            var result =
-                await _assignmentService.DeleteAssignmentAsync(id);
-
+            var result = await _assignmentService.DeleteAssignmentAsync(id, cancellationToken);
             if (!result.Success)
-                return NotFound(new { message = result.ErrorMessage });
+                return this.ToActionResult(result);
 
             return Ok(result.Data);
         }

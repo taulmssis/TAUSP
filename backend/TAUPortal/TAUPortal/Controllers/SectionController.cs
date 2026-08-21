@@ -1,6 +1,7 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using TAUPortal.Dtos.Section;
 using TAUPortal.Interfaces;
+using TAUPortal.Models.Common;
 
 namespace TAUPortal.Controllers
 {
@@ -13,65 +14,78 @@ namespace TAUPortal.Controllers
 
         // GET: api/Sections
         [HttpGet]
-        public async Task<IActionResult> GetSections() => Ok(await _sectionService.GetSectionsAsync());
+        public async Task<IActionResult> GetSections(CancellationToken cancellationToken)
+            => Ok(await _sectionService.GetSectionsAsync(cancellationToken));
 
         // GET: api/Sections/by-course/{courseId}
         [HttpGet("by-course/{courseId}")]
-        public async Task<IActionResult> GetByCourse(int courseId)
-            => Ok(await _sectionService.GetSectionsByCourseAsync(courseId));
+        public async Task<IActionResult> GetByCourse(int courseId, CancellationToken cancellationToken)
+            => Ok(await _sectionService.GetSectionsByCourseAsync(courseId, cancellationToken));
 
         // GET: api/Sections/{id}
         [HttpGet("{id}")]
-        public async Task<IActionResult> GetById(int id)
+        public async Task<IActionResult> GetById(int id, CancellationToken cancellationToken)
         {
-            var section = await _sectionService.GetSectionByIdAsync(id);
-            return section == null ? NotFound("Section not found.") : Ok(section);
+            var result = await _sectionService.GetSectionByIdAsync(id, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return Ok(result.Data);
         }
+
         // POST: api/Sections
         [HttpPost]
-        public async Task<IActionResult> Create(SectionCreateDto request)
+        public async Task<IActionResult> Create(SectionCreateDto request, CancellationToken cancellationToken)
         {
-            try
-            {
-                var section = await _sectionService.CreateSectionAsync(request);
-                if (section == null) return NotFound("Course or Semester not found.");
-                return CreatedAtAction(nameof(GetById), new { id = section.ID }, section);
-            }
-            catch (InvalidOperationException ex)
-            {
-                return Conflict(ex.Message);
-            }
+            var result = await _sectionService.CreateSectionAsync(request, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return CreatedAtAction(nameof(GetById), new { id = result.Data!.ID }, result.Data);
         }
+
         // PUT: api/Sections/{id}
         [HttpPut("{id}")]
-        public async Task<IActionResult> Update(int id, SectionUpdateDto request)
+        public async Task<IActionResult> Update(int id, SectionUpdateDto request, CancellationToken cancellationToken)
         {
-            var result = await _sectionService.UpdateSectionAsync(id, request);
-            return !result.Success ? Conflict(result.ErrorMessage) : Ok(result.Data);
+            var result = await _sectionService.UpdateSectionAsync(id, request, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return Ok(result.Data);
         }
 
         // POST: api/Sections/{id}/staff
         [HttpPost("{id}/staff")]
-        public async Task<IActionResult> AddStaff(int id, SectionAddStaffDto request)
+        public async Task<IActionResult> AddStaff(int id, SectionAddStaffDto request, CancellationToken cancellationToken)
         {
-            var result = await _sectionService.AddStaffAsync(id, request);
-            return !result.Success ? Conflict(result.ErrorMessage) : Ok(result.Data);
+            var result = await _sectionService.AddStaffAsync(id, request, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return Ok(result.Data);
         }
 
         // DELETE: api/Sections/{id}/staff/{personId}
         [HttpDelete("{id}/staff/{personId}")]
-        public async Task<IActionResult> RemoveStaff(int id, int personId)
+        public async Task<IActionResult> RemoveStaff(int id, int personId, CancellationToken cancellationToken)
         {
-            var result = await _sectionService.RemoveStaffAsync(id, personId);
-            return !result.Success ? Conflict(result.ErrorMessage) : Ok(result.Data);
+            var result = await _sectionService.RemoveStaffAsync(id, personId, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return Ok(result.Data);
         }
 
         // DELETE: api/Sections/{id}
         [HttpDelete("{id}")]
-        public async Task<IActionResult> Delete(int id)
+        public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
         {
-            var result = await _sectionService.DeleteSectionAsync(id);
-            return !result.Success ? NotFound(result.ErrorMessage) : Ok(result.Data);
+            var result = await _sectionService.DeleteSectionAsync(id, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return Ok(result.Data);
         }
     }
 }

@@ -141,11 +141,11 @@ The schema itself reflects real relational-modeling care for a project at this s
 *Why it matters:* since `Topbar` is always mounted alongside every page, visiting `/profile` fires the identical authenticated request twice in parallel for the same data, for no benefit.
 *Recommended direction:* a single `AuthContext`/`useCurrentUser` hook populated once (e.g., at login or app mount) and read by both components.
 
-**Finding — The refresh-token system is completely unused by the frontend (High — the biggest gap between what the backend supports and what the app actually does).**
++**Finding — The refresh-token system is completely unused by the frontend (High — the biggest gap between what the backend supports and what the app actually does).**
 *Location:* `pages/Login.jsx` vs. `Services/AuthService.cs`/`Dtos/Authentication/LoginResponseDto.cs`.
 *Problem:* `LoginResponseDto` includes a `RefreshToken`, but `Login.jsx` only ever persists `token`, `role`, and `expiresAt` to `localStorage` — the refresh token is received and discarded. No code anywhere in the frontend calls `POST /api/auth/refresh`.
 *Why it matters:* the rotation/reuse-detection system described in Section 2 — genuinely the most carefully engineered part of the backend — currently has no client that exercises it at all. In practice this means every user session simply dies after the 20-minute access-token lifetime, with no silent renewal, and (per the next finding) no graceful handling when that happens either.
-*Recommended direction:* store the refresh token, and add logic (either a proactive timer before `expiresAt`, or a reactive 401-triggered retry) that calls `/api/auth/refresh`, updates stored tokens, and retries the original request — with a fallback to redirecting to `/login` if the refresh itself fails.
+*Recommended direction:* store the refresh token, and add logic (either a proactive timer before `expiresAt`, or a reactive 401-triggered retry) that calls `/api/auth/refresh`, updates stored tokens, and retries the original request — with a fallback to redirecting to `/login` if the refresh itself fails. 
 
 **Finding — No handling of expired/invalid tokens (Medium, related to the above).**
 *Location:* `Topbar.jsx`, `ProfilePage.jsx` (and likely other data-fetching pages).
