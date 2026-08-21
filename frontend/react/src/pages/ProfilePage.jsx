@@ -1,46 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { apiFetch } from '../utils/api';
+import { useAuth } from '../context/AuthContext';
 
 export default function ProfilePage({ activePage, setActivePage }) {
+  const {currentUser, loading } = useAuth;
   const [student, setStudent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  useEffect(() => {
-    async function loadStudentProfile() {
-      try {
-        const response = await 
-        apiFetch('/api/students/me', {
-          method: 'GET'
-        });
-
-        if (response.status === 401) {
-          throw new Error('You are not authenticated.');
-        }
-
-        if (response.status === 403) {
-          throw new Error('You are not authorized to access this profile.');
-        }
-
-        if (!response.ok) {
-          throw new Error(`HTTP error: ${response.status}`);
-        }
-
-        const data = await response.json();
-
-        console.log('Student profile:', data);
-
-        setStudent(data);
-      } catch (err) {
-        console.error('Failed to load student profile:', err);
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    loadStudentProfile();
-  }, []);
+  if(loading) return <div>Loading profile...</div>;
 
   const fullName = student
     ? `${student.firstName} ${student.lastName}`
