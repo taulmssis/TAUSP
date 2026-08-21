@@ -1,6 +1,6 @@
 ﻿namespace TAUPortal.Dtos.Course
 {
-    public record CourseDto
+    public record CourseDetailsDto
     (
         int ID,
         string CourseName,

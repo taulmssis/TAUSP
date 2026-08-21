@@ -1,16 +1,14 @@
 ﻿@host = http://localhost:5056
-@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjYiLCJuYW1lIjoiY29zYXIiLCJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3dzLzIwMDgvMDYvaWRlbnRpdHkvY2xhaW1zL3JvbGUiOiJJbnN0cnVjdG9yIiwiUGVyc29uSUQiOiIzIiwiZXhwIjoxNzg3MjM4NDkwLCJpc3MiOiJUQVVQb3J0YWwiLCJhdWQiOiJUQVVQb3J0YWwifQ.JkCTZ2GtygS83C0ssa8ZLTmjxUB7fF4Zc_uJgwz3EIE
+@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjUiLCJuYW1lIjoiYWRtaW4yIiwiaHR0cDovL3NjaGVtYXMubWljcm9zb2Z0LmNvbS93cy8yMDA4LzA2L2lkZW50aXR5L2NsYWltcy9yb2xlIjoiQWRtaW4iLCJQZXJzb25JRCI6IjIiLCJleHAiOjE3ODczMTA4MjYsImlzcyI6IlRBVVBvcnRhbCIsImF1ZCI6IlRBVVBvcnRhbCJ9.u03EdEoxlgwUNlVIq6DOulCpIKZJ8klGH_eSvKLICbE
 
 ### Login (copy the "token" field from the response into @token above)
 POST {{host}}/api/auth/login
 Content-Type: application/json
 
 {
-    "username": "cosar",
-    "password": "QAF#ma#gpQ2Y"
+    "username": "admin2",
+    "password": "YaL0OnuYwqHd"
 }
-
-###
 
 ### Get all announcements — no token needed right now
 GET {{host}}/api/announcements

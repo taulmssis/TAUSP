@@ -1,4 +1,5 @@
 ﻿using TAUPortal.Dtos;
+using TAUPortal.Dtos.Course;
 using TAUPortal.Dtos.Instructor;
 using TAUPortal.Dtos.Section;
 using TAUPortal.Dtos.Student;
@@ -16,11 +17,23 @@ namespace TAUPortal.Interfaces
             int personId,
             CancellationToken cancellationToken = default);
         Task<ServiceResult<List<SectionDetailsDto>>> GetMySectionsAsync(
-            int instructorId,
+            int personId,
             CancellationToken cancellationToken = default);
         Task<ServiceResult<List<StudentDetailsDto>>> GetMySectionStudentsAsync(
-            int instructorId,
+            int personId,
             int sectionId,
+            CancellationToken cancellationToken = default);
+        Task<ServiceResult<List<CourseDetailsDto>>> GetMyManagedDepartmentCoursesAsync(
+            int personId,
+            CancellationToken cancellationToken = default);
+        Task<ServiceResult<List<SectionDetailsDto>>> GetMyManagedDepartmentSectionsAsync(
+            int personId,
+            CancellationToken cancellationToken = default);
+        Task<ServiceResult<List<InstructorDetailsDto>>> GetMyManagedDepartmentInstructorsAsync(
+            int personId,
+            CancellationToken cancellationToken = default);
+        Task<ServiceResult<List<StudentDetailsDto>>> GetMyManagedDepartmentStudentsAsync(
+            int personId,
             CancellationToken cancellationToken = default);
         Task<ServiceResult<InstructorDetailsDto>> CreateInstructorAsync(
             InstructorCreateDto request,

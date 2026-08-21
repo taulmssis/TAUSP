@@ -21,7 +21,7 @@ namespace TAUPortal.Controllers
         }
 
         // GET: api/instructors
-        //[Authorize(Roles = "Admin, Instructor, DepartmentHead")]
+        [Authorize(Roles = "Admin")]
         [HttpGet]
         public async Task<IActionResult> GetInstructors(CancellationToken cancellationToken)
         {
@@ -31,7 +31,7 @@ namespace TAUPortal.Controllers
         }
 
         // GET: api/instructors/{id}
-        //[Authorize(Roles = "Admin, Instructor, DepartmentHead")]
+        [Authorize(Roles = "Admin")]
         [HttpGet("{id}")]
         public async Task<IActionResult> GetInstructorById(int id, CancellationToken cancellationToken)
         {
@@ -43,8 +43,8 @@ namespace TAUPortal.Controllers
             return Ok(result.Data);
         }
 
-        // GET: api/instructors/me
-        //[Authorize(Roles = "Instructor, DepartmentHead")]
+        //GET: api/instructors/me
+        [Authorize(Roles = "Instructor, DepartmentHead")]
         [HttpGet("me")]
         public async Task<IActionResult> GetMyInstructorInfo(CancellationToken cancellationToken)
         {
@@ -62,7 +62,7 @@ namespace TAUPortal.Controllers
         }
 
         // GET: api/instructors/me/sections
-        //[Authorize(Roles = "Instructor")]
+        [Authorize(Roles = "Instructor, DepartmentHead")]
         [HttpGet("me/sections")]
         public async Task<IActionResult> GetMySections(CancellationToken cancellationToken)
         {
@@ -71,14 +71,7 @@ namespace TAUPortal.Controllers
             if (personIdClaim == null || !int.TryParse(personIdClaim, out var personId))
                 return Unauthorized();
 
-            var instructorResult = await _instructorService.GetInstructorByPersonIdAsync(personId, cancellationToken);
-
-            if (!instructorResult.Success)
-                return this.ToActionResult(instructorResult);
-
-            var result = await _instructorService.GetMySectionsAsync(
-                instructorResult.Data!.InstructorId,
-                cancellationToken);
+            var result = await _instructorService.GetMySectionsAsync(personId, cancellationToken);
 
             if (!result.Success)
                 return this.ToActionResult(result);
@@ -87,7 +80,7 @@ namespace TAUPortal.Controllers
         }
 
         // GET: api/instructors/me/sections/{sectionId}/students
-        //[Authorize(Roles = "Instructor")]
+        [Authorize(Roles = "Instructor, DepartmentHead")]
         [HttpGet("me/sections/{sectionId}/students")]
         public async Task<IActionResult> GetMySectionStudents(
             int sectionId,
@@ -98,15 +91,80 @@ namespace TAUPortal.Controllers
             if (personIdClaim == null || !int.TryParse(personIdClaim, out var personId))
                 return Unauthorized();
 
-            var instructorResult = await _instructorService.GetInstructorByPersonIdAsync(personId, cancellationToken);
+            var result = await _instructorService.GetMySectionStudentsAsync(personId, sectionId, cancellationToken);
 
-            if (!instructorResult.Success)
-                return this.ToActionResult(instructorResult);
+            if (!result.Success)
+                return this.ToActionResult(result);
 
-            var result = await _instructorService.GetMySectionStudentsAsync(
-                instructorResult.Data!.InstructorId,
-                sectionId,
-                cancellationToken);
+            return Ok(result.Data);
+        }
+
+        //GET: /api/instructors/me/managed-department/courses
+        [Authorize(Roles = "DepartmentHead")]
+        [HttpGet("me/managed-department/courses")]
+        public async Task<IActionResult> GetMyManagedDepartmentCourses(CancellationToken cancellationToken)
+        {
+            var personIdClaim = User.FindFirst("PersonID")?.Value;
+
+            if (personIdClaim == null || !int.TryParse(personIdClaim, out var personId))
+                return Unauthorized();
+
+            var result = await _instructorService.GetMyManagedDepartmentCoursesAsync(personId, cancellationToken);
+
+            if (!result.Success)
+                return this.ToActionResult(result);
+            return Ok(result.Data);
+        }
+
+
+        //GET: /api/instructors/me/managed-department/sections
+        [Authorize(Roles = "DepartmentHead")]
+        [HttpGet("me/managed-department/sections")]
+        public async Task<IActionResult> GetMyManagedDepartmentSections(CancellationToken cancellationToken)
+        {
+            var personIdClaim = User.FindFirst("PersonID")?.Value;
+
+            if (personIdClaim == null || !int.TryParse(personIdClaim, out var personId))
+                return Unauthorized();
+
+            var result = await _instructorService.GetMyManagedDepartmentSectionsAsync(personId, cancellationToken);
+
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return Ok(result.Data);
+        }
+
+        //GET: /api/instructors/me/managed-department/instructors
+        [Authorize(Roles = "DepartmentHead")]
+        [HttpGet("me/managed-department/instructors")]
+        public async Task<IActionResult> GetMyManagedDepartmentInstructors(CancellationToken cancellationToken)
+        {
+            var personIdClaim = User.FindFirst("PersonID")?.Value;
+
+            if (personIdClaim == null || !int.TryParse(personIdClaim, out var personId))
+                return Unauthorized();
+
+
+            var result = await _instructorService.GetMyManagedDepartmentInstructorsAsync(personId, cancellationToken);
+
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return Ok(result.Data);
+        }
+
+        //GET: /api/instructors/me/managed-department/students
+        [Authorize(Roles = "DepartmentHead")]
+        [HttpGet("me/managed-department/students")]
+        public async Task<IActionResult> GetMyManagedDepartmentStudents(CancellationToken cancellationToken)
+        {
+            var personIdClaim = User.FindFirst("PersonID")?.Value;
+
+            if (personIdClaim == null || !int.TryParse(personIdClaim, out var personId))
+                return Unauthorized();
+
+            var result = await _instructorService.GetMyManagedDepartmentStudentsAsync(personId, cancellationToken);
 
             if (!result.Success)
                 return this.ToActionResult(result);
@@ -115,7 +173,7 @@ namespace TAUPortal.Controllers
         }
 
         // POST: api/instructors/create
-        //[Authorize(Roles = "Admin")]
+        [Authorize(Roles = "Admin")]
         [HttpPost]
         public async Task<IActionResult> CreateInstructor(
             InstructorCreateDto request,
@@ -134,7 +192,7 @@ namespace TAUPortal.Controllers
         }
 
         // PUT: api/instructors/{id}/update
-        //[Authorize(Roles = "Admin")]
+        [Authorize(Roles = "Admin")]
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateInstructor(
             int id,
@@ -150,7 +208,7 @@ namespace TAUPortal.Controllers
         }
 
         // DELETE: api/instructors/{id}
-        //[Authorize(Roles = "Admin")]
+        [Authorize(Roles = "Admin")]
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteInstructor(int id, CancellationToken cancellationToken)
         {

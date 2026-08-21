@@ -12,18 +12,18 @@ namespace TAUPortal.Services
         private readonly TAUPortalDbContext _context;
         public CourseService(TAUPortalDbContext context) => _context = context;
 
-        public async Task<List<CourseDto>> GetCoursesAsync()
+        public async Task<List<CourseDetailsDto>> GetCoursesAsync()
         {
             return await _context.Courses
                 .Include(c => c.Department)
-                .Select(c => new CourseDto(
+                .Select(c => new CourseDetailsDto(
                     c.ID, c.CourseName, c.CourseCode,
                     c.DepartmentID, c.Department.DepartmentName,
                     c.TAUCredits, c.ECTSCredits))
                 .ToListAsync();
         }
 
-        public async Task<CourseDto?> GetCourseByIdAsync(int courseId)
+        public async Task<CourseDetailsDto?> GetCourseByIdAsync(int courseId)
         {
             var course = await _context.Courses
                 .Include(c => c.Department)
@@ -31,13 +31,13 @@ namespace TAUPortal.Services
 
             if (course == null) return null;
 
-            return new CourseDto(
+            return new CourseDetailsDto(
                 course.ID, course.CourseName, course.CourseCode,
                 course.DepartmentID, course.Department.DepartmentName,
                 course.TAUCredits, course.ECTSCredits);
         }
 
-        public async Task<CourseDto?> CreateCourseAsync(CourseCreateDto request)
+        public async Task<CourseDetailsDto?> CreateCourseAsync(CourseCreateDto request)
         {
             var department = await _context.Departments.FirstOrDefaultAsync(d => d.ID == request.DepartmentID);
             if (department == null) return null;
@@ -59,13 +59,13 @@ namespace TAUPortal.Services
             _context.Courses.Add(course);
             await _context.SaveChangesAsync();
 
-            return new CourseDto(
+            return new CourseDetailsDto(
                 course.ID, course.CourseName, course.CourseCode,
                 course.DepartmentID, department.DepartmentName,
                 course.TAUCredits, course.ECTSCredits);
         }
 
-        public async Task<CourseDto?> UpdateCourseAsync(int courseId, CourseUpdateDto request)
+        public async Task<CourseDetailsDto?> UpdateCourseAsync(int courseId, CourseUpdateDto request)
         {
             var course = await _context.Courses
                 .Include(c => c.Department)
@@ -84,22 +84,22 @@ namespace TAUPortal.Services
 
             await _context.SaveChangesAsync();
 
-            return new CourseDto(
+            return new CourseDetailsDto(
                 course.ID, course.CourseName, course.CourseCode,
                 course.DepartmentID, course.Department.DepartmentName,
                 course.TAUCredits, course.ECTSCredits);
         }
 
-        public async Task<ServiceResult<CourseDto>> DeleteCourseAsync(int courseId)
+        public async Task<ServiceResult<CourseDetailsDto>> DeleteCourseAsync(int courseId)
         {
             var course = await _context.Courses
                 .Include(c => c.Department)
                 .FirstOrDefaultAsync(c => c.ID == courseId);
 
             if (course == null)
-                return new ServiceResult<CourseDto> { Success = false, ErrorMessage = "Course not found." };
+                return new ServiceResult<CourseDetailsDto> { Success = false, ErrorMessage = "Course not found." };
 
-            var dto = new CourseDto(
+            var dto = new CourseDetailsDto(
                 course.ID, course.CourseName, course.CourseCode,
                 course.DepartmentID, course.Department.DepartmentName,
                 course.TAUCredits, course.ECTSCredits);
@@ -107,7 +107,7 @@ namespace TAUPortal.Services
             _context.Courses.Remove(course);
             await _context.SaveChangesAsync();
 
-            return new ServiceResult<CourseDto> { Success = true, Data = dto };
+            return new ServiceResult<CourseDetailsDto> { Success = true, Data = dto };
         }
     }
 }
