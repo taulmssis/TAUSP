@@ -4,7 +4,6 @@
         int PersonId,
         DateOnly AdmissionDate,
         int DepartmentId,
-        // string? Residency,
         decimal? CurrentCGPA
         );
 }
