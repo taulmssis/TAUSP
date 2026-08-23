@@ -752,6 +752,9 @@ namespace TAUPortal.Migrations
                     b.Property<int>("SubmissionID")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Title")
+                        .HasColumnType("text");
+
                     b.HasKey("ID");
 
                     b.HasIndex("SubmissionID");
