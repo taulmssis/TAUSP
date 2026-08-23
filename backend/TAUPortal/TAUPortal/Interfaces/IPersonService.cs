@@ -18,12 +18,12 @@ namespace TAUPortal.Interfaces
             PersonCreateDto request,
             CancellationToken cancellationToken = default);
 
-        Task<ServiceResult<PersonDetailsDto>> UpdatePersonByIdAsync(
+        Task<ServiceResult<PersonDetailsDto>> UpdatePersonAsync(
             int id,
             PersonUpdateDto request,
             CancellationToken cancellationToken = default);
 
-        Task<ServiceResult<PersonDetailsDto>> DeletePersonByIdAsync(
+        Task<ServiceResult<PersonDetailsDto>> DeletePersonAsync(
             int id,
             CancellationToken cancellationToken = default);
     }

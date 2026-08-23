@@ -60,12 +60,7 @@ namespace TAUPortal.Services
 
             if (announcement == null)
             {
-                return new ServiceResult<AnnouncementDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Announcement not found."
-                };
+                return Fail<AnnouncementDetailsDto>(ErrorType.NotFound, "Announcement not found.");
             }
 
             return new ServiceResult<AnnouncementDetailsDto>
@@ -98,12 +93,7 @@ namespace TAUPortal.Services
             }
             catch (DbUpdateException)
             {
-                return new ServiceResult<AnnouncementDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Conflict,
-                    ErrorMessage = "Could not create announcement due to a data conflict."
-                };
+                return Fail<AnnouncementDetailsDto>(ErrorType.Conflict, "Could not create announcement due to a data conflict.");
             }
 
             return new ServiceResult<AnnouncementDetailsDto>
@@ -124,22 +114,12 @@ namespace TAUPortal.Services
 
             if (announcement == null)
             {
-                return new ServiceResult<AnnouncementDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Announcement not found."
-                };
+                return Fail<AnnouncementDetailsDto>(ErrorType.NotFound, "Announcement not found.");
             }
 
             if (announcement.UserID != userId)
             {
-                return new ServiceResult<AnnouncementDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Forbidden,
-                    ErrorMessage = "You are not the creator of this announcement."
-                };
+                return Fail<AnnouncementDetailsDto>(ErrorType.Forbidden, "You are not the creator of this announcement.");
             }
 
             announcement.Title = request.Title;
@@ -154,22 +134,11 @@ namespace TAUPortal.Services
             }
             catch (DbUpdateConcurrencyException)
             {
-                return new ServiceResult<AnnouncementDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Conflict,
-                    ErrorMessage =
-                        "This announcement was modified by someone else. Please reload and try again."
-                };
+                return Fail<AnnouncementDetailsDto>(ErrorType.Conflict, "This announcement was modified by someone else. Please reload and try again.");
             }
             catch (DbUpdateException)
             {
-                return new ServiceResult<AnnouncementDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Conflict,
-                    ErrorMessage = "Could not update announcement due to a data conflict."
-                };
+                return Fail<AnnouncementDetailsDto>(ErrorType.Conflict, "Could not update announcement due to a data conflict.");
             }
 
             return new ServiceResult<AnnouncementDetailsDto>
@@ -189,22 +158,12 @@ namespace TAUPortal.Services
 
             if (announcement == null)
             {
-                return new ServiceResult<AnnouncementDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Announcement not found."
-                };
+                return Fail<AnnouncementDetailsDto>(ErrorType.NotFound, "Announcement not found.");
             }
 
             if (announcement.UserID != userId)
             {
-                return new ServiceResult<AnnouncementDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Forbidden,
-                    ErrorMessage = "You are not the creator of this announcement."
-                };
+                return Fail<AnnouncementDetailsDto>(ErrorType.Forbidden, "You are not the creator of this announcement.");
             }
 
             var announcementDetails = ToDto(announcement);
@@ -217,13 +176,7 @@ namespace TAUPortal.Services
             }
             catch (DbUpdateException)
             {
-                return new ServiceResult<AnnouncementDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Conflict,
-                    ErrorMessage =
-                        "Cannot delete this announcement because related records still reference it."
-                };
+                return Fail<AnnouncementDetailsDto>(ErrorType.Conflict, "Cannot delete this announcement because related records still reference it.");
             }
 
             return new ServiceResult<AnnouncementDetailsDto>
@@ -232,5 +185,9 @@ namespace TAUPortal.Services
                 Data = announcementDetails
             };
         }
+
+        private static ServiceResult<T> Fail<T>(ErrorType errorType, string? message)
+            => new() { Success = false, ErrorType = errorType, ErrorMessage = message };
+
     }
 }

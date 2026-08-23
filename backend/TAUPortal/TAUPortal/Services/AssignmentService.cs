@@ -58,7 +58,6 @@ namespace TAUPortal.Services
             if (assessment == null)
                 return Fail(ErrorType.NotFound, "Assessment not found.");
 
-            // An Assessment can have at most one Assignment.
             var existingAssignment = await _context.Assignments
                 .FirstOrDefaultAsync(a => a.ID == request.AssessmentId, cancellationToken);
             if (existingAssignment != null)
@@ -75,9 +74,6 @@ namespace TAUPortal.Services
 
             _context.Assignments.Add(assignment);
 
-            // The existing-assignment check above isn't atomic with this insert, so a
-            // concurrent request can still race past it; Assignment.ID shares Assessment's
-            // primary key, so a collision hits that constraint and lands here as Conflict.
             try
             {
                 await _context.SaveChangesAsync(cancellationToken);
@@ -108,11 +104,13 @@ namespace TAUPortal.Services
             if (request.AllowResubmission.HasValue)
                 assignment.AllowResubmission = request.AllowResubmission.Value;
 
-            // No uniqueness rule is re-checked for an update, so this only guards
-            // against constraint violations the DB itself enforces.
             try
             {
                 await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Fail(ErrorType.Conflict, "This assignment was modified by someone else. Please reload and try again.");
             }
             catch (DbUpdateException)
             {
@@ -136,9 +134,6 @@ namespace TAUPortal.Services
             var entity = await _context.Assignments.FirstAsync(a => a.ID == assignmentId, cancellationToken);
             _context.Assignments.Remove(entity);
 
-            // AssignmentMaterial/StudentSubmission are Cascade-deleted from Assignment, so
-            // this mainly guards against any other constraint violation the DB enforces
-            // rather than a foreign-key conflict.
             try
             {
                 await _context.SaveChangesAsync(cancellationToken);

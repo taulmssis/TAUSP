@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TAUPortal.Dtos.Course;
 using TAUPortal.Interfaces;
@@ -13,11 +14,13 @@ namespace TAUPortal.Controllers
         public CourseController(ICourseService courseService) => _courseService = courseService;
 
         // GET: api/Courses
+        [Authorize]
         [HttpGet]
         public async Task<IActionResult> GetCourses(CancellationToken cancellationToken)
             => Ok(await _courseService.GetCoursesAsync(cancellationToken));
 
         // GET: api/Courses/{id}
+        [Authorize]
         [HttpGet("{id}")]
         public async Task<IActionResult> GetCourseById(int id, CancellationToken cancellationToken)
         {
@@ -29,6 +32,7 @@ namespace TAUPortal.Controllers
         }
 
         // POST: api/Courses
+        [Authorize(Roles = "Admin")]
         [HttpPost]
         public async Task<IActionResult> CreateCourse(CourseCreateDto request, CancellationToken cancellationToken)
         {
@@ -40,6 +44,7 @@ namespace TAUPortal.Controllers
         }
 
         // PUT : api/Courses/{id}
+        [Authorize(Roles = "Admin")]
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateCourse(int id, CourseUpdateDto request, CancellationToken cancellationToken)
         {
@@ -51,6 +56,7 @@ namespace TAUPortal.Controllers
         }
 
         // DELETE: api/Courses/{id}
+        [Authorize(Roles = "Admin")]
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteCourse(int id, CancellationToken cancellationToken)
         {

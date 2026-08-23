@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using TAUPortal.Data;
 using TAUPortal.Dtos.Grading;
 using TAUPortal.Interfaces;
@@ -17,42 +17,52 @@ namespace TAUPortal.Services
             _db = db;
         }
 
-        public async Task<ServiceResult<AssessmentResultDetailsDto>> UpsertAsync(int assessmentId, AssessmentResultUpsertDto dto)
+        public async Task<ServiceResult<AssessmentResultDetailsDto>> UpsertAsync(
+            int assessmentId,
+            AssessmentResultUpsertDto dto,
+            CallerContext caller,
+            CancellationToken cancellationToken = default)
         {
-            var assessment = await _db.Assessments.FirstOrDefaultAsync(a => a.ID == assessmentId);
-            if (assessment is null)
+            var sectionId = await AccessGuard.GetAssessmentSectionIdAsync(_db, assessmentId, cancellationToken);
+            if (sectionId is null)
             {
-                return new ServiceResult<AssessmentResultDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Assessment not found."
-                };
+                return Fail<AssessmentResultDetailsDto>(ErrorType.NotFound, "Assessment not found.");
+            }
+
+            // Being teaching staff somewhere is not enough - the caller must staff the
+            // section this assessment belongs to.
+            var authorized = await AuthorizeSectionAsync(caller, sectionId.Value, cancellationToken);
+            if (!authorized)
+            {
+                return Fail<AssessmentResultDetailsDto>(
+                    ErrorType.Forbidden,
+                    "You are not assigned to the section this assessment belongs to.");
             }
 
             if (dto.Score < 0 || dto.Score > 100)
             {
-                return new ServiceResult<AssessmentResultDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Validation,
-                    ErrorMessage = "Score must be between 0 and 100."
-                };
+                return Fail<AssessmentResultDetailsDto>(ErrorType.Validation, "Score must be between 0 and 100.");
             }
 
-            var enrollmentExists = await _db.Enrollments.AnyAsync(e => e.ID == dto.EnrollmentId);
-            if (!enrollmentExists)
+            // The enrollment must belong to the same section as the assessment, otherwise a
+            // score could be attached to a student who never sat it.
+            var enrollmentSectionId = await AccessGuard.GetEnrollmentSectionIdAsync(_db, dto.EnrollmentId, cancellationToken);
+            if (enrollmentSectionId is null)
             {
-                return new ServiceResult<AssessmentResultDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Enrollment not found."
-                };
+                return Fail<AssessmentResultDetailsDto>(ErrorType.NotFound, "Enrollment not found.");
+            }
+
+            if (enrollmentSectionId.Value != sectionId.Value)
+            {
+                return Fail<AssessmentResultDetailsDto>(
+                    ErrorType.Validation,
+                    "This enrollment does not belong to the same section as this assessment.");
             }
 
             var result = await _db.AssessmentResults
-                .FirstOrDefaultAsync(r => r.AssessmentID == assessmentId && r.EnrollmentID == dto.EnrollmentId);
+                .FirstOrDefaultAsync(
+                    r => r.AssessmentID == assessmentId && r.EnrollmentID == dto.EnrollmentId,
+                    cancellationToken);
 
             if (result is null)
             {
@@ -69,7 +79,25 @@ namespace TAUPortal.Services
                 result.Score = dto.Score;
             }
 
-            await _db.SaveChangesAsync();
+            // The existing-result lookup above isn't atomic with this save, so two graders
+            // scoring the same student at once can collide; report that as a Conflict
+            // instead of letting it surface as an unhandled exception.
+            try
+            {
+                await _db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Fail<AssessmentResultDetailsDto>(
+                    ErrorType.Conflict,
+                    "This result was modified by someone else. Please reload and try again.");
+            }
+            catch (DbUpdateException)
+            {
+                return Fail<AssessmentResultDetailsDto>(
+                    ErrorType.Conflict,
+                    "Could not save this result due to a data conflict.");
+            }
 
             return new ServiceResult<AssessmentResultDetailsDto>
             {
@@ -78,15 +106,30 @@ namespace TAUPortal.Services
             };
         }
 
-        public async Task<ServiceResult<List<AssessmentResultDetailsDto>>> GetForAssessmentAsync(int assessmentId)
+        public async Task<ServiceResult<List<AssessmentResultDetailsDto>>> GetForAssessmentAsync(
+            int assessmentId,
+            CallerContext caller,
+            CancellationToken cancellationToken = default)
         {
-            var results = await _db.AssessmentResults
-                .Where(r => r.AssessmentID == assessmentId)
-                .ToListAsync();
+            var sectionId = await AccessGuard.GetAssessmentSectionIdAsync(_db, assessmentId, cancellationToken);
+            if (sectionId is null)
+            {
+                return Fail<List<AssessmentResultDetailsDto>>(ErrorType.NotFound, "Assessment not found.");
+            }
 
-            var dtos = results.Select(r =>
-                new AssessmentResultDetailsDto(r.ID, r.AssessmentID, r.EnrollmentID, r.Score)
-            ).ToList();
+            var authorized = await AuthorizeSectionAsync(caller, sectionId.Value, cancellationToken);
+            if (!authorized)
+            {
+                return Fail<List<AssessmentResultDetailsDto>>(
+                    ErrorType.Forbidden,
+                    "You are not assigned to the section this assessment belongs to.");
+            }
+
+            var dtos = await _db.AssessmentResults
+                .AsNoTracking()
+                .Where(r => r.AssessmentID == assessmentId)
+                .Select(r => new AssessmentResultDetailsDto(r.ID, r.AssessmentID, r.EnrollmentID, r.Score))
+                .ToListAsync(cancellationToken);
 
             return new ServiceResult<List<AssessmentResultDetailsDto>>
             {
@@ -94,5 +137,17 @@ namespace TAUPortal.Services
                 Data = dtos
             };
         }
+
+        /// <summary>Admins may grade anywhere; everyone else must staff the section.</summary>
+        private Task<bool> AuthorizeSectionAsync(
+            CallerContext caller,
+            int sectionId,
+            CancellationToken cancellationToken)
+            => caller.IsAdmin
+                ? Task.FromResult(true)
+                : AccessGuard.IsSectionStaffAsync(_db, caller.PersonId, sectionId, cancellationToken);
+
+        private static ServiceResult<T> Fail<T>(ErrorType errorType, string? message)
+            => new() { Success = false, ErrorType = errorType, ErrorMessage = message };
     }
 }

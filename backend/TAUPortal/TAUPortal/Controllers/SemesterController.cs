@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TAUPortal.Dtos.Semester;
 using TAUPortal.Interfaces;
@@ -13,11 +14,13 @@ namespace TAUPortal.Controllers
         public SemesterController(ISemesterService semesterService) => _semesterService = semesterService;
 
         // GET: api/semesters
+        [Authorize]
         [HttpGet]
         public async Task<IActionResult> GetSemesters(CancellationToken cancellationToken)
             => Ok(await _semesterService.GetSemestersAsync(cancellationToken));
 
         // GET: api/semesters/{id}
+        [Authorize]
         [HttpGet("{id}")]
         public async Task<IActionResult> GetById(int id, CancellationToken cancellationToken)
         {
@@ -29,6 +32,7 @@ namespace TAUPortal.Controllers
         }
 
         // POST: api/semesters
+        [Authorize(Roles = "Admin")]
         [HttpPost]
         public async Task<IActionResult> Create(SemesterCreateDto request, CancellationToken cancellationToken)
         {
@@ -40,6 +44,7 @@ namespace TAUPortal.Controllers
         }
 
         // PUT: api/semesters/{id}
+        [Authorize(Roles = "Admin")]
         [HttpPut("{id}")]
         public async Task<IActionResult> Update(int id, SemesterUpdateDto request, CancellationToken cancellationToken)
         {
@@ -51,6 +56,7 @@ namespace TAUPortal.Controllers
         }
 
         // DELETE: api/semesters/{id}
+        [Authorize(Roles = "Admin")]
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
         {

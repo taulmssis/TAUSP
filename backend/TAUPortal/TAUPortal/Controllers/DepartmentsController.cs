@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TAUPortal.Dtos.Department;
 using TAUPortal.Interfaces;
@@ -13,11 +14,13 @@ namespace TAUPortal.Controllers
         public DepartmentsController(IDepartmentService departmentService) => _departmentService = departmentService;
 
         // GET: api/departments
+        [Authorize]
         [HttpGet]
         public async Task<IActionResult> GetDepartments(CancellationToken cancellationToken)
             => Ok(await _departmentService.GetDepartmentsAsync(cancellationToken));
 
         // GET: api/departments/1
+        [Authorize]
         [HttpGet("{departmentId:int}")]
         public async Task<IActionResult> GetDepartment(int departmentId, CancellationToken cancellationToken)
         {
@@ -29,6 +32,7 @@ namespace TAUPortal.Controllers
         }
 
         // POST: api/departments
+        [Authorize(Roles = "Admin")]
         [HttpPost]
         public async Task<IActionResult> CreateDepartment(DepartmentCreateDto request, CancellationToken cancellationToken)
         {
@@ -40,10 +44,11 @@ namespace TAUPortal.Controllers
         }
 
         // PUT: api/departments/1
+        [Authorize(Roles = "Admin")]
         [HttpPut("{departmentId:int}")]
         public async Task<IActionResult> UpdateDepartment(int departmentId, DepartmentUpdateDto request, CancellationToken cancellationToken)
         {
-            var result = await _departmentService.UpdateDepartmentByIdAsync(departmentId, request, cancellationToken);
+            var result = await _departmentService.UpdateDepartmentAsync(departmentId, request, cancellationToken);
             if (!result.Success)
                 return this.ToActionResult(result);
 
@@ -51,6 +56,7 @@ namespace TAUPortal.Controllers
         }
 
         // DELETE: api/departments/1
+        [Authorize(Roles = "Admin")]
         [HttpDelete("{departmentId:int}")]
         public async Task<IActionResult> DeleteDepartment(int departmentId, CancellationToken cancellationToken)
         {

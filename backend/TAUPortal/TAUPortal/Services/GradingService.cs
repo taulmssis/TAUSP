@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using TAUPortal.Data;
 using TAUPortal.Dtos.Grading;
 using TAUPortal.Interfaces;
@@ -17,27 +17,35 @@ namespace TAUPortal.Services
             _db = db;
         }
 
-        public async Task<ServiceResult<FinalGradeReferenceDto>> GetFinalReferenceAsync(int enrollmentId)
+        public async Task<ServiceResult<FinalGradeReferenceDto>> GetFinalReferenceAsync(
+            int enrollmentId,
+            CallerContext caller,
+            CancellationToken cancellationToken = default)
         {
             var enrollment = await _db.Enrollments
                 .Include(e => e.Section)
                     .ThenInclude(s => s.Assessments)
-                .FirstOrDefaultAsync(e => e.ID == enrollmentId);
+                .FirstOrDefaultAsync(e => e.ID == enrollmentId, cancellationToken);
 
             if (enrollment is null)
             {
-                return new ServiceResult<FinalGradeReferenceDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Enrollment not found."
-                };
+                return Fail<FinalGradeReferenceDto>(ErrorType.NotFound, "Enrollment not found.");
+            }
+
+            // The role attribute on the controller only proves the caller is teaching staff
+            // somewhere; this proves they teach *this* enrollment's section.
+            var authorized = await AuthorizeSectionAsync(caller, enrollment.SectionID, cancellationToken);
+            if (!authorized)
+            {
+                return Fail<FinalGradeReferenceDto>(
+                    ErrorType.Forbidden,
+                    "You are not assigned to the section this enrollment belongs to.");
             }
 
             var results = await _db.AssessmentResults
                 .Include(r => r.Assessment)
                 .Where(r => r.EnrollmentID == enrollmentId)
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
 
             var totalAssessments = enrollment.Section.Assessments.Count;
 
@@ -55,15 +63,9 @@ namespace TAUPortal.Services
             {
                 weightedScore = GradeCalculator.CalculateFinalResult(results);
             }
-            catch (ArgumentException ex)
+            catch (GradeWeightMismatchException ex)
             {
-                // Total weight of graded assessments isn't 1.0 yet (grading still in progress)
-                return new ServiceResult<FinalGradeReferenceDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Validation,
-                    ErrorMessage = ex.Message
-                };
+                return Fail<FinalGradeReferenceDto>(ErrorType.Validation, ex.Message);
             }
 
             return new ServiceResult<FinalGradeReferenceDto>
@@ -73,30 +75,33 @@ namespace TAUPortal.Services
             };
         }
 
-        public async Task<ServiceResult<SectionGradeDetailsDto>> SubmitLetterGradeAsync(int enrollmentId, SectionGradeUpsertDto dto)
+        public async Task<ServiceResult<SectionGradeDetailsDto>> SubmitLetterGradeAsync(
+            int enrollmentId,
+            SectionGradeUpsertDto dto,
+            CallerContext caller,
+            CancellationToken cancellationToken = default)
         {
-            var enrollment = await _db.Enrollments.AnyAsync(e => e.ID == enrollmentId);
-            if (!enrollment)
+            var sectionId = await AccessGuard.GetEnrollmentSectionIdAsync(_db, enrollmentId, cancellationToken);
+            if (sectionId is null)
             {
-                return new ServiceResult<SectionGradeDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Enrollment not found."
-                };
+                return Fail<SectionGradeDetailsDto>(ErrorType.NotFound, "Enrollment not found.");
+            }
+
+            var authorized = await AuthorizeSectionAsync(caller, sectionId.Value, cancellationToken);
+            if (!authorized)
+            {
+                return Fail<SectionGradeDetailsDto>(
+                    ErrorType.Forbidden,
+                    "You are not assigned to the section this enrollment belongs to.");
             }
 
             if (string.IsNullOrWhiteSpace(dto.LetterGrade))
             {
-                return new ServiceResult<SectionGradeDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Validation,
-                    ErrorMessage = "Letter grade is required."
-                };
+                return Fail<SectionGradeDetailsDto>(ErrorType.Validation, "Letter grade is required.");
             }
 
-            var sectionGrade = await _db.SectionGrades.FirstOrDefaultAsync(g => g.EnrollmentID == enrollmentId);
+            var sectionGrade = await _db.SectionGrades
+                .FirstOrDefaultAsync(g => g.EnrollmentID == enrollmentId, cancellationToken);
             var now = DateTime.UtcNow;
 
             if (sectionGrade is null)
@@ -115,7 +120,25 @@ namespace TAUPortal.Services
                 sectionGrade.LetterGrade = dto.LetterGrade;
             }
 
-            await _db.SaveChangesAsync();
+            // The existing-grade lookup above isn't atomic with this save, so two graders
+            // submitting at once can collide on the enrollment's grade row; report that as a
+            // Conflict rather than letting it surface as an unhandled exception.
+            try
+            {
+                await _db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Fail<SectionGradeDetailsDto>(
+                    ErrorType.Conflict,
+                    "This grade was modified by someone else. Please reload and try again.");
+            }
+            catch (DbUpdateException)
+            {
+                return Fail<SectionGradeDetailsDto>(
+                    ErrorType.Conflict,
+                    "Could not save this grade due to a data conflict.");
+            }
 
             return new ServiceResult<SectionGradeDetailsDto>
             {
@@ -128,5 +151,18 @@ namespace TAUPortal.Services
                 )
             };
         }
+
+        /// <summary>Admins may grade anywhere; everyone else must staff the section.</summary>
+        private Task<bool> AuthorizeSectionAsync(
+            CallerContext caller,
+            int sectionId,
+            CancellationToken cancellationToken)
+            => caller.IsAdmin
+                ? Task.FromResult(true)
+                : AccessGuard.IsSectionStaffAsync(_db, caller.PersonId, sectionId, cancellationToken);
+
+        private static ServiceResult<T> Fail<T>(ErrorType errorType, string? message)
+            => new() { Success = false, ErrorType = errorType, ErrorMessage = message };
+
     }
 }

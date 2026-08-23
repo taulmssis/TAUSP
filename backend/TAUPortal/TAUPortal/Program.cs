@@ -8,6 +8,7 @@ using TAUPortal.Data;
 using TAUPortal.Interfaces;
 using TAUPortal.Services;
 using TAUPortal.Validations;
+using TAUPortal.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -73,19 +74,25 @@ builder.Services.AddScoped<IRoleValidator,  RoleValidator>();
 builder.Services.AddScoped<IAssessmentService, AssessmentService>();
 builder.Services.AddScoped<IFileStorageService, FileStorageService>();
 builder.Services.AddScoped<IAnnouncementService, AnnouncementService>();
+builder.Services.AddScoped<IGradingService, GradingService>();
+builder.Services.AddScoped<IAssessmentResultService, AssessmentResultService>();
+builder.Services.AddScoped<ISubmissionService, SubmissionService>();
+builder.Services.AddScoped<ICalendarService, CalendarService>();
 
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Frontend", policy =>
     {
         policy
-            .AllowAnyOrigin()
+            .WithOrigins("http://localhost:5173")
             .AllowAnyHeader()
             .AllowAnyMethod();
     });
 });
 
 var app = builder.Build();
+
+app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

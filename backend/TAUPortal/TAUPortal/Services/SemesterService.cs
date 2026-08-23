@@ -53,8 +53,6 @@ namespace TAUPortal.Services
 
             _context.Semesters.Add(semester);
 
-            // The duplicate-name check above isn't atomic with this insert, so a race
-            // can still hit the unique index; report it as Conflict instead of crashing.
             try
             {
                 await _context.SaveChangesAsync(cancellationToken);
@@ -92,12 +90,13 @@ namespace TAUPortal.Services
             semester.EndDate = request.EndDate;
             semester.IsActive = request.IsActive;
 
-            // Same TOCTOU gap as CreateSemesterAsync: the duplicate-name check can be
-            // stale by save time, so let the unique index have the final say and surface
-            // that as a Conflict rather than an unhandled exception.
             try
             {
                 await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Fail(ErrorType.Conflict, "This semester was modified by someone else. Please reload and try again.");
             }
             catch (DbUpdateException)
             {
@@ -116,9 +115,6 @@ namespace TAUPortal.Services
             var dto = ToDto(semester);
             _context.Semesters.Remove(semester);
 
-            // Section references Semester with a Restrict delete behavior on purpose, so
-            // deleting a semester that still has sections throws here instead of silently
-            // cascading away academic history.
             try
             {
                 await _context.SaveChangesAsync(cancellationToken);

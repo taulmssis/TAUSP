@@ -84,12 +84,7 @@ namespace TAUPortal.Services
 
             if (user == null)
             {
-                return new ServiceResult<UserDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "User not found."
-                };
+                return Fail<UserDetailsDto>(ErrorType.NotFound, "User not found.");
             }
 
             return new ServiceResult<UserDetailsDto>
@@ -110,12 +105,7 @@ namespace TAUPortal.Services
 
             if (existingUser)
             {
-                return new ServiceResult<UserCreatedDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Conflict,
-                    ErrorMessage = "This person already has a user account."
-                };
+                return Fail<UserCreatedDto>(ErrorType.Conflict, "This person already has a user account.");
             }
 
             var person = await _context.People
@@ -127,12 +117,7 @@ namespace TAUPortal.Services
 
             if (person == null)
             {
-                return new ServiceResult<UserCreatedDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Person not found."
-                };
+                return Fail<UserCreatedDto>(ErrorType.NotFound, "Person not found.");
             }
 
             var role = await _context.Roles
@@ -142,24 +127,14 @@ namespace TAUPortal.Services
 
             if (role == null)
             {
-                return new ServiceResult<UserCreatedDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Role not found."
-                };
+                return Fail<UserCreatedDto>(ErrorType.NotFound, "Role not found.");
             }
 
             if (!_roleValidator.IsRoleValidForPerson(
                 role.RoleName,
                 person))
             {
-                return new ServiceResult<UserCreatedDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Conflict,
-                    ErrorMessage = "This role is not valid for this person."
-                };
+                return Fail<UserCreatedDto>(ErrorType.Conflict, "This role is not valid for this person.");
             }
 
             string username;
@@ -178,12 +153,7 @@ namespace TAUPortal.Services
             }
             else
             {
-                return new ServiceResult<UserCreatedDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Conflict,
-                    ErrorMessage = "Unable to generate a username for this person."
-                };
+                return Fail<UserCreatedDto>(ErrorType.Conflict, "Unable to generate a username for this person.");
             }
 
             var temporaryPassword = GenerateTemporaryPassword();
@@ -208,12 +178,7 @@ namespace TAUPortal.Services
             }
             catch (DbUpdateException)
             {
-                return new ServiceResult<UserCreatedDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Conflict,
-                    ErrorMessage = "Could not create user due to a data conflict."
-                };
+                return Fail<UserCreatedDto>(ErrorType.Conflict, "Could not create user due to a data conflict.");
             }
 
             var userDetails = new UserDetailsDto(
@@ -248,12 +213,7 @@ namespace TAUPortal.Services
 
             if (user == null)
             {
-                return new ServiceResult<UserDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "User not found."
-                };
+                return Fail<UserDetailsDto>(ErrorType.NotFound, "User not found.");
             }
 
             if (request.UniversityEmail != null)
@@ -268,12 +228,7 @@ namespace TAUPortal.Services
 
                 if (newRole == null)
                 {
-                    return new ServiceResult<UserDetailsDto>
-                    {
-                        Success = false,
-                        ErrorType = ErrorType.NotFound,
-                        ErrorMessage = "Role not found."
-                    };
+                    return Fail<UserDetailsDto>(ErrorType.NotFound, "Role not found.");
                 }
 
                 var person = await _context.People
@@ -285,24 +240,14 @@ namespace TAUPortal.Services
 
                 if (person == null)
                 {
-                    return new ServiceResult<UserDetailsDto>
-                    {
-                        Success = false,
-                        ErrorType = ErrorType.NotFound,
-                        ErrorMessage = "Person not found."
-                    };
+                    return Fail<UserDetailsDto>(ErrorType.NotFound, "Person not found.");
                 }
 
                 if (!_roleValidator.IsRoleValidForPerson(
                     newRole.RoleName,
                     person))
                 {
-                    return new ServiceResult<UserDetailsDto>
-                    {
-                        Success = false,
-                        ErrorType = ErrorType.Conflict,
-                        ErrorMessage = "This role is not valid for this person."
-                    };
+                    return Fail<UserDetailsDto>(ErrorType.Conflict, "This role is not valid for this person.");
                 }
 
                 user.RoleID = newRole.ID;
@@ -318,23 +263,11 @@ namespace TAUPortal.Services
             }
             catch (DbUpdateConcurrencyException)
             {
-                return new ServiceResult<UserDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Conflict,
-                    ErrorMessage =
-                        "This user was modified by someone else. Please reload and try again."
-                };
+                return Fail<UserDetailsDto>(ErrorType.Conflict, "This user was modified by someone else. Please reload and try again.");
             }
             catch (DbUpdateException)
             {
-                return new ServiceResult<UserDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Conflict,
-                    ErrorMessage =
-                        "Could not update user due to a data conflict."
-                };
+                return Fail<UserDetailsDto>(ErrorType.Conflict, "Could not update user due to a data conflict.");
             }
 
             return new ServiceResult<UserDetailsDto>
@@ -356,12 +289,7 @@ namespace TAUPortal.Services
 
             if (user == null)
             {
-                return new ServiceResult<UserDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "User not found."
-                };
+                return Fail<UserDetailsDto>(ErrorType.NotFound, "User not found.");
             }
 
             var userDetails = ToDto(user);
@@ -374,13 +302,7 @@ namespace TAUPortal.Services
             }
             catch (DbUpdateException)
             {
-                return new ServiceResult<UserDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Conflict,
-                    ErrorMessage =
-                        "Cannot delete this user because related records still reference them."
-                };
+                return Fail<UserDetailsDto>(ErrorType.Conflict, "Cannot delete this user because related records still reference them.");
             }
 
             return new ServiceResult<UserDetailsDto>
@@ -389,5 +311,9 @@ namespace TAUPortal.Services
                 Data = userDetails
             };
         }
+
+        private static ServiceResult<T> Fail<T>(ErrorType errorType, string? message)
+            => new() { Success = false, ErrorType = errorType, ErrorMessage = message };
+
     }
 }

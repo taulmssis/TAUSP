@@ -8,7 +8,7 @@ namespace TAUPortal.Controllers
 {
     [Route("api/people")]
     [ApiController]
-    //[Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin")]
     public class PeopleController : ControllerBase
     {
         private readonly IPersonService _personService;
@@ -69,7 +69,7 @@ namespace TAUPortal.Controllers
             PersonUpdateDto request,
             CancellationToken cancellationToken = default)
         {
-            var result = await _personService.UpdatePersonByIdAsync(id, request, cancellationToken);
+            var result = await _personService.UpdatePersonAsync(id, request, cancellationToken);
 
             if (!result.Success)
                 return this.ToActionResult(result);
@@ -83,7 +83,7 @@ namespace TAUPortal.Controllers
             int id,
             CancellationToken cancellationToken = default)
         {
-            var result = await _personService.DeletePersonByIdAsync(id, cancellationToken);
+            var result = await _personService.DeletePersonAsync(id, cancellationToken);
 
             if (!result.Success)
                 return this.ToActionResult(result);

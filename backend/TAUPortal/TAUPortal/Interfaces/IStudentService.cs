@@ -20,7 +20,7 @@ namespace TAUPortal.Interfaces
             StudentCreateDto request,
             CancellationToken cancellationToken = default);
 
-        Task<ServiceResult<StudentDetailsDto>> UpdateStudentByIdAsync(
+        Task<ServiceResult<StudentDetailsDto>> UpdateStudentAsync(
             int studentId,
             StudentUpdateDto request,
             CancellationToken cancellationToken = default);

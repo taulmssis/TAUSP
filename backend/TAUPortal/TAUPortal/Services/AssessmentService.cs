@@ -48,6 +48,18 @@ namespace TAUPortal.Services
             if (section == null)
                 return Fail(ErrorType.NotFound, "Section not found.");
 
+            // A section's assessment weights represent shares of one whole grade, so the
+            // running total must never exceed 1.0. It is allowed to sit below 1.0 while a
+            // semester is still being set up; only overshoot is rejected here.
+            var existingWeight = await _context.Assessments
+                .Where(a => a.SectionID == request.SectionId)
+                .SumAsync(a => a.Weight, cancellationToken);
+
+            if (existingWeight + request.Weight > 1.0m)
+                return Fail(
+                    ErrorType.Validation,
+                    $"Total assessment weight for this section would become {existingWeight + request.Weight:0.##}, which exceeds 1.0. Remaining available weight is {1.0m - existingWeight:0.##}.");
+
             var assessment = new Assessment
             {
                 SectionID = request.SectionId,
@@ -85,7 +97,18 @@ namespace TAUPortal.Services
                 assessment.Title = request.Title;
 
             if (request.Weight.HasValue)
+            {
+                var otherWeight = await _context.Assessments
+                    .Where(a => a.SectionID == assessment.SectionID && a.ID != assessmentId)
+                    .SumAsync(a => a.Weight, cancellationToken);
+
+                if (otherWeight + request.Weight.Value > 1.0m)
+                    return Fail(
+                        ErrorType.Validation,
+                        $"Total assessment weight for this section would become {otherWeight + request.Weight.Value:0.##}, which exceeds 1.0. Remaining available weight is {1.0m - otherWeight:0.##}.");
+
                 assessment.Weight = request.Weight.Value;
+            }
 
             if (request.Type.HasValue)
                 assessment.Type = request.Type.Value;
@@ -96,11 +119,13 @@ namespace TAUPortal.Services
             if (request.ScheduledEnd.HasValue)
                 assessment.ScheduledEnd = request.ScheduledEnd.Value;
 
-            // Same as CreateAssessmentAsync: no uniqueness pre-check exists here, so this
-            // only guards against constraint violations the DB itself enforces.
             try
             {
                 await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Fail(ErrorType.Conflict, "This assessment was modified by someone else. Please reload and try again.");
             }
             catch (DbUpdateException)
             {
@@ -119,9 +144,6 @@ namespace TAUPortal.Services
             var dto = ToDto(assessment);
             _context.Assessments.Remove(assessment);
 
-            // AssessmentResult/Assignment are Cascade-deleted from Assessment, so this
-            // mainly guards against any other constraint violation the DB enforces
-            // rather than a foreign-key conflict.
             try
             {
                 await _context.SaveChangesAsync(cancellationToken);

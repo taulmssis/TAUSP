@@ -47,6 +47,11 @@ namespace TAUPortal.Services
                     return Fail(ErrorType.NotFound, "Department head (instructor) not found.");
             }
 
+            bool duplicateName = await _context.Departments
+                .AnyAsync(d => d.DepartmentName == request.DepartmentName, cancellationToken);
+            if (duplicateName)
+                return Fail(ErrorType.Conflict, "A department with this name already exists.");
+
             var department = new Department
             {
                 DepartmentName = request.DepartmentName,
@@ -58,9 +63,6 @@ namespace TAUPortal.Services
 
             _context.Departments.Add(department);
 
-            // No uniqueness rule is pre-checked above (unlike Course/Section/Semester), so
-            // this is purely a safety net: any constraint violation the DB itself enforces
-            // surfaces as a Conflict instead of an unhandled exception.
             try
             {
                 await _context.SaveChangesAsync(cancellationToken);
@@ -73,14 +75,21 @@ namespace TAUPortal.Services
             return new ServiceResult<DepartmentDetailsDto> { Success = true, Data = ToDto(department) };
         }
 
-        public async Task<ServiceResult<DepartmentDetailsDto>> UpdateDepartmentByIdAsync(int departmentId, DepartmentUpdateDto request, CancellationToken cancellationToken = default)
+        public async Task<ServiceResult<DepartmentDetailsDto>> UpdateDepartmentAsync(int departmentId, DepartmentUpdateDto request, CancellationToken cancellationToken = default)
         {
             var department = await _context.Departments.FirstOrDefaultAsync(d => d.ID == departmentId, cancellationToken);
             if (department == null)
                 return Fail(ErrorType.NotFound, "Department not found.");
 
             if (request.DepartmentName != null)
+            {
+                bool duplicateName = await _context.Departments
+                    .AnyAsync(d => d.ID != departmentId && d.DepartmentName == request.DepartmentName, cancellationToken);
+                if (duplicateName)
+                    return Fail(ErrorType.Conflict, "A department with this name already exists.");
+
                 department.DepartmentName = request.DepartmentName;
+            }
 
             if (request.BelongedUni != null)
                 department.BelongedUni = request.BelongedUni;
@@ -108,12 +117,13 @@ namespace TAUPortal.Services
             if (request.GradeSystem.HasValue)
                 department.GradeSystem = request.GradeSystem.Value;
 
-            // Same as CreateDepartmentAsync: no uniqueness pre-check exists for this
-            // entity, so this only guards against constraint violations the DB itself
-            // enforces, turning them into a Conflict instead of a crash.
             try
             {
                 await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Fail(ErrorType.Conflict, "This department was modified by someone else. Please reload and try again.");
             }
             catch (DbUpdateException)
             {
@@ -132,9 +142,6 @@ namespace TAUPortal.Services
             var dto = ToDto(department);
             _context.Departments.Remove(department);
 
-            // Course references Department with a Restrict delete behavior on purpose, so
-            // deleting a department that still has courses throws here instead of
-            // silently cascading away academic data.
             try
             {
                 await _context.SaveChangesAsync(cancellationToken);

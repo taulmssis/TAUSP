@@ -1,5 +1,4 @@
-﻿// Services/CalendarService.cs
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using TAUPortal.Data;
 using TAUPortal.Dtos.Calendar;
 using TAUPortal.Interfaces;
@@ -17,17 +16,29 @@ namespace TAUPortal.Services
             _db = db;
         }
 
-        public async Task<ServiceResult<List<CalendarEventDto>>> GetStudentCalendarAsync(int studentId)
+        public async Task<ServiceResult<List<CalendarEventDto>>> GetStudentCalendarAsync(
+            int studentId,
+            CallerContext caller,
+            CancellationToken cancellationToken = default)
         {
-            var studentExists = await _db.Students.AnyAsync(s => s.ID == studentId);
+            var studentExists = await _db.Students.AnyAsync(s => s.ID == studentId, cancellationToken);
             if (!studentExists)
             {
-                return new ServiceResult<List<CalendarEventDto>>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Student not found."
-                };
+                return Fail<List<CalendarEventDto>>(ErrorType.NotFound, "Student not found.");
+            }
+
+            // studentId comes straight from the route, so without this any signed-in user
+            // could read anyone's timetable. Admins see all; teaching staff see only students
+            // they actually teach; a student sees only themselves.
+            var authorized = caller.IsAdmin
+                || await AccessGuard.IsSelfAsync(_db, caller.PersonId, studentId, cancellationToken)
+                || await AccessGuard.TeachesStudentAsync(_db, caller.PersonId, studentId, cancellationToken);
+
+            if (!authorized)
+            {
+                return Fail<List<CalendarEventDto>>(
+                    ErrorType.Forbidden,
+                    "You are not allowed to view this student's calendar.");
             }
 
             var enrollments = await _db.Enrollments
@@ -41,7 +52,7 @@ namespace TAUPortal.Services
                 .Include(e => e.Section)
                     .ThenInclude(s => s.Assessments)
                         .ThenInclude(a => a.Assignment)
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
 
             var events = new List<CalendarEventDto>();
 
@@ -99,5 +110,9 @@ namespace TAUPortal.Services
                 Data = events.OrderBy(e => e.Start).ToList()
             };
         }
+
+        private static ServiceResult<T> Fail<T>(ErrorType errorType, string? message)
+            => new() { Success = false, ErrorType = errorType, ErrorMessage = message };
+
     }
 }
