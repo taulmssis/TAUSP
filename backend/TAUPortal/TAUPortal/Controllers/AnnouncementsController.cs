@@ -43,7 +43,7 @@ namespace TAUPortal.Controllers
 
         // POST: api/announcements
         [Authorize(Roles = "Instructor, DepartmentHead, Admin")]
-        [HttpPost("create")]
+        [HttpPost]
         public async Task<IActionResult> CreateAnnouncement(
             AnnouncementCreateDto request,
             CancellationToken cancellationToken)
@@ -67,7 +67,7 @@ namespace TAUPortal.Controllers
 
         // PUT: api/announcements/{id}
         [Authorize(Roles = "Instructor, DepartmentHead, Admin")]
-        [HttpPut("{id}/update")]
+        [HttpPut("{id}")]
         public async Task<IActionResult> UpdateAnnouncement(
             int id,
             AnnouncementUpdateDto request,

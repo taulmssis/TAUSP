@@ -30,6 +30,15 @@ import ProfilePageT from './tePages/ProfilePageT';
 import ChangePasswordT from './tePages/ChangePasswordT';
 import CourseDetailsT from './tePages/CourseDetailsT';
 
+// COORDINATOR PAGES
+import ChangePasswordPageC from './coPages/ChangePasswordPageC';
+import CourseDetailsC from './coPages/CourseDetailsC';
+import MyCoursesC from './coPages/MyCoursesC';
+import NotificationsPageC from './coPages/NotificationsPageC';
+import ProfilePageC from './coPages/ProfilePageC';
+import SectionManagementC from './coPages/SectionManagementC';
+import StudentManagementC from './coPages/StudentManagementC';
+
 // Route Guard Component
 function ProtectedRoute({ allowedRoles, userRole, children }) {
   const token = localStorage.getItem('accessToken') || localStorage.getItem('token');
@@ -95,6 +104,16 @@ export default function App() {
       case 'CourseDetailsT': navigate('/teacher/course-details'); break;
       case 'ChangePasswordT': navigate('/teacher/change-password'); break;
       default: navigate('/dashboard');
+
+      //Coordinator Pages
+      case 'ChangePasswordPageC': navigate('/coordinator/change-password'); break;
+      case 'CourseDetailsC': navigate('/coordinator/course-details'); break;
+      case 'MyCoursesC': navigate('/coordinator/my-courses'); break;
+      case 'NotificationsPageC': navigate('/coordinator/notifications'); break;
+      case 'ProfilePageC': navigate('/coordinator/profile'); break;
+      case 'SectionManagementC': navigate('/coordinator/section-management'); break;
+      case 'StudentManagementC': navigate('/coordinator/student-management'); break;
+
     }
   };
 
@@ -290,6 +309,71 @@ export default function App() {
                     </ProtectedRoute>
                   }
                 />
+
+                {/* Protected Coordinator Routes */}
+                <Route
+                  path="coordinator/my-courses"
+                  element={
+                    <ProtectedRoute allowedRoles={['coordinator']} userRole={userRole}>
+                      <MyCoursesC
+                        setActivePage={handleSetActivePage}
+                        setSelectedCourse={setSelectedCourse}
+                      />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="coordinator/profile"
+                  element={
+                    <ProtectedRoute allowedRoles={['coordinator']} userRole={userRole}>
+                      <ProfilePageC setActivePage={handleSetActivePage} />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="coordinator/change-password"
+                  element={
+                    <ProtectedRoute allowedRoles={['coordinator']} userRole={userRole}>
+                      <ChangePasswordPageC setActivePage={handleSetActivePage} />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="coordinator/course-details"
+                  element={
+                    <ProtectedRoute allowedRoles={['coordinator']} userRole={userRole}>
+                      <CourseDetailsC
+                        courseData={selectedCourse}
+                        onBack={() => handleSetActivePage('MyCoursesC')}
+                      />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="coordinator/notifications"
+                  element={
+                    <ProtectedRoute allowedRoles={['coordinator']} userRole={userRole}>
+                      <NotificationsPageC />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="coordinator/section-management"
+                  element={
+                    <ProtectedRoute allowedRoles={['coordinator']} userRole={userRole}>
+                      <SectionManagementC />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="coordinator/student-management"
+                  element={
+                    <ProtectedRoute allowedRoles={['coordinator']} userRole={userRole}>
+                      <StudentManagementC />
+                    </ProtectedRoute>
+                  }
+                />
+
 
                 {/* Wildcard Fallback */}
                 <Route path="*" element={<Navigate to="/login" replace />} />
