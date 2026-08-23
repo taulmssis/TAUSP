@@ -1,4 +1,4 @@
-﻿using TAUPortal.Dtos.Enrollment;
+using TAUPortal.Dtos.Enrollment;
 using TAUPortal.Models.Common;
 
 namespace TAUPortal.Interfaces
@@ -9,18 +9,18 @@ namespace TAUPortal.Interfaces
             int page, int pageSize, CancellationToken cancellationToken = default);
 
         Task<ServiceResult<List<EnrollmentDto>>> GetEnrollmentsBySectionAsync(
-            int sectionId, CancellationToken cancellationToken = default);
+            int sectionId, CallerContext caller, CancellationToken cancellationToken = default);
 
         Task<ServiceResult<List<EnrollmentDto>>> GetEnrollmentsByStudentAsync(
-            int studentId, CancellationToken cancellationToken = default);
+            int studentId, CallerContext caller, CancellationToken cancellationToken = default);
 
         Task<ServiceResult<EnrollmentDto>> GetEnrollmentByIdAsync(
-            int id, CancellationToken cancellationToken = default);
+            int id, CallerContext caller, CancellationToken cancellationToken = default);
 
         Task<ServiceResult<EnrollmentDto>> CreateEnrollmentForSelfAsync(
-            int callerPersonId, EnrollmentCreateDto request, CancellationToken cancellationToken = default);
+            CallerContext caller, EnrollmentCreateDto request, CancellationToken cancellationToken = default);
 
         Task<ServiceResult<EnrollmentDto>> WithdrawEnrollmentForSelfAsync(
-            int callerPersonId, int enrollmentId, CancellationToken cancellationToken = default);
+            CallerContext caller, int enrollmentId, CancellationToken cancellationToken = default);
     }
 }

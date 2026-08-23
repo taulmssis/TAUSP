@@ -1,4 +1,3 @@
-﻿using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TAUPortal.Dtos.Enrollment;
@@ -28,25 +27,36 @@ namespace TAUPortal.Controllers
 
         [HttpGet("by-section/{sectionId}")]
         [Authorize(Roles = "Admin,Instructor,DepartmentHead")]
-        public async Task<IActionResult> GetBySection(int sectionId, CancellationToken cancellationToken = default)
+        public async Task<IActionResult> GetBySection(int sectionId, CancellationToken cancellationToken)
         {
-            var result = await _enrollmentService.GetEnrollmentsBySectionAsync(sectionId, cancellationToken);
+            var caller = this.GetCaller();
+            if (caller == null) return Unauthorized();
+
+            var result = await _enrollmentService.GetEnrollmentsBySectionAsync(sectionId, caller, cancellationToken);
+            if (!result.Success) return this.ToActionResult(result);
             return Ok(result.Data);
         }
 
         [HttpGet("by-student/{studentId}")]
         [Authorize(Roles = "Admin,Instructor,DepartmentHead")]
-        public async Task<IActionResult> GetByStudent(int studentId, CancellationToken cancellationToken = default)
+        public async Task<IActionResult> GetByStudent(int studentId, CancellationToken cancellationToken)
         {
-            var result = await _enrollmentService.GetEnrollmentsByStudentAsync(studentId, cancellationToken);
+            var caller = this.GetCaller();
+            if (caller == null) return Unauthorized();
+
+            var result = await _enrollmentService.GetEnrollmentsByStudentAsync(studentId, caller, cancellationToken);
+            if (!result.Success) return this.ToActionResult(result);
             return Ok(result.Data);
         }
 
         [HttpGet("{id}")]
         [Authorize]
-        public async Task<IActionResult> GetEnrollmentById(int id, CancellationToken cancellationToken = default)
+        public async Task<IActionResult> GetEnrollmentById(int id, CancellationToken cancellationToken)
         {
-            var result = await _enrollmentService.GetEnrollmentByIdAsync(id, cancellationToken);
+            var caller = this.GetCaller();
+            if (caller == null) return Unauthorized();
+
+            var result = await _enrollmentService.GetEnrollmentByIdAsync(id, caller, cancellationToken);
             if (!result.Success) return this.ToActionResult(result);
             return Ok(result.Data);
         }
@@ -55,10 +65,12 @@ namespace TAUPortal.Controllers
         [Authorize(Roles = "Student")]
         public async Task<IActionResult> CreateEnrollment(
             EnrollmentCreateDto request,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken)
         {
-            var callerPersonId = int.Parse(User.FindFirstValue("PersonID")!);
-            var result = await _enrollmentService.CreateEnrollmentForSelfAsync(callerPersonId, request, cancellationToken);
+            var caller = this.GetCaller();
+            if (caller == null) return Unauthorized();
+
+            var result = await _enrollmentService.CreateEnrollmentForSelfAsync(caller, request, cancellationToken);
 
             if (!result.Success)
                 return this.ToActionResult(result);
@@ -72,10 +84,12 @@ namespace TAUPortal.Controllers
 
         [HttpPut("{id}/withdraw")]
         [Authorize(Roles = "Student")]
-        public async Task<IActionResult> WithdrawEnrollment(int id, CancellationToken cancellationToken = default)
+        public async Task<IActionResult> WithdrawEnrollment(int id, CancellationToken cancellationToken)
         {
-            var callerPersonId = int.Parse(User.FindFirstValue("PersonID")!);
-            var result = await _enrollmentService.WithdrawEnrollmentForSelfAsync(callerPersonId, id, cancellationToken);
+            var caller = this.GetCaller();
+            if (caller == null) return Unauthorized();
+
+            var result = await _enrollmentService.WithdrawEnrollmentForSelfAsync(caller, id, cancellationToken);
 
             if (!result.Success)
                 return this.ToActionResult(result);
