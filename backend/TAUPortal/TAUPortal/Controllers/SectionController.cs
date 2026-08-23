@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TAUPortal.Dtos.Section;
 using TAUPortal.Interfaces;
@@ -13,16 +14,19 @@ namespace TAUPortal.Controllers
         public SectionController(ISectionService sectionService) => _sectionService = sectionService;
 
         // GET: api/Sections
+        [Authorize(Roles = "Admin")]
         [HttpGet]
         public async Task<IActionResult> GetSections(CancellationToken cancellationToken)
             => Ok(await _sectionService.GetSectionsAsync(cancellationToken));
 
         // GET: api/Sections/by-course/{courseId}
+        [Authorize]
         [HttpGet("by-course/{courseId}")]
         public async Task<IActionResult> GetByCourse(int courseId, CancellationToken cancellationToken)
             => Ok(await _sectionService.GetSectionsByCourseAsync(courseId, cancellationToken));
 
         // GET: api/Sections/{id}
+        [Authorize]
         [HttpGet("{id}")]
         public async Task<IActionResult> GetById(int id, CancellationToken cancellationToken)
         {
@@ -34,6 +38,7 @@ namespace TAUPortal.Controllers
         }
 
         // POST: api/Sections
+        [Authorize(Roles = "Admin")]
         [HttpPost]
         public async Task<IActionResult> Create(SectionCreateDto request, CancellationToken cancellationToken)
         {
@@ -45,6 +50,7 @@ namespace TAUPortal.Controllers
         }
 
         // PUT: api/Sections/{id}
+        [Authorize(Roles = "Admin")]
         [HttpPut("{id}")]
         public async Task<IActionResult> Update(int id, SectionUpdateDto request, CancellationToken cancellationToken)
         {
@@ -56,6 +62,7 @@ namespace TAUPortal.Controllers
         }
 
         // POST: api/Sections/{id}/staff
+        [Authorize(Roles = "Admin")]
         [HttpPost("{id}/staff")]
         public async Task<IActionResult> AddStaff(int id, SectionAddStaffDto request, CancellationToken cancellationToken)
         {
@@ -67,6 +74,7 @@ namespace TAUPortal.Controllers
         }
 
         // DELETE: api/Sections/{id}/staff/{personId}
+        [Authorize(Roles = "Admin")]
         [HttpDelete("{id}/staff/{personId}")]
         public async Task<IActionResult> RemoveStaff(int id, int personId, CancellationToken cancellationToken)
         {
@@ -78,6 +86,7 @@ namespace TAUPortal.Controllers
         }
 
         // DELETE: api/Sections/{id}
+        [Authorize(Roles = "Admin")]
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
         {

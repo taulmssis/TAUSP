@@ -1,5 +1,4 @@
-﻿using System.Data;
-using System.Linq.Expressions;
+﻿using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using TAUPortal.Data;
 using TAUPortal.Dtos.Person;
@@ -73,12 +72,7 @@ namespace TAUPortal.Services
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (person == null)
-                return new ServiceResult<PersonDetailsDto>
-                { 
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Person not found."
-                };
+                return Fail<PersonDetailsDto>(ErrorType.NotFound, "Person not found.");
 
             return new ServiceResult<PersonDetailsDto>
             {
@@ -87,7 +81,7 @@ namespace TAUPortal.Services
             };
         }
 
-        public async Task<ServiceResult<PersonDetailsDto>> UpdatePersonByIdAsync(
+        public async Task<ServiceResult<PersonDetailsDto>> UpdatePersonAsync(
             int id,
             PersonUpdateDto request,
             CancellationToken cancellationToken = default)
@@ -96,12 +90,7 @@ namespace TAUPortal.Services
                 .FirstOrDefaultAsync(p => p.ID == id, cancellationToken);
 
             if (person == null)
-                return new ServiceResult<PersonDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Person not found."
-                };
+                return Fail<PersonDetailsDto>(ErrorType.NotFound, "Person not found.");
 
             if (request.FirstName != null)
                 person.FirstName = request.FirstName;
@@ -142,12 +131,11 @@ namespace TAUPortal.Services
             }
             catch (DbUpdateConcurrencyException)
             {
-                return new ServiceResult<PersonDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Conflict,
-                    ErrorMessage = "This person was modified by someone else. Please reload and try again."
-                };
+                return Fail<PersonDetailsDto>(ErrorType.Conflict, "This person was modified by someone else. Please reload and try again.");
+            }
+            catch (DbUpdateException)
+            {
+                return Fail<PersonDetailsDto>(ErrorType.Conflict, "Could not update person due to a data conflict.");
             }
 
             return new ServiceResult<PersonDetailsDto>
@@ -170,12 +158,7 @@ namespace TAUPortal.Services
 
             if (existingPerson)
             {
-                return new ServiceResult<PersonDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Conflict,
-                    ErrorMessage = "A person with the same personal information already exists."
-                };
+                return Fail<PersonDetailsDto>(ErrorType.Conflict, "A person with the same personal information already exists.");
             }
             var person = new Person
             {
@@ -200,12 +183,7 @@ namespace TAUPortal.Services
             }
             catch (DbUpdateException)
             {
-                return new ServiceResult<PersonDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Conflict,
-                    ErrorMessage = "Could not create person due to a data conflict."
-                };
+                return Fail<PersonDetailsDto>(ErrorType.Conflict, "Could not create person due to a data conflict.");
             }
 
             return new ServiceResult<PersonDetailsDto>
@@ -215,7 +193,7 @@ namespace TAUPortal.Services
             };
         }
 
-        public async Task<ServiceResult<PersonDetailsDto>> DeletePersonByIdAsync(
+        public async Task<ServiceResult<PersonDetailsDto>> DeletePersonAsync(
             int id,
             CancellationToken cancellationToken = default)
         {
@@ -224,13 +202,7 @@ namespace TAUPortal.Services
 
             if (person == null)
             {
-                return new ServiceResult<PersonDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Person not found."
-
-                };
+                return Fail<PersonDetailsDto>(ErrorType.NotFound, "Person not found.");
             }
 
             var personDetails = ToDto(person);
@@ -243,12 +215,7 @@ namespace TAUPortal.Services
             }
             catch (DbUpdateException)
             {
-                return new ServiceResult<PersonDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Conflict,
-                    ErrorMessage = "Cannot delete this person because related records still reference them."
-                };
+                return Fail<PersonDetailsDto>(ErrorType.Conflict, "Cannot delete this person because related records still reference them.");
             }
             return new ServiceResult<PersonDetailsDto>
             {
@@ -256,5 +223,9 @@ namespace TAUPortal.Services
                 Data = personDetails
             };
         }
+
+        private static ServiceResult<T> Fail<T>(ErrorType errorType, string? message)
+            => new() { Success = false, ErrorType = errorType, ErrorMessage = message };
+
     }
 }

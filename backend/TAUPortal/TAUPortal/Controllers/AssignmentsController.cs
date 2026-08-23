@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TAUPortal.Dtos.Assignment;
 using TAUPortal.Interfaces;
@@ -13,11 +14,13 @@ namespace TAUPortal.Controllers
         public AssignmentsController(IAssignmentService assignmentService) => _assignmentService = assignmentService;
 
         // GET: api/assignments
+        [Authorize(Roles = "Admin")]
         [HttpGet]
         public async Task<IActionResult> GetAssignments(CancellationToken cancellationToken)
             => Ok(await _assignmentService.GetAssignmentsAsync(cancellationToken));
 
         // GET: api/assignments/{id}
+        [Authorize(Roles = "Student, Instructor, DepartmentHead, Admin")]
         [HttpGet("{id}")]
         public async Task<IActionResult> GetAssignmentById(int id, CancellationToken cancellationToken)
         {
@@ -29,6 +32,7 @@ namespace TAUPortal.Controllers
         }
 
         // POST: api/assignments
+        [Authorize(Roles = "Instructor, DepartmentHead, Admin")]
         [HttpPost]
         public async Task<IActionResult> CreateAssignment(AssignmentCreateDto request, CancellationToken cancellationToken)
         {
@@ -40,6 +44,7 @@ namespace TAUPortal.Controllers
         }
 
         // PUT: api/assignments/{id}
+        [Authorize(Roles = "Instructor, DepartmentHead, Admin")]
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateAssignment(int id, AssignmentUpdateDto request, CancellationToken cancellationToken)
         {
@@ -51,6 +56,7 @@ namespace TAUPortal.Controllers
         }
 
         // DELETE: api/assignments/{id}
+        [Authorize(Roles = "Instructor, DepartmentHead, Admin")]
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteAssignment(int id, CancellationToken cancellationToken)
         {

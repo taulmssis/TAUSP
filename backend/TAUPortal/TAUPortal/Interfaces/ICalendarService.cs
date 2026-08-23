@@ -1,9 +1,13 @@
-﻿using TAUPortal.Dtos.Calendar;
+using TAUPortal.Dtos.Calendar;
+using TAUPortal.Models.Common;
 
 namespace TAUPortal.Interfaces
 {
     public interface ICalendarService
     {
-        Task<ServiceResult<List<CalendarEventDto>>> GetStudentCalendarAsync(int id);
+        Task<ServiceResult<List<CalendarEventDto>>> GetStudentCalendarAsync(
+            int studentId,
+            CallerContext caller,
+            CancellationToken cancellationToken = default);
     }
 }

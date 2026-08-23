@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Http.HttpResults;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 using TAUPortal.Dtos.Authentication;
@@ -42,6 +43,7 @@ namespace TAUPortal.Controllers
             return Ok(result.Data);
         }
 
+        [Authorize]
         [HttpPut("change-password")]
         public async Task<IActionResult> ChangePassword(
             PasswordChangeDto request,
@@ -64,6 +66,7 @@ namespace TAUPortal.Controllers
             return Ok(result.Data);
         }
 
+        [Authorize]
         [HttpPost("logout")]
         public async Task<IActionResult> Logout(
             RefreshTokenRequestDto request,

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TAUPortal.Dtos.Assignment;
 using TAUPortal.Interfaces;
@@ -13,11 +14,13 @@ namespace TAUPortal.Controllers
         public AssessmentsController(IAssessmentService assessmentService) => _assessmentService = assessmentService;
 
         // GET: api/assessments
+        [Authorize(Roles = "Admin")]
         [HttpGet]
         public async Task<IActionResult> GetAssessments(CancellationToken cancellationToken)
             => Ok(await _assessmentService.GetAssessmentsAsync(cancellationToken));
 
         // GET: api/assessments/{id}
+        [Authorize(Roles = "Instructor, DepartmentHead, Admin")]
         [HttpGet("{id}")]
         public async Task<IActionResult> GetAssessmentById(int id, CancellationToken cancellationToken)
         {
@@ -29,11 +32,13 @@ namespace TAUPortal.Controllers
         }
 
         // GET: api/assessments/section/{sectionId}
+        [Authorize(Roles = "Instructor, DepartmentHead, Admin")]
         [HttpGet("section/{sectionId}")]
         public async Task<IActionResult> GetAssessmentsBySectionId(int sectionId, CancellationToken cancellationToken)
             => Ok(await _assessmentService.GetAssessmentsBySectionIdAsync(sectionId, cancellationToken));
 
         // POST: api/assessments
+        [Authorize(Roles = "Instructor, DepartmentHead, Admin")]
         [HttpPost]
         public async Task<IActionResult> CreateAssessment(AssessmentCreateDto request, CancellationToken cancellationToken)
         {
@@ -45,6 +50,7 @@ namespace TAUPortal.Controllers
         }
 
         // PUT: api/assessments/{id}
+        [Authorize(Roles = "Instructor, DepartmentHead, Admin")]
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateAssessment(int id, AssessmentUpdateDto request, CancellationToken cancellationToken)
         {
@@ -56,6 +62,7 @@ namespace TAUPortal.Controllers
         }
 
         // DELETE: api/assessments/{id}
+        [Authorize(Roles = "Instructor, DepartmentHead, Admin")]
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteAssessment(int id, CancellationToken cancellationToken)
         {

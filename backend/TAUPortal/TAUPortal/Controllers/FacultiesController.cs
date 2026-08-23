@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TAUPortal.Dtos.Faculty;
 using TAUPortal.Interfaces;
@@ -13,11 +14,13 @@ namespace TAUPortal.Controllers
         public FacultiesController(IFacultyService facultyService) => _facultyService = facultyService;
 
         // GET: api/Faculties
+        [Authorize]
         [HttpGet]
         public async Task<IActionResult> GetFaculties(CancellationToken cancellationToken)
             => Ok(await _facultyService.GetFacultiesAsync(cancellationToken));
 
         // GET: api/Faculties/id
+        [Authorize]
         [HttpGet("{id}")]
         public async Task<IActionResult> GetFaculty(int id, CancellationToken cancellationToken)
         {
@@ -29,6 +32,7 @@ namespace TAUPortal.Controllers
         }
 
         // POST: api/Faculties
+        [Authorize(Roles = "Admin")]
         [HttpPost]
         public async Task<IActionResult> CreateFaculty(FacultyCreateDto request, CancellationToken cancellationToken)
         {
@@ -40,10 +44,11 @@ namespace TAUPortal.Controllers
         }
 
         // PUT: api/Faculties/1/
+        [Authorize(Roles = "Admin")]
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateFaculty(int id, FacultyUpdateDto request, CancellationToken cancellationToken)
         {
-            var result = await _facultyService.UpdateFacultyByIdAsync(id, request, cancellationToken);
+            var result = await _facultyService.UpdateFacultyAsync(id, request, cancellationToken);
             if (!result.Success)
                 return this.ToActionResult(result);
 
@@ -51,6 +56,7 @@ namespace TAUPortal.Controllers
         }
 
         // DELETE: api/Faculties/1
+        [Authorize(Roles = "Admin")]
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteFaculty(int id, CancellationToken cancellationToken)
         {

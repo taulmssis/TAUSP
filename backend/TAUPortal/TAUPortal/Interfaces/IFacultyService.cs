@@ -8,7 +8,7 @@ namespace TAUPortal.Interfaces
         Task<List<FacultyDetailsDto>> GetFacultiesAsync(CancellationToken cancellationToken = default);
         Task<ServiceResult<FacultyDetailsDto>> GetFacultyByIdAsync(int facultyId, CancellationToken cancellationToken = default);
         Task<ServiceResult<FacultyDetailsDto>> CreateFacultyAsync(FacultyCreateDto request, CancellationToken cancellationToken = default);
-        Task<ServiceResult<FacultyDetailsDto>> UpdateFacultyByIdAsync(int facultyId, FacultyUpdateDto request, CancellationToken cancellationToken = default);
+        Task<ServiceResult<FacultyDetailsDto>> UpdateFacultyAsync(int facultyId, FacultyUpdateDto request, CancellationToken cancellationToken = default);
         Task<ServiceResult<FacultyDetailsDto>> DeleteFacultyAsync(int facultyId, CancellationToken cancellationToken = default);
     }
 }

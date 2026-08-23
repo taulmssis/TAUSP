@@ -33,13 +33,15 @@ namespace TAUPortal.Services
 
         public async Task<ServiceResult<FacultyDetailsDto>> CreateFacultyAsync(FacultyCreateDto request, CancellationToken cancellationToken = default)
         {
+            bool duplicateName = await _context.Faculties
+                .AnyAsync(f => f.Name == request.Name, cancellationToken);
+            if (duplicateName)
+                return Fail(ErrorType.Conflict, "A faculty with this name already exists.");
+
             var faculty = new Faculty { Name = request.Name };
 
             _context.Faculties.Add(faculty);
 
-            // No uniqueness rule is pre-checked above, so this is purely a safety net:
-            // any constraint violation the DB itself enforces surfaces as a Conflict
-            // instead of an unhandled exception.
             try
             {
                 await _context.SaveChangesAsync(cancellationToken);
@@ -52,19 +54,26 @@ namespace TAUPortal.Services
             return new ServiceResult<FacultyDetailsDto> { Success = true, Data = ToDto(faculty) };
         }
 
-        public async Task<ServiceResult<FacultyDetailsDto>> UpdateFacultyByIdAsync(int facultyId, FacultyUpdateDto request, CancellationToken cancellationToken = default)
+        public async Task<ServiceResult<FacultyDetailsDto>> UpdateFacultyAsync(int facultyId, FacultyUpdateDto request, CancellationToken cancellationToken = default)
         {
             var faculty = await _context.Faculties.FirstOrDefaultAsync(f => f.ID == facultyId, cancellationToken);
             if (faculty == null)
                 return Fail(ErrorType.NotFound, "Faculty not found.");
 
+            bool duplicateName = await _context.Faculties
+                .AnyAsync(f => f.ID != facultyId && f.Name == request.Name, cancellationToken);
+            if (duplicateName)
+                return Fail(ErrorType.Conflict, "A faculty with this name already exists.");
+
             faculty.Name = request.Name;
 
-            // Same as CreateFacultyAsync: no uniqueness pre-check exists here, so this
-            // only guards against constraint violations the DB itself enforces.
             try
             {
                 await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Fail(ErrorType.Conflict, "This faculty was modified by someone else. Please reload and try again.");
             }
             catch (DbUpdateException)
             {
@@ -83,9 +92,6 @@ namespace TAUPortal.Services
             var dto = ToDto(faculty);
             _context.Faculties.Remove(faculty);
 
-            // Department references Faculty with a Restrict delete behavior on purpose,
-            // so deleting a faculty that still has departments throws here instead of
-            // silently cascading away academic data.
             try
             {
                 await _context.SaveChangesAsync(cancellationToken);

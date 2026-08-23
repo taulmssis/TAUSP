@@ -1,4 +1,5 @@
-﻿// Controllers/SubmissionsController.cs
+// Controllers/SubmissionsController.cs
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TAUPortal.Dtos.Submission;
 using TAUPortal.Interfaces;
@@ -17,24 +18,48 @@ namespace TAUPortal.Controllers
             _submissionService = submissionService;
         }
 
+        [Authorize(Roles = "Student, Instructor, DepartmentHead, Admin")]
         [HttpPost("{enrollmentId}")]
-        public async Task<IActionResult> Submit(int assignmentId, int enrollmentId, [FromForm] SubmissionUploadDto dto)
+        public async Task<IActionResult> Submit(
+            int assignmentId,
+            int enrollmentId,
+            [FromForm] SubmissionUploadDto dto,
+            CancellationToken cancellationToken)
         {
-            var result = await _submissionService.SubmitAsync(assignmentId, enrollmentId, dto);
+            var caller = this.GetCaller();
+            if (caller == null)
+                return Unauthorized();
+
+            var result = await _submissionService.SubmitAsync(assignmentId, enrollmentId, dto, caller, cancellationToken);
             return this.ToActionResult(result);
         }
 
+        [Authorize(Roles = "Student, Instructor, DepartmentHead, Admin")]
         [HttpGet("{enrollmentId}")]
-        public async Task<IActionResult> GetForStudent(int assignmentId, int enrollmentId)
+        public async Task<IActionResult> GetForStudent(
+            int assignmentId,
+            int enrollmentId,
+            CancellationToken cancellationToken)
         {
-            var result = await _submissionService.GetForStudentAsync(assignmentId, enrollmentId);
+            var caller = this.GetCaller();
+            if (caller == null)
+                return Unauthorized();
+
+            var result = await _submissionService.GetForStudentAsync(assignmentId, enrollmentId, caller, cancellationToken);
             return this.ToActionResult(result);
         }
 
+        [Authorize(Roles = "Instructor, DepartmentHead, Admin")]
         [HttpGet]
-        public async Task<IActionResult> GetAll(int assignmentId)
+        public async Task<IActionResult> GetAll(
+            int assignmentId,
+            CancellationToken cancellationToken)
         {
-            var result = await _submissionService.GetAllForAssignmentAsync(assignmentId);
+            var caller = this.GetCaller();
+            if (caller == null)
+                return Unauthorized();
+
+            var result = await _submissionService.GetAllForAssignmentAsync(assignmentId, caller, cancellationToken);
             return this.ToActionResult(result);
         }
     }

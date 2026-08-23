@@ -1,4 +1,5 @@
-﻿// Controllers/CalendarController.cs
+// Controllers/CalendarController.cs
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TAUPortal.Interfaces;
 using TAUPortal.Models.Common;
@@ -17,10 +18,17 @@ namespace TAUPortal.Controllers
             _calendarService = calendarService;
         }
 
+        [Authorize(Roles = "Student, Instructor, DepartmentHead, Admin")]
         [HttpGet]
-        public async Task<IActionResult> Get(int studentId)
+        public async Task<IActionResult> Get(
+            int studentId,
+            CancellationToken cancellationToken)
         {
-            var result = await _calendarService.GetStudentCalendarAsync(studentId);
+            var caller = this.GetCaller();
+            if (caller == null)
+                return Unauthorized();
+
+            var result = await _calendarService.GetStudentCalendarAsync(studentId, caller, cancellationToken);
             return this.ToActionResult(result);
         }
     }

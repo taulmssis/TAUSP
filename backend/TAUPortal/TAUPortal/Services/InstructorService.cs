@@ -64,12 +64,7 @@ namespace TAUPortal.Services
 
             if (instructor == null)
             {
-                return new ServiceResult<InstructorDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Instructor not found."
-                };
+                return Fail<InstructorDetailsDto>(ErrorType.NotFound, "Instructor not found.");
             }
 
             return new ServiceResult<InstructorDetailsDto>
@@ -91,12 +86,7 @@ namespace TAUPortal.Services
 
             if (instructor == null)
             {
-                return new ServiceResult<InstructorDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Instructor not found."
-                };
+                return Fail<InstructorDetailsDto>(ErrorType.NotFound, "Instructor not found.");
             }
 
             return new ServiceResult<InstructorDetailsDto>
@@ -115,12 +105,7 @@ namespace TAUPortal.Services
 
             if (!isInstructor)
             {
-                return new ServiceResult<List<SectionDetailsDto>>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Instructor not found."
-                };
+                return Fail<List<SectionDetailsDto>>(ErrorType.NotFound, "Instructor not found.");
             }
 
             var sections = await _context.Sections
@@ -156,12 +141,7 @@ namespace TAUPortal.Services
 
             if (section == null)
             {
-                return new ServiceResult<List<StudentDetailsDto>>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Section not found."
-                };
+                return Fail<List<StudentDetailsDto>>(ErrorType.NotFound, "Section not found.");
             }
 
             var isInstructor = section.Staff.Any(ss =>
@@ -170,12 +150,7 @@ namespace TAUPortal.Services
 
             if (!isInstructor)
             {
-                return new ServiceResult<List<StudentDetailsDto>>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Forbidden,
-                    ErrorMessage = "You are not authorized to access this section."
-                };
+                return Fail<List<StudentDetailsDto>>(ErrorType.Forbidden, "You are not authorized to access this section.");
             }
 
             var students = await _context.Enrollments
@@ -216,12 +191,7 @@ namespace TAUPortal.Services
 
             if (person == null)
             {
-                return new ServiceResult<InstructorDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Person not found."
-                };
+                return Fail<InstructorDetailsDto>(ErrorType.NotFound, "Person not found.");
             }
 
             var department = await _context.Departments
@@ -229,12 +199,7 @@ namespace TAUPortal.Services
 
             if (department == null)
             {
-                return new ServiceResult<InstructorDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Department not found."
-                };
+                return Fail<InstructorDetailsDto>(ErrorType.NotFound, "Department not found.");
             }
 
             var existingInstructor = await _context.Instructors
@@ -242,12 +207,7 @@ namespace TAUPortal.Services
 
             if (existingInstructor)
             {
-                return new ServiceResult<InstructorDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Conflict,
-                    ErrorMessage = "This person is already an instructor."
-                };
+                return Fail<InstructorDetailsDto>(ErrorType.Conflict, "This person is already an instructor.");
             }
 
             var instructor = new Instructor
@@ -264,12 +224,7 @@ namespace TAUPortal.Services
             }
             catch (DbUpdateException)
             {
-                return new ServiceResult<InstructorDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Conflict,
-                    ErrorMessage = "Could not create instructor due to a data conflict."
-                };
+                return Fail<InstructorDetailsDto>(ErrorType.Conflict, "Could not create instructor due to a data conflict.");
             }
 
             return new ServiceResult<InstructorDetailsDto>
@@ -300,12 +255,7 @@ namespace TAUPortal.Services
 
             if (instructor == null)
             {
-                return new ServiceResult<InstructorDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Instructor not found."
-                };
+                return Fail<InstructorDetailsDto>(ErrorType.NotFound, "Instructor not found.");
             }
 
             var department = await _context.Departments
@@ -313,12 +263,7 @@ namespace TAUPortal.Services
 
             if (department == null)
             {
-                return new ServiceResult<InstructorDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Department not found."
-                };
+                return Fail<InstructorDetailsDto>(ErrorType.NotFound, "Department not found.");
             }
 
             instructor.DepartmentID = request.DepartmentId;
@@ -330,12 +275,11 @@ namespace TAUPortal.Services
             }
             catch (DbUpdateConcurrencyException)
             {
-                return new ServiceResult<InstructorDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Conflict,
-                    ErrorMessage = "This instructor was modified by someone else. Please reload and try again."
-                };
+                return Fail<InstructorDetailsDto>(ErrorType.Conflict, "This instructor was modified by someone else. Please reload and try again.");
+            }
+            catch (DbUpdateException)
+            {
+                return Fail<InstructorDetailsDto>(ErrorType.Conflict, "Could not update instructor due to a data conflict.");
             }
 
             return new ServiceResult<InstructorDetailsDto>
@@ -357,12 +301,7 @@ namespace TAUPortal.Services
 
             if (instructor == null)
             {
-                return new ServiceResult<InstructorDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Instructor not found."
-                };
+                return Fail<InstructorDetailsDto>(ErrorType.NotFound, "Instructor not found.");
             }
 
             var instructorDetails = ToDto(instructor);
@@ -375,12 +314,7 @@ namespace TAUPortal.Services
             }
             catch (DbUpdateException)
             {
-                return new ServiceResult<InstructorDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Conflict,
-                    ErrorMessage = "Cannot delete this instructor because related records still reference them."
-                };
+                return Fail<InstructorDetailsDto>(ErrorType.Conflict, "Cannot delete this instructor because related records still reference them.");
             }
 
             return new ServiceResult<InstructorDetailsDto>
@@ -404,12 +338,7 @@ namespace TAUPortal.Services
 
             if (instructorId == null)
             {
-                return new ServiceResult<int>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Forbidden,
-                    ErrorMessage = "You are not registered as an instructor."
-                };
+                return Fail<int>(ErrorType.Forbidden, "You are not registered as an instructor.");
             }
 
             var departmentId = await _context.Departments
@@ -420,12 +349,7 @@ namespace TAUPortal.Services
 
             if (departmentId == null)
             {
-                return new ServiceResult<int>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Forbidden,
-                    ErrorMessage = "You do not head a department."
-                };
+                return Fail<int>(ErrorType.Forbidden, "You do not head a department.");
             }
 
             return new ServiceResult<int>
@@ -443,12 +367,7 @@ namespace TAUPortal.Services
 
             if (!departmentResult.Success)
             {
-                return new ServiceResult<List<CourseDetailsDto>>
-                {
-                    Success = false,
-                    ErrorType = departmentResult.ErrorType,
-                    ErrorMessage = departmentResult.ErrorMessage
-                };
+                return Fail<List<CourseDetailsDto>>(departmentResult.ErrorType, departmentResult.ErrorMessage);
             }
 
             var courses = await _context.Courses
@@ -479,12 +398,7 @@ namespace TAUPortal.Services
 
             if (!departmentResult.Success)
             {
-                return new ServiceResult<List<SectionDetailsDto>>
-                {
-                    Success = false,
-                    ErrorType = departmentResult.ErrorType,
-                    ErrorMessage = departmentResult.ErrorMessage
-                };
+                return Fail<List<SectionDetailsDto>>(departmentResult.ErrorType, departmentResult.ErrorMessage);
             }
 
             var sections = await _context.Sections
@@ -515,12 +429,7 @@ namespace TAUPortal.Services
 
             if (!departmentResult.Success)
             {
-                return new ServiceResult<List<InstructorDetailsDto>>
-                {
-                    Success = false,
-                    ErrorType = departmentResult.ErrorType,
-                    ErrorMessage = departmentResult.ErrorMessage
-                };
+                return Fail<List<InstructorDetailsDto>>(departmentResult.ErrorType, departmentResult.ErrorMessage);
             }
 
             var instructors = await _context.Instructors
@@ -545,12 +454,7 @@ namespace TAUPortal.Services
 
             if (!departmentResult.Success)
             {
-                return new ServiceResult<List<StudentDetailsDto>>
-                {
-                    Success = false,
-                    ErrorType = departmentResult.ErrorType,
-                    ErrorMessage = departmentResult.ErrorMessage
-                };
+                return Fail<List<StudentDetailsDto>>(departmentResult.ErrorType, departmentResult.ErrorMessage);
             }
 
             var students = await _context.Students
@@ -581,5 +485,9 @@ namespace TAUPortal.Services
                 Data = students
             };
         }
+
+        private static ServiceResult<T> Fail<T>(ErrorType errorType, string? message)
+            => new() { Success = false, ErrorType = errorType, ErrorMessage = message };
+
     }
 }

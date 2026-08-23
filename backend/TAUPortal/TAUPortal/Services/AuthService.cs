@@ -49,22 +49,12 @@ namespace TAUPortal.Services
             var user = await _context.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.Username == loginRequest.Username, cancellationToken);
 
             if (user == null || !user.IsActive)
-                return new ServiceResult<LoginResponseDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Validation,
-                    ErrorMessage = "Invalid username or password."
-                };
+                return Fail<LoginResponseDto>(ErrorType.Validation, "Invalid username or password.");
 
             var validPassword = _passwordService.VerifyPassword(loginRequest.Password, user.PasswordHash);
 
             if (!validPassword)
-                return new ServiceResult<LoginResponseDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Validation,
-                    ErrorMessage = "Invalid username or password."
-                };
+                return Fail<LoginResponseDto>(ErrorType.Validation, "Invalid username or password.");
 
             var claims = new List<Claim>{
                 new Claim(ClaimTypes.NameIdentifier, user.ID.ToString()),
@@ -153,43 +143,23 @@ namespace TAUPortal.Services
                     cancellationToken);
             
             if (storedToken == null)
-                return new ServiceResult<LoginResponseDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Unauthorized,
-                    ErrorMessage = "Invalid refresh token."
-                };
+                return Fail<LoginResponseDto>(ErrorType.Unauthorized, "Invalid refresh token.");
 
             if (storedToken.RevokedAt != null)
             {
                 await RevokeAllRefreshTokensAsync(storedToken.UserID, cancellationToken);
-                return new ServiceResult<LoginResponseDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Unauthorized,
-                    ErrorMessage = "Refresh token has been revoked."
-                };
+                return Fail<LoginResponseDto>(ErrorType.Unauthorized, "Refresh token has been revoked.");
             }
 
 
             if (storedToken.ExpiresAt <= DateTime.UtcNow)
             {
-                return new ServiceResult<LoginResponseDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Unauthorized,
-                    ErrorMessage = "Refresh token has expired."
-                };
+                return Fail<LoginResponseDto>(ErrorType.Unauthorized, "Refresh token has expired.");
             }
 
             if (!storedToken.User.IsActive)
             {
-                return new ServiceResult<LoginResponseDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Unauthorized,
-                    ErrorMessage = "User account is inactive."
-                };
+                return Fail<LoginResponseDto>(ErrorType.Unauthorized, "User account is inactive.");
             }
 
             var user = storedToken.User;
@@ -264,22 +234,13 @@ namespace TAUPortal.Services
 
             if (user == null)
             {
-                return new ServiceResult<bool>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "User not found."
-                };
+                return Fail<bool>(ErrorType.NotFound, "User not found.");
             }
 
             var verifyOldPassword = _passwordService.VerifyPassword(request.OldPassword, user.PasswordHash);
 
             if(!verifyOldPassword)
-                return new ServiceResult<bool> {
-                    Success = false,
-                    ErrorType = ErrorType.Validation,
-                    ErrorMessage = "The current password is incorrect."
-                };
+                return Fail<bool>(ErrorType.Validation, "The current password is incorrect.");
 
             user.PasswordHash = _passwordService.HashPassword(request.NewPassword);
 
@@ -290,12 +251,7 @@ namespace TAUPortal.Services
             }
             catch (DbUpdateException)
             {
-                return new ServiceResult<bool>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Conflict,
-                    ErrorMessage = "The password could not be updated. Please try again."
-                };
+                return Fail<bool>(ErrorType.Conflict, "The password could not be updated. Please try again.");
             }
 
             return new ServiceResult<bool>
@@ -322,16 +278,15 @@ namespace TAUPortal.Services
                 }
                 catch (DbUpdateException)
                 {
-                    return new ServiceResult<bool>
-                    {
-                        Success = false,
-                        ErrorType = ErrorType.Conflict,
-                        ErrorMessage = "Could not log out. Please try again."
-                    };
+                    return Fail<bool>(ErrorType.Conflict, "Could not log out. Please try again.");
                 }
             }
 
             return new ServiceResult<bool> { Success = true, Data = true };
         }
+
+        private static ServiceResult<T> Fail<T>(ErrorType errorType, string? message)
+            => new() { Success = false, ErrorType = errorType, ErrorMessage = message };
+
     }
 }

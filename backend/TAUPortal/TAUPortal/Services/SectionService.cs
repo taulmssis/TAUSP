@@ -99,9 +99,6 @@ namespace TAUPortal.Services
 
             _context.Sections.Add(section);
 
-            // The duplicate section-code check above isn't atomic with this insert, so a
-            // concurrent request can still slip past it; the unique index catches it and
-            // this turns that into a clean Conflict instead of an unhandled exception.
             try
             {
                 await _context.SaveChangesAsync(cancellationToken);
@@ -131,12 +128,13 @@ namespace TAUPortal.Services
             section.SectionCode = request.SectionCode;
             section.Capacity = request.Capacity;
 
-            // Same TOCTOU gap as in CreateSectionAsync: the duplicate check above can be
-            // stale by the time this save runs, so fall back on the unique index and
-            // report the race as a Conflict rather than letting it crash the request.
             try
             {
                 await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Fail(ErrorType.Conflict, "This section was modified by someone else. Please reload and try again.");
             }
             catch (DbUpdateException)
             {
@@ -170,7 +168,14 @@ namespace TAUPortal.Services
                 Role = role
             });
 
-            await _context.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return Fail(ErrorType.Conflict, "This person is already assigned to this section.");
+            }
 
             var updated = await BaseQuery().FirstAsync(s => s.ID == sectionId, cancellationToken);
             return new ServiceResult<SectionDto> { Success = true, Data = ToDto(updated) };
@@ -192,7 +197,15 @@ namespace TAUPortal.Services
                 return Fail(ErrorType.Validation, "Cannot remove the only instructor from a section.");
 
             _context.SectionStaff.Remove(staffEntry);
-            await _context.SaveChangesAsync(cancellationToken);
+
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return Fail(ErrorType.Conflict, "Could not remove this staff member due to a data conflict.");
+            }
 
             var updated = await BaseQuery().FirstAsync(s => s.ID == sectionId, cancellationToken);
             return new ServiceResult<SectionDto> { Success = true, Data = ToDto(updated) };
@@ -207,9 +220,6 @@ namespace TAUPortal.Services
             var dto = ToDto(section);
             _context.Sections.Remove(section);
 
-            // Enrollment references Section with a Restrict delete behavior on purpose,
-            // so removing a section that still has enrollments throws here instead of
-            // silently cascading away student records.
             try
             {
                 await _context.SaveChangesAsync(cancellationToken);

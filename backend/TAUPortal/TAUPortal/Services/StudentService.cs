@@ -71,12 +71,7 @@ namespace TAUPortal.Services
 
             if (student == null)
             {
-                return new ServiceResult<StudentDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Student not found."
-                };
+                return Fail<StudentDetailsDto>(ErrorType.NotFound, "Student not found.");
             }
 
             return new ServiceResult<StudentDetailsDto>
@@ -98,12 +93,7 @@ namespace TAUPortal.Services
 
             if (student == null)
             {
-                return new ServiceResult<StudentDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Student not found."
-                };
+                return Fail<StudentDetailsDto>(ErrorType.NotFound, "Student not found.");
             }
 
             return new ServiceResult<StudentDetailsDto>
@@ -123,12 +113,7 @@ namespace TAUPortal.Services
 
             if (person == null)
             {
-                return new ServiceResult<StudentDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Person not found."
-                };
+                return Fail<StudentDetailsDto>(ErrorType.NotFound, "Person not found.");
             }
 
             var existingStudent = await _context.Students
@@ -136,12 +121,7 @@ namespace TAUPortal.Services
 
             if (existingStudent)
             {
-                return new ServiceResult<StudentDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Conflict,
-                    ErrorMessage = "This person is already a student."
-                };
+                return Fail<StudentDetailsDto>(ErrorType.Conflict, "This person is already a student.");
             }
 
             var department = await _context.Departments
@@ -149,12 +129,7 @@ namespace TAUPortal.Services
 
             if (department == null)
             {
-                return new ServiceResult<StudentDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Department not found."
-                };
+                return Fail<StudentDetailsDto>(ErrorType.NotFound, "Department not found.");
             }
 
             var student = new Student
@@ -175,12 +150,7 @@ namespace TAUPortal.Services
             }
             catch (DbUpdateException)
             {
-                return new ServiceResult<StudentDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Conflict,
-                    ErrorMessage = "Could not create student due to a data conflict."
-                };
+                return Fail<StudentDetailsDto>(ErrorType.Conflict, "Could not create student due to a data conflict.");
             }
 
             return new ServiceResult<StudentDetailsDto>
@@ -190,7 +160,7 @@ namespace TAUPortal.Services
             };
         }
 
-        public async Task<ServiceResult<StudentDetailsDto>> UpdateStudentByIdAsync(
+        public async Task<ServiceResult<StudentDetailsDto>> UpdateStudentAsync(
             int studentId,
             StudentUpdateDto request,
             CancellationToken cancellationToken = default)
@@ -203,12 +173,7 @@ namespace TAUPortal.Services
 
             if (student == null)
             {
-                return new ServiceResult<StudentDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Student not found."
-                };
+                return Fail<StudentDetailsDto>(ErrorType.NotFound, "Student not found.");
             }
 
             if (request.AdmissionDate.HasValue)
@@ -221,12 +186,7 @@ namespace TAUPortal.Services
 
                 if (department == null)
                 {
-                    return new ServiceResult<StudentDetailsDto>
-                    {
-                        Success = false,
-                        ErrorType = ErrorType.NotFound,
-                        ErrorMessage = "Department not found."
-                    };
+                    return Fail<StudentDetailsDto>(ErrorType.NotFound, "Department not found.");
                 }
 
                 student.DepartmentID = request.DepartmentID.Value;
@@ -242,12 +202,11 @@ namespace TAUPortal.Services
             }
             catch (DbUpdateConcurrencyException)
             {
-                return new ServiceResult<StudentDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Conflict,
-                    ErrorMessage = "This student was modified by someone else. Please reload and try again."
-                };
+                return Fail<StudentDetailsDto>(ErrorType.Conflict, "This student was modified by someone else. Please reload and try again.");
+            }
+            catch (DbUpdateException)
+            {
+                return Fail<StudentDetailsDto>(ErrorType.Conflict, "Could not update student due to a data conflict.");
             }
 
             return new ServiceResult<StudentDetailsDto>
@@ -271,12 +230,7 @@ namespace TAUPortal.Services
 
             if (student == null)
             {
-                return new ServiceResult<StudentDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.NotFound,
-                    ErrorMessage = "Student not found."
-                };
+                return Fail<StudentDetailsDto>(ErrorType.NotFound, "Student not found.");
             }
 
             var studentDetails = ToDto(student);
@@ -289,12 +243,7 @@ namespace TAUPortal.Services
             }
             catch (DbUpdateException)
             {
-                return new ServiceResult<StudentDetailsDto>
-                {
-                    Success = false,
-                    ErrorType = ErrorType.Conflict,
-                    ErrorMessage = "Cannot delete this student because related records still reference them."
-                };
+                return Fail<StudentDetailsDto>(ErrorType.Conflict, "Cannot delete this student because related records still reference them.");
             }
 
             return new ServiceResult<StudentDetailsDto>
@@ -303,5 +252,9 @@ namespace TAUPortal.Services
                 Data = studentDetails
             };
         }
+
+        private static ServiceResult<T> Fail<T>(ErrorType errorType, string? message)
+            => new() { Success = false, ErrorType = errorType, ErrorMessage = message };
+
     }
 }

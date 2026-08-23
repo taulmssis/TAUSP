@@ -9,7 +9,7 @@ namespace TAUPortal.Controllers
 {
     [Route("api/announcements")]
     [ApiController]
-    //[Authorize]
+    [Authorize]
     public class AnnouncementController : ControllerBase
     {
         private readonly IAnnouncementService _announcementService;
@@ -42,6 +42,7 @@ namespace TAUPortal.Controllers
         }
 
         // POST: api/announcements
+        [Authorize(Roles = "Instructor, DepartmentHead, Admin")]
         [HttpPost("create")]
         public async Task<IActionResult> CreateAnnouncement(
             AnnouncementCreateDto request,
@@ -65,6 +66,7 @@ namespace TAUPortal.Controllers
         }
 
         // PUT: api/announcements/{id}
+        [Authorize(Roles = "Instructor, DepartmentHead, Admin")]
         [HttpPut("{id}/update")]
         public async Task<IActionResult> UpdateAnnouncement(
             int id,
@@ -89,6 +91,7 @@ namespace TAUPortal.Controllers
         }
 
         // DELETE: api/announcements/{id}
+        [Authorize(Roles = "Instructor, DepartmentHead, Admin")]
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteAnnouncement(int id, CancellationToken cancellationToken)
         {
