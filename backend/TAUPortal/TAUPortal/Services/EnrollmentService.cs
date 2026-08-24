@@ -247,7 +247,6 @@ namespace TAUPortal.Services
             if (enrollment == null)
                 return Fail<EnrollmentDto>(ErrorType.NotFound, "Enrollment not found.");
 
-            // ownership check — this is the critical line preventing Student A from withdrawing Student B's enrollment
             if (enrollment.Student.PersonID != caller.PersonId)
                 return Fail<EnrollmentDto>(ErrorType.Forbidden, "You cannot withdraw an enrollment that is not yours.");
 
