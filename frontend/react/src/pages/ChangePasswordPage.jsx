@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
+import { apiFetch } from '../utils/api';
 
 export default function ChangePasswordPage({ setActivePage }) {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  
+
   // Visibility toggles
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
@@ -20,53 +21,65 @@ export default function ChangePasswordPage({ setActivePage }) {
     setError('');
     setSuccess('');
 
-    // --- VALIDATIONS ---
+    // Validation
     if (newPassword.length < 6) {
       setError('New password must be at least 6 characters long.');
       return;
     }
 
     const hasNumber = /\d/.test(newPassword);
-    const hasSpecialChar = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(newPassword);
+    const hasSpecialChar = /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(newPassword);
 
     if (!hasNumber || !hasSpecialChar) {
-      setError('New password must contain at least one numerical and one special character.');
+      setError('New password must contain at least one number and one special character.');
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setError('New passwords do not match!');
+      setError('New passwords do not match.');
       return;
     }
 
-    // --- BACKEND API REQUEST ---
     setLoading(true);
-    const token = localStorage.getItem('token');
 
     try {
-      const response = await fetch('/api/user/change-password', {
-        method: 'POST',
+      const response = await apiFetch('/api/Auth/change-password', {
+        method: 'PUT',
         headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+          'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          currentPassword,
-          newPassword
+          oldPassword: currentPassword,
+          newPassword: newPassword
         })
       });
 
-      const data = await response.json();
+      let data = null;
+      const contentType = response.headers.get('content-type');
 
-      if (!response.ok) {
-        throw new Error(data.message || 'Failed to update password.');
+      if (contentType?.includes('application/json')) {
+        data = await response.json();
+      } else {
+        data = await response.text();
       }
 
-      // Clear fields on success
-      setSuccess('Password updated successfully!');
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
+      if (!response.ok) {
+        throw new Error(
+          data?.errorMessage ||
+          data?.message ||
+          data?.title ||
+          'Failed to update password.'
+        );
+      }
+
+      if (data === true) {
+        setSuccess('Password updated successfully!');
+        setCurrentPassword('');
+        setNewPassword('');
+        setConfirmPassword('');
+      } else {
+        throw new Error('Password update failed.');
+      }
     } catch (err) {
       setError(err.message || 'An error occurred while communicating with the server.');
     } finally {
@@ -74,9 +87,20 @@ export default function ChangePasswordPage({ setActivePage }) {
     }
   };
 
+  const handleCancel = () => {
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setError('');
+    setSuccess('');
+    setShowCurrent(false);
+    setShowNew(false);
+    setShowConfirm(false);
+    setActivePage('profile');
+  };
+
   return (
     <div className="content">
-      {/* SUCCESS ALERT */}
       {success && (
         <div className="alert-success">
           <i className="fa-solid fa-circle-check"></i>
@@ -90,10 +114,13 @@ export default function ChangePasswordPage({ setActivePage }) {
       </div>
 
       <div className="info-section" style={{ maxWidth: '500px' }}>
-        {error && <div style={{ color: 'var(--accent-red)', marginBottom: '12px', fontWeight: '500' }}>{error}</div>}
+        {error && (
+          <div style={{ color: 'var(--accent-red)', marginBottom: '12px', fontWeight: '500' }}>
+            {error}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          
           {/* Current Password Field */}
           <div>
             <label style={{ display: 'block', marginBottom: '6px', fontWeight: 'bold' }}>Current Password</label>
@@ -204,17 +231,7 @@ export default function ChangePasswordPage({ setActivePage }) {
             <button
               type="button"
               disabled={loading}
-              onClick={() => {
-                setCurrentPassword('');
-                setNewPassword('');
-                setConfirmPassword('');
-                setError('');
-                setSuccess('');
-                setShowCurrent(false);
-                setShowNew(false);
-                setShowConfirm(false);
-                setActivePage('profile');
-              }}
+              onClick={handleCancel}
               style={{
                 padding: '10px 20px',
                 background: '#ccc',
