@@ -118,7 +118,7 @@ export default function TopbarC({ setActivePage }) {
                 href="#" 
                 onClick={(e) => {
                   e.preventDefault();
-                  setActivePage('ProfileC');
+                  setActivePage('ProfilePageC');
                 }}
               >
                 Profile

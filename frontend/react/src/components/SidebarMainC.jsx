@@ -18,16 +18,16 @@ export default function SidebarMainC({ activePage, setActivePage }) {
 
         <a 
           href="#" 
-          className={`nav-item ${activePage === '' ? 'active' : ''}`}
-          onClick={(e) => { e.preventDefault(); setActivePage('SectionManagement'); }}
+          className={`nav-item ${activePage === 'SectionManagementC' ? 'active' : ''}`}
+          onClick={(e) => { e.preventDefault(); setActivePage('SectionManagementC'); }}
         >
           Section Management
         </a>
 
         <a 
           href="#" 
-          className={`nav-item ${activePage === '' ? 'active' : ''}`}
-          onClick={(e) => { e.preventDefault(); setActivePage('StudentManagement'); }}
+          className={`nav-item ${activePage === 'StudentManagementC' ? 'active' : ''}`}
+          onClick={(e) => { e.preventDefault(); setActivePage('StudentManagementC'); }}
         >
           Student Management
         </a>

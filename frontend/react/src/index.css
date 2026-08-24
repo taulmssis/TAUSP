@@ -77,6 +77,7 @@ body{
 /* Custom Dropdown Container */
 .custom-dropdown-menu {
   position: absolute;
+  left:auto;
   right: 0;
   top: calc(100% + 8px);
   background: #ffffff;

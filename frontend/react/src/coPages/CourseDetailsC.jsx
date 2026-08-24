@@ -1,15 +1,11 @@
-import React, { useState } from 'react';
-
-import SidebarC from '../components/SidebarC';
+import React from 'react';
 
 import SubmissionsViewC from '../components/coCourses/SubmissionsViewC';
 import MaterialsViewC from '../components/coCourses/MaterialsViewC';
 import GradebookViewC from '../components/coCourses/GradebookViewC';
 import StudentsViewC from '../components/coCourses/StudentsViewC';
 
-export default function CourseDetailsC({ courseData, onBack }) {
-  const [activeSection, setActiveSection] = useState('submissionsC');
-
+export default function CourseDetailsC({ courseData, onBack, activeSection }) {
   const course = courseData || {
     code: 'COURSE 101',
     name: 'Course Name Placeholder',
@@ -81,12 +77,6 @@ export default function CourseDetailsC({ courseData, onBack }) {
           minHeight: '500px'
         }}
       >
-
-        {/* Sidebar */}
-        <SidebarC
-          activeSection={activeSection}
-          setActiveSection={setActiveSection}
-        />
 
         {/* Main View Area */}
         <main
