@@ -135,7 +135,7 @@ namespace TAUPortal.Services
 
             await _auditLogService.LogAsync(
                 AuditEventType.RefreshTokenIssued,
-                _httpContextAccessor.GetUserId(),
+                user.ID,
                 "Refresh token issued during login.",
                 cancellationToken: cancellationToken);
 

@@ -19,6 +19,7 @@ namespace TAUPortal.Models.Enums
 
         RateLimitExceeded,
         AuthorizationDenied,
+        ResourceAccessDenied,
 
         // User / Account Management
         UserCreated,
@@ -66,6 +67,9 @@ namespace TAUPortal.Models.Enums
 
         AssessmentResultUpserted,
         SectionGradeSubmitted,
+
+        // Submissions
+        SubmissionCreated,
 
         // Announcements
         AnnouncementCreated,

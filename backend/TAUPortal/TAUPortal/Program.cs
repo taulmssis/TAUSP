@@ -247,6 +247,8 @@ app.UseRateLimiter();
 
 app.UseAuthorization();
 
+app.UseMiddleware<ResourceAccessAuditMiddleware>();
+
 app.MapControllers();
 
 app.Run();

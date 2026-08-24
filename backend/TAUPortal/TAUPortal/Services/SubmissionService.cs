@@ -12,11 +12,19 @@ namespace TAUPortal.Services
     {
         private readonly TAUPortalDbContext _db;
         private readonly IFileStorageService _fileStorageService;
+        private readonly IAuditLogService _auditLogService;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
-        public SubmissionService(TAUPortalDbContext db, IFileStorageService fileStorageService)
+        public SubmissionService(
+            TAUPortalDbContext db,
+            IFileStorageService fileStorageService,
+            IAuditLogService auditLogService,
+            IHttpContextAccessor httpContextAccessor)
         {
             _db = db;
             _fileStorageService = fileStorageService;
+            _auditLogService = auditLogService;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         public async Task<ServiceResult<SubmissionDetailsDto>> SubmitAsync(
@@ -89,6 +97,8 @@ namespace TAUPortal.Services
             // display — it is never used to build a file-system path.
             var fileTitle = dto.File.FileName;
 
+            var isResubmission = submission is not null;
+
             if (submission is null)
             {
                 submission = new StudentSubmission
@@ -148,6 +158,13 @@ namespace TAUPortal.Services
                     ErrorType.Conflict,
                     "Could not save this submission due to a data conflict.");
             }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.SubmissionCreated,
+                _httpContextAccessor.GetUserId(),
+                $"{(isResubmission ? "Resubmitted" : "Submitted")} SubmissionID {submission.ID} for AssignmentID {assignmentId}, EnrollmentID {enrollmentId}{(isLate ? " (late)" : "")}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
 
             return new ServiceResult<SubmissionDetailsDto>
             {
@@ -247,10 +264,6 @@ namespace TAUPortal.Services
             };
         }
 
-        /// <summary>
-        /// A caller may act on an enrollment when they are an admin, when the enrollment is
-        /// their own, or when they staff the section it belongs to.
-        /// </summary>
         private async Task<bool> AuthorizeEnrollmentAsync(
             CallerContext caller,
             int enrollmentId,
