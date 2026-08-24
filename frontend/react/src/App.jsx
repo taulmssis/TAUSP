@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
-import { Routes, Route, useNavigate, Navigate } from 'react-router-dom';
+import { Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { getUserRoleFromToken } from './utils/jwt';
 
 import Topbar from './components/Topbar';
 import TopbarT from './components/TopbarT';
+import TopbarC from './components/TopbarC';
 import Sidebar from './components/Sidebar';
 import SidebarT from './components/SidebarT';
+import SidebarC from './components/SidebarC';
+import SidebarMainC from './components/SidebarMainC';
 import Login from './pages/Login';
 
 // STUDENT PAGES
@@ -66,14 +69,16 @@ function ProtectedRoute({ allowedRoles, userRole, children }) {
 
 export default function App() {
   const navigate = useNavigate();
-  
+  const location = useLocation();
+
   // Initialize role from verified JWT claim (fallback to localStorage)
   const [userRole, setUserRole] = useState(
     () => (getUserRoleFromToken() || localStorage.getItem('userRole') || 'student').toLowerCase()
   );
-  
+
   const [selectedAssignment, setSelectedAssignment] = useState(null);
   const [selectedCourse, setSelectedCourse] = useState(null);
+  const [courseSection, setCourseSection] = useState('submissionsC');
 
   const handleSetUserRole = (role) => {
     const normalizedRole = role.toLowerCase();
@@ -118,6 +123,15 @@ export default function App() {
   };
 
   const isTeacher = userRole === 'teacher' || userRole === 'instructor';
+  const isCoordinator = userRole === 'coordinator';
+  const isCourseDetailC = location.pathname === '/coordinator/course-details';
+  const coordinatorActivePage = location.pathname.startsWith('/coordinator/my-courses')
+    ? 'MyCoursesC'
+    : location.pathname.startsWith('/coordinator/section-management')
+    ? 'SectionManagementC'
+    : location.pathname.startsWith('/coordinator/student-management')
+    ? 'StudentManagementC'
+    : '';
 
   return (
     <Routes>
@@ -143,6 +157,8 @@ export default function App() {
           <div className="app-container">
             {isTeacher ? (
               <TopbarT setActivePage={handleSetActivePage} userRole={userRole} />
+            ) : isCoordinator ? (
+              <TopbarC setActivePage={handleSetActivePage} />
             ) : (
               <Topbar setActivePage={handleSetActivePage} userRole={userRole} />
             )}
@@ -150,6 +166,12 @@ export default function App() {
             <div className="layout">
               {isTeacher ? (
                 <SidebarT setActivePage={handleSetActivePage} />
+              ) : isCoordinator ? (
+                isCourseDetailC ? (
+                  <SidebarC activeSection={courseSection} setActiveSection={setCourseSection} />
+                ) : (
+                  <SidebarMainC activePage={coordinatorActivePage} setActivePage={handleSetActivePage} />
+                )
               ) : (
                 <Sidebar setActivePage={handleSetActivePage} />
               )}
@@ -345,6 +367,7 @@ export default function App() {
                       <CourseDetailsC
                         courseData={selectedCourse}
                         onBack={() => handleSetActivePage('MyCoursesC')}
+                        activeSection={courseSection}
                       />
                     </ProtectedRoute>
                   }

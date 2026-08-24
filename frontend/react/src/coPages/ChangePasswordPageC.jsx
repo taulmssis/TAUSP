@@ -196,7 +196,7 @@ export default function ChangePasswordPageC({ setActivePage }) {
                 setShowConfirm(false);
                 
                 // Navigate back to profile
-                setActivePage('ProfileC');
+                setActivePage('ProfilePageC');
             }}
             style={{
                 padding: '10px 20px',

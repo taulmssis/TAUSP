@@ -16,7 +16,7 @@ export default function ProfilePageC({ setActivePage }) {
           
           <div className="institution-badges">
             <span className="badge badge-hacettepe">Computer Engineering</span>
-            <span className="badge badge-metu">Professor</span>
+            <span className="badge badge-metu">Instructor</span>
             <span className='badge badge-itu'>Department Head</span>
           </div>
 
@@ -41,7 +41,7 @@ export default function ProfilePageC({ setActivePage }) {
           className="edit-profile-link"
           onClick={(e) => {
             e.preventDefault();
-            setActivePage('ChangePasswordT');
+            setActivePage('ChangePasswordPageC');
           }}
         >
           Change Password

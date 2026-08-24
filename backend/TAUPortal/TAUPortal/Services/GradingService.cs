@@ -107,6 +107,23 @@ namespace TAUPortal.Services
                 return Fail<SectionGradeDetailsDto>(ErrorType.Validation, "Letter grade is required.");
             }
 
+            // Reject a grade that isn't valid for this section's department before it's ever
+            // saved — otherwise a typo saves silently and only surfaces later when something
+            // tries to convert it to GPA (e.g. transcript calculation).
+            var gradeSystem = await _db.Sections
+                .Where(s => s.ID == sectionId.Value)
+                .Select(s => s.Course.Department.GradeSystem)
+                .FirstAsync(cancellationToken);
+
+            try
+            {
+                GradeConverter.ConvertToGPA(gradeSystem, dto.LetterGrade);
+            }
+            catch (ArgumentException ex)
+            {
+                return Fail<SectionGradeDetailsDto>(ErrorType.Validation, ex.Message);
+            }
+
             var sectionGrade = await _db.SectionGrades
                 .FirstOrDefaultAsync(g => g.EnrollmentID == enrollmentId, cancellationToken);
             var now = DateTime.UtcNow;
