@@ -1,0 +1,72 @@
+// src/context/AuthContext.jsx
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { apiFetch } from '../utils/api';
+import { clearTokens } from '../utils/auth';
+import { getUserRoleFromToken } from '../utils/jwt';
+
+const AuthContext = createContext(null);
+
+// "me" endpoint differs per backend role. Admin has no "me" endpoint yet.
+const ME_ENDPOINT_BY_ROLE = {
+  student: '/api/students/me',
+  instructor: '/api/instructors/me',
+  departmenthead: '/api/instructors/me',
+};
+
+export function AuthProvider({ children }) {
+  const [currentUser, setCurrentUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
+
+  async function loadUser() {
+    const role = (getUserRoleFromToken() || '').toLowerCase();
+    const endpoint = ME_ENDPOINT_BY_ROLE[role];
+
+    if (!endpoint) {
+      // No accessToken yet, or a role with no "me" endpoint (e.g. Admin)
+      setCurrentUser(null);
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const response = await apiFetch(endpoint, { method: 'GET' });
+
+      if (response.status === 401) {
+        throw new Error('UNAUTHORIZED');
+      }
+
+      if (!response.ok) {
+        const text = await response.text();
+        throw new Error(`HTTP ${response.status}: ${text}`);
+      }
+
+      const data = await response.json();
+      setCurrentUser(data);
+    } catch (error) {
+      console.error('Failed to load current user:', error);
+
+      // Only a genuine 401 (bad/expired token) should force logout.
+      if (error.message === 'UNAUTHORIZED') {
+        clearTokens();
+        setCurrentUser(null);
+        navigate('/login');
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadUser();
+  }, []);
+
+  return (
+    <AuthContext.Provider value={{ currentUser, setCurrentUser, loading, refetchUser: loadUser }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export const useAuth = () => useContext(AuthContext);
