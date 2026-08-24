@@ -84,6 +84,11 @@ namespace TAUPortal.Services
             var folder = $"submissions/{assignmentId}-{enrollmentId}";
             var fileUrl = await _fileStorageService.SaveFileAsync(dto.File, folder);
 
+            // The file is stored on disk under a generated name (see FileStorageService),
+            // so the student/instructor's original file name is kept here purely for
+            // display — it is never used to build a file-system path.
+            var fileTitle = dto.File.FileName;
+
             if (submission is null)
             {
                 submission = new StudentSubmission
@@ -98,6 +103,7 @@ namespace TAUPortal.Services
                 // an orphaned submission behind whenever the second save failed.
                 submission.SubmissionFiles.Add(new SubmissionFile
                 {
+                    Title = fileTitle,
                     FileURL = fileUrl
                 });
 
@@ -112,11 +118,13 @@ namespace TAUPortal.Services
                     submission.SubmissionFiles.Add(new SubmissionFile
                     {
                         SubmissionID = submission.ID,
+                        Title = fileTitle,
                         FileURL = fileUrl
                     });
                 }
                 else
                 {
+                    existingFile.Title = fileTitle;
                     existingFile.FileURL = fileUrl;
                 }
             }
@@ -144,7 +152,7 @@ namespace TAUPortal.Services
             return new ServiceResult<SubmissionDetailsDto>
             {
                 Success = true,
-                Data = new SubmissionDetailsDto(submission.ID, submission.AssignmentID, submission.SubmittedAt, isLate, fileUrl)
+                Data = new SubmissionDetailsDto(submission.ID, submission.AssignmentID, submission.SubmittedAt, isLate, fileUrl, fileTitle)
             };
         }
 
@@ -184,12 +192,12 @@ namespace TAUPortal.Services
             }
 
             var isLate = submission.SubmittedAt > submission.Assignment.Deadline;
-            var fileUrl = submission.SubmissionFiles.FirstOrDefault()?.FileURL;
+            var file = submission.SubmissionFiles.FirstOrDefault();
 
             return new ServiceResult<SubmissionDetailsDto>
             {
                 Success = true,
-                Data = new SubmissionDetailsDto(submission.ID, submission.AssignmentID, submission.SubmittedAt, isLate, fileUrl)
+                Data = new SubmissionDetailsDto(submission.ID, submission.AssignmentID, submission.SubmittedAt, isLate, file?.FileURL, file?.Title)
             };
         }
 
@@ -228,7 +236,8 @@ namespace TAUPortal.Services
                 s.AssignmentID,
                 s.SubmittedAt,
                 s.SubmittedAt > s.Assignment.Deadline,
-                s.SubmissionFiles.FirstOrDefault()?.FileURL
+                s.SubmissionFiles.FirstOrDefault()?.FileURL,
+                s.SubmissionFiles.FirstOrDefault()?.Title
             )).ToList();
 
             return new ServiceResult<List<SubmissionDetailsDto>>

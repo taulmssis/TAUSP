@@ -20,14 +20,22 @@
             var targetDir = Path.Combine(_basePath, folder);
             Directory.CreateDirectory(targetDir);
 
-            var filePath = Path.Combine(targetDir, file.FileName);
+            // Never trust the client-supplied file name as a path component (it can
+            // contain "..", absolute paths, or separators and escape targetDir via
+            // Path.Combine). Keep only the extension and generate the rest ourselves;
+            // the original name is preserved separately (see SubmissionFile.Title) for
+            // display only, never for building a path.
+            var extension = Path.GetExtension(file.FileName);
+            var storedFileName = $"{Guid.NewGuid():N}{extension}";
+
+            var filePath = Path.Combine(targetDir, storedFileName);
 
             using (var stream = new FileStream(filePath, FileMode.Create))
             {
                 await file.CopyToAsync(stream);
             }
 
-            return $"{_baseUrl}/{folder}/{file.FileName}";
+            return $"{_baseUrl}/{folder}/{storedFileName}";
         }
     }
 }
