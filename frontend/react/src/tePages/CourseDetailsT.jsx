@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 
-import SidebarT from '../components/SidebarT';
+// Unified sub-components
+import Sidebar from '../components/Sidebar';
 import SubmissionsView from '../components/Courses/SubmissionsView';
-import MaterialsView from '../components/Courses/MaterialsView';
 import GradebookView from '../components/Courses/GradebookView';
+import MaterialsView from '../components/Courses/MaterialsView';
 import StudentsView from '../components/Courses/StudentsView';
 
-export default function CourseDetailsT({ courseData, onBack }) {
+export default function CourseDetails({ courseData, onBack, userRole = 'instructor' }) {
+  // Standardized tab state without appending 'C'
   const [activeSection, setActiveSection] = useState('submissions');
 
   const course = courseData || {
@@ -22,7 +24,7 @@ export default function CourseDetailsT({ courseData, onBack }) {
         display: 'flex',
         flexDirection: 'column',
         gap: '16px',
-        width: '100%'
+        width: '100%',
       }}
     >
       {/* Top Header */}
@@ -32,7 +34,7 @@ export default function CourseDetailsT({ courseData, onBack }) {
           alignItems: 'center',
           justifyContent: 'space-between',
           borderBottom: '1px solid #e0e0e0',
-          paddingBottom: '12px'
+          paddingBottom: '12px',
         }}
       >
         <div>
@@ -44,7 +46,7 @@ export default function CourseDetailsT({ courseData, onBack }) {
               fontSize: '0.8rem',
               cursor: 'pointer',
               marginBottom: '8px',
-              border: 'none'
+              border: 'none',
             }}
           >
             ← Back to Courses
@@ -54,7 +56,7 @@ export default function CourseDetailsT({ courseData, onBack }) {
             style={{
               fontSize: '1.5rem',
               color: '#333',
-              margin: 0
+              margin: 0,
             }}
           >
             {course.code}: {course.name}
@@ -64,7 +66,7 @@ export default function CourseDetailsT({ courseData, onBack }) {
             style={{
               fontSize: '0.85rem',
               color: '#666',
-              margin: '4px 0 0 0'
+              margin: '4px 0 0 0',
             }}
           >
             {course.department} | {course.semester}
@@ -77,14 +79,14 @@ export default function CourseDetailsT({ courseData, onBack }) {
         style={{
           display: 'flex',
           gap: '20px',
-          minHeight: '500px'
+          minHeight: '500px',
         }}
       >
-
-        {/* Sidebar */}
-        <SidebarT
+        {/* Dynamic Sidebar */}
+        <Sidebar
           activeSection={activeSection}
           setActiveSection={setActiveSection}
+          userRole={userRole}
         />
 
         {/* Main View Area */}
@@ -94,18 +96,25 @@ export default function CourseDetailsT({ courseData, onBack }) {
             background: '#fff',
             padding: '16px',
             borderRadius: '6px',
-            border: '1px solid #e0e0e0'
+            border: '1px solid #e0e0e0',
           }}
         >
-          {activeSection === 'submissions' && <SubmissionsView />}
+          {activeSection === 'submissions' && (
+            <SubmissionsView courseData={course} userRole={userRole} />
+          )}
 
-          {activeSection === 'grades' && <GradebookView />}
+          {activeSection === 'grades' && (
+            <GradebookView courseData={course} userRole={userRole} />
+          )}
 
-          {activeSection === 'materials' && <MaterialsView />}
+          {activeSection === 'materials' && (
+            <MaterialsView courseData={course} userRole={userRole} />
+          )}
 
-          {activeSection === 'students' && <StudentsView />}
+          {activeSection === 'students' && (
+            <StudentsView courseData={course} userRole={userRole} />
+          )}
         </main>
-
       </div>
     </div>
   );
