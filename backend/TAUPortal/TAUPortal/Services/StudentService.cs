@@ -1,7 +1,8 @@
-﻿using System.Linq.Expressions;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
+using System.Linq.Expressions;
 using TAUPortal.Data;
 using TAUPortal.Dtos.Student;
+using TAUPortal.Helpers;
 using TAUPortal.Interfaces;
 using TAUPortal.Models.Common;
 using TAUPortal.Models.Enums;
@@ -12,15 +13,17 @@ namespace TAUPortal.Services
     public class StudentService : IStudentService
     {
         private readonly TAUPortalDbContext _context;
-
-        public StudentService(TAUPortalDbContext context)
+        private readonly StudentNumberSequenceService _sequenceService;
+        public StudentService(TAUPortalDbContext context, StudentNumberSequenceService sequenceService)
         {
             _context = context;
+            _sequenceService = sequenceService;
         }
 
         private static readonly Expression<Func<Student, StudentDetailsDto>> ProjectToDto =
             s => new StudentDetailsDto(
                 s.ID,
+                s.StudentNumber,
                 s.Person.FirstName,
                 s.Person.LastName,
                 s.Person.FatherName,
@@ -104,6 +107,7 @@ namespace TAUPortal.Services
         }
 
         public async Task<ServiceResult<StudentDetailsDto>> CreateStudentAsync(
+            
             StudentCreateDto request,
             CancellationToken cancellationToken = default)
         {
@@ -132,8 +136,13 @@ namespace TAUPortal.Services
                 return Fail<StudentDetailsDto>(ErrorType.NotFound, "Department not found.");
             }
 
+            int enrollmentYear = request.AdmissionDate.Year;
+            int sequence = await _sequenceService.GetNextSequenceAsync(enrollmentYear, cancellationToken);
+            string studentNumber = StudentNumberHelper.GenerateStudentNumber(enrollmentYear, department.ID, sequence);
+
             var student = new Student
             {
+                StudentNumber = studentNumber,
                 PersonID = request.PersonId,
                 AdmissionDate = request.AdmissionDate,
                 DepartmentID = request.DepartmentId,

@@ -1,9 +1,10 @@
-﻿using System;
+﻿using Microsoft.EntityFrameworkCore;
+using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.EntityFrameworkCore;
-using TAUPortal.Models.Tables;
+using TAUPortal.Models;
 using TAUPortal.Models.Common;
+using TAUPortal.Models.Tables;
 namespace TAUPortal.Data
 {
     public class TAUPortalDbContext : DbContext
@@ -16,6 +17,7 @@ namespace TAUPortal.Data
         public DbSet<User> Users { get; set; }
         public DbSet<Role> Roles { get; set; }
         public DbSet<Student> Students { get; set; }
+        public DbSet<StudentNumberSequence> StudentNumberSequences { get; set; }
         public DbSet<Instructor> Instructors { get; set; }
         public DbSet<Department> Departments { get; set; }
         public DbSet<Faculty> Faculties { get; set; }
@@ -76,6 +78,10 @@ namespace TAUPortal.Data
             base.OnModelCreating(modelBuilder);
 
             // Keys
+
+            modelBuilder.Entity<StudentNumberSequence>()
+                .HasKey(s => s.Year);
+
             modelBuilder.Entity<CoursePre>().
                 HasKey(cp => new
                 {
@@ -347,6 +353,15 @@ namespace TAUPortal.Data
                 b.Property(f => f.Name)
                 .HasMaxLength(100).IsRequired();
             });
+
+            modelBuilder.Entity<Student>()
+                .Property(s => s.StudentNumber)
+                .HasMaxLength(9)
+                .IsFixedLength();
+
+            modelBuilder.Entity<Student>()
+                .HasIndex(s => s.StudentNumber)
+                .IsUnique();
 
             modelBuilder.Entity<Course>(b => 
             {

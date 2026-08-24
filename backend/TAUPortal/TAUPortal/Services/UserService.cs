@@ -151,7 +151,7 @@ namespace TAUPortal.Services
             }
             else if (person.Student != null)
             {
-                username = $"u{person.Student.ID}";
+                username = $"u{person.Student.StudentNumber}";
             }
             else if (person.Instructor != null)
             {

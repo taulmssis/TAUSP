@@ -70,7 +70,7 @@ namespace TAUPortal.Controllers
 
             return CreatedAtAction(
                 nameof(GetStudentById),
-                new { id = result.Data!.StudentId },
+                new { id = result.Data!.StudentNumber },
                 result.Data);
         }
 

@@ -5,7 +5,8 @@ namespace TAUPortal.Dtos.Student
     public record StudentDetailsDto( 
 
         // DTO Model for Student 
-        int StudentId,
+        int Id,
+        string StudentNumber,
         string FirstName,
         string LastName,
         string FatherName,
