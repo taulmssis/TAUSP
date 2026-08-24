@@ -1,3 +1,8 @@
+<<<<<<< Updated upstream
+=======
+//GITHUB PREV VERSION
+
+>>>>>>> Stashed changes
 import React, { useState } from 'react';
 
 export default function Login({ setActivePage, setUserRole }) {
@@ -16,6 +21,7 @@ export default function Login({ setActivePage, setUserRole }) {
     if (password !== defaultPassword) {
       setErrorMsg('Invalid password. Please try again.');
       return;
+<<<<<<< Updated upstream
     }
 
     // 2. Role-based Routing based on Username Prefix
@@ -27,8 +33,34 @@ export default function Login({ setActivePage, setUserRole }) {
       setActivePage('HomeT');
     } else {
       setErrorMsg('Invalid username format.');
+=======
+>>>>>>> Stashed changes
     }
-  };
+
+    // Fake token so ProtectedRoute lets us through (dev-only, not pushed)
+    localStorage.setItem('accessToken', 'fake-dev-token');
+
+    // 2. Role-based Routing based on Username Prefix
+    if (cleanUsername.startsWith('u')) {
+      if (setUserRole) setUserRole('student');
+      setActivePage('home');
+    } else if (cleanUsername.startsWith('t')) {
+      if (setUserRole) setUserRole('teacher');
+      setActivePage('MyCoursesT');
+    } 
+
+      else if (cleanUsername.startsWith('c')) {
+        if (setUserRole) setUserRole('coordinator');
+        setActivePage('MyCoursesC');
+      }
+      else if (cleanUsername.startsWith('a')) {
+        if (setUserRole) setUserRole('admin');
+        setActivePage('UserManagementA');
+      }
+      else {
+      setErrorMsg('Invalid username format.');
+    }
+     };
 
   return (
     <div className="login-page">
@@ -88,6 +120,7 @@ export default function Login({ setActivePage, setUserRole }) {
             />
             <input type="submit" value="Login" />
           </form>
+
 
           <div className="footer-link">
             <a 
