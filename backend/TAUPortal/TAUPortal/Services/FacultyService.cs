@@ -11,7 +11,18 @@ namespace TAUPortal.Services
     public class FacultyService : IFacultyService
     {
         private readonly TAUPortalDbContext _context;
-        public FacultyService(TAUPortalDbContext context) => _context = context;
+        private readonly IAuditLogService _auditLogService;
+        private readonly IHttpContextAccessor _httpContextAccessor;
+
+        public FacultyService(
+            TAUPortalDbContext context,
+            IAuditLogService auditLogService,
+            IHttpContextAccessor httpContextAccessor)
+        {
+            _context = context;
+            _auditLogService = auditLogService;
+            _httpContextAccessor = httpContextAccessor;
+        }
 
         private static FacultyDetailsDto ToDto(Faculty f) => new(f.ID, f.Name);
 
@@ -51,6 +62,13 @@ namespace TAUPortal.Services
                 return Fail(ErrorType.Conflict, "Could not create faculty due to a data conflict.");
             }
 
+            await _auditLogService.LogAsync(
+                AuditEventType.FacultyCreated,
+                _httpContextAccessor.GetUserId(),
+                $"Created FacultyID {faculty.ID} ({faculty.Name}).",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
             return new ServiceResult<FacultyDetailsDto> { Success = true, Data = ToDto(faculty) };
         }
 
@@ -80,6 +98,13 @@ namespace TAUPortal.Services
                 return Fail(ErrorType.Conflict, "Could not update faculty due to a data conflict.");
             }
 
+            await _auditLogService.LogAsync(
+                AuditEventType.FacultyUpdated,
+                _httpContextAccessor.GetUserId(),
+                $"Updated FacultyID {faculty.ID}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
             return new ServiceResult<FacultyDetailsDto> { Success = true, Data = ToDto(faculty) };
         }
 
@@ -100,6 +125,13 @@ namespace TAUPortal.Services
             {
                 return Fail(ErrorType.Conflict, "Cannot delete this faculty because related records still reference it.");
             }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.FacultyDeleted,
+                _httpContextAccessor.GetUserId(),
+                $"Deleted FacultyID {facultyId} ({dto.Name}).",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
 
             return new ServiceResult<FacultyDetailsDto> { Success = true, Data = dto };
         }

@@ -11,7 +11,18 @@ namespace TAUPortal.Services
     public class CourseService : ICourseService
     {
         private readonly TAUPortalDbContext _context;
-        public CourseService(TAUPortalDbContext context) => _context = context;
+        private readonly IAuditLogService _auditLogService;
+        private readonly IHttpContextAccessor _httpContextAccessor;
+
+        public CourseService(
+            TAUPortalDbContext context,
+            IAuditLogService auditLogService,
+            IHttpContextAccessor httpContextAccessor)
+        {
+            _context = context;
+            _auditLogService = auditLogService;
+            _httpContextAccessor = httpContextAccessor;
+        }
 
         private static CourseDetailsDto ToDto(Course course) => new(
             course.ID, course.CourseName, course.CourseCode,
@@ -74,6 +85,13 @@ namespace TAUPortal.Services
                 return Fail<CourseDetailsDto>(ErrorType.Conflict, "Could not create course due to a data conflict.");
             }
 
+            await _auditLogService.LogAsync(
+                AuditEventType.CourseCreated,
+                _httpContextAccessor.GetUserId(),
+                $"Created CourseID {course.ID} ({course.CourseCode} - {course.CourseName}).",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
             return new ServiceResult<CourseDetailsDto> { Success = true, Data = ToDto(course) };
         }
 
@@ -108,6 +126,12 @@ namespace TAUPortal.Services
                 return Fail<CourseDetailsDto>(ErrorType.Conflict, "Could not update course due to a data conflict.");
             }
 
+            await _auditLogService.LogAsync(
+                AuditEventType.CourseUpdated,
+                _httpContextAccessor.GetUserId(),
+                $"Updated CourseID {course.ID}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
 
             return new ServiceResult<CourseDetailsDto> { Success = true, Data = ToDto(course) };
         }
@@ -133,6 +157,13 @@ namespace TAUPortal.Services
             {
                 return Fail<CourseDetailsDto>(ErrorType.Conflict, "Cannot delete this course because related records still reference it.");
             }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.CourseDeleted,
+                _httpContextAccessor.GetUserId(),
+                $"Deleted CourseID {courseId} ({dto.CourseCode}).",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
 
             return new ServiceResult<CourseDetailsDto> { Success = true, Data = dto };
         }

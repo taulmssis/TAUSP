@@ -16,15 +16,21 @@ namespace TAUPortal.Services
         private readonly TAUPortalDbContext _context;
         private readonly IPasswordService _passwordService;
         private readonly IRoleValidator _roleValidator;
+        private readonly IAuditLogService _auditLogService;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
         public UserService(
             TAUPortalDbContext context,
             IPasswordService passwordService,
-            IRoleValidator roleValidator)
+            IRoleValidator roleValidator,
+            IAuditLogService auditLogService,
+            IHttpContextAccessor httpContextAccessor)
         {
             _context = context;
             _passwordService = passwordService;
             _roleValidator = roleValidator;
+            _auditLogService = auditLogService;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         private static readonly Expression<Func<User, UserDetailsDto>> ProjectToDto =
@@ -191,6 +197,13 @@ namespace TAUPortal.Services
                 user.IsActive
             );
 
+            await _auditLogService.LogAsync(
+                AuditEventType.UserCreated,
+                _httpContextAccessor.GetUserId(),
+                $"Created user '{user.Username}' (UserID {user.ID}) for PersonID {user.PersonID} with role {role.RoleName}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
             return new ServiceResult<UserCreatedDto>
             {
                 Success = true,
@@ -215,6 +228,10 @@ namespace TAUPortal.Services
             {
                 return Fail<UserDetailsDto>(ErrorType.NotFound, "User not found.");
             }
+
+            var previousRoleName = user.Role.RoleName;
+            var previousIsActive = user.IsActive;
+            var previousEmail = user.UniversityEmail;
 
             if (request.UniversityEmail != null)
                 user.UniversityEmail = request.UniversityEmail;
@@ -270,6 +287,36 @@ namespace TAUPortal.Services
                 return Fail<UserDetailsDto>(ErrorType.Conflict, "Could not update user due to a data conflict.");
             }
 
+            if (user.Role.RoleName != previousRoleName)
+            {
+                await _auditLogService.LogAsync(
+                    AuditEventType.UserRoleChanged,
+                    _httpContextAccessor.GetUserId(),
+                    $"UserID {user.ID}: role changed from {previousRoleName} to {user.Role.RoleName}.",
+                    _httpContextAccessor.GetIpAddress(),
+                    cancellationToken);
+            }
+
+            if (user.IsActive != previousIsActive)
+            {
+                await _auditLogService.LogAsync(
+                    user.IsActive ? AuditEventType.UserActivated : AuditEventType.UserDeactivated,
+                    _httpContextAccessor.GetUserId(),
+                    $"UserID {user.ID}: account {(user.IsActive ? "activated" : "deactivated")}.",
+                    _httpContextAccessor.GetIpAddress(),
+                    cancellationToken);
+            }
+
+            if (user.UniversityEmail != previousEmail)
+            {
+                await _auditLogService.LogAsync(
+                    AuditEventType.UserUpdated,
+                    _httpContextAccessor.GetUserId(),
+                    $"UserID {user.ID}: university email changed.",
+                    _httpContextAccessor.GetIpAddress(),
+                    cancellationToken);
+            }
+
             return new ServiceResult<UserDetailsDto>
             {
                 Success = true,
@@ -304,6 +351,13 @@ namespace TAUPortal.Services
             {
                 return Fail<UserDetailsDto>(ErrorType.Conflict, "Cannot delete this user because related records still reference them.");
             }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.UserDeleted,
+                _httpContextAccessor.GetUserId(),
+                $"Deleted user '{userDetails.Username}' (UserID {id}).",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
 
             return new ServiceResult<UserDetailsDto>
             {

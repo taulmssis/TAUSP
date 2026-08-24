@@ -11,10 +11,17 @@ namespace TAUPortal.Services
     public class AssessmentResultService : IAssessmentResultService
     {
         private readonly TAUPortalDbContext _db;
+        private readonly IAuditLogService _auditLogService;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
-        public AssessmentResultService(TAUPortalDbContext db)
+        public AssessmentResultService(
+            TAUPortalDbContext db,
+            IAuditLogService auditLogService,
+            IHttpContextAccessor httpContextAccessor)
         {
             _db = db;
+            _auditLogService = auditLogService;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         public async Task<ServiceResult<AssessmentResultDetailsDto>> UpsertAsync(
@@ -98,6 +105,13 @@ namespace TAUPortal.Services
                     ErrorType.Conflict,
                     "Could not save this result due to a data conflict.");
             }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.AssessmentResultUpserted,
+                _httpContextAccessor.GetUserId(),
+                $"Set score {dto.Score} for EnrollmentID {dto.EnrollmentId} on AssessmentID {assessmentId}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
 
             return new ServiceResult<AssessmentResultDetailsDto>
             {

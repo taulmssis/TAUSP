@@ -37,6 +37,7 @@ namespace TAUPortal.Data
         public DbSet<SectionGrade> SectionGrades { get; set; }
         public DbSet<GPARecord> GPARecords { get; set; }
         public DbSet<RefreshToken> RefreshTokens { get; set; }
+        public DbSet<AuditLog> AuditLogs { get; set; }
 
         public override int SaveChanges()
         {
@@ -311,6 +312,12 @@ namespace TAUPortal.Data
                 .HasIndex(rt => rt.TokenHash)
                 .IsUnique();
 
+            modelBuilder.Entity<AuditLog>()
+                .HasOne(al => al.User)
+                .WithMany(u => u.AuditLogs)
+                .HasForeignKey(al => al.UserID)
+                .OnDelete(DeleteBehavior.SetNull);
+
             // Index / Length
 
             modelBuilder.Entity<User>()
@@ -418,6 +425,23 @@ namespace TAUPortal.Data
                 })
                 .IsUnique();
 
+            modelBuilder.Entity<AuditLog>(b =>
+            {
+                b.HasIndex(al => al.CreatedAt);
+
+                b.HasIndex(al => new
+                {
+                    al.UserID,
+                    al.CreatedAt
+                });
+
+                b.Property(al => al.Details)
+                    .HasMaxLength(1000);
+
+                b.Property(al => al.IPAddress)
+                    .HasMaxLength(45);
+            });
+
             // Precisions 
 
             modelBuilder.Entity<Student>()
@@ -480,6 +504,10 @@ namespace TAUPortal.Data
 
             modelBuilder.Entity<Enrollment>()
                 .Property(e => e.Status)
+                .HasConversion<string>();
+
+            modelBuilder.Entity<AuditLog>()
+                .Property(al => al.EventType)
                 .HasConversion<string>();
 
             // Timestamps

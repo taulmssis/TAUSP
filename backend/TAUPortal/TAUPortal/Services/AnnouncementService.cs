@@ -12,10 +12,17 @@ namespace TAUPortal.Services
     public class AnnouncementService : IAnnouncementService
     {
         private readonly TAUPortalDbContext _context;
+        private readonly IAuditLogService _auditLogService;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
-        public AnnouncementService(TAUPortalDbContext context)
+        public AnnouncementService(
+            TAUPortalDbContext context,
+            IAuditLogService auditLogService,
+            IHttpContextAccessor httpContextAccessor)
         {
             _context = context;
+            _auditLogService = auditLogService;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         private static readonly Expression<Func<Announcement, AnnouncementDetailsDto>> ProjectToDto =
@@ -96,6 +103,13 @@ namespace TAUPortal.Services
                 return Fail<AnnouncementDetailsDto>(ErrorType.Conflict, "Could not create announcement due to a data conflict.");
             }
 
+            await _auditLogService.LogAsync(
+                AuditEventType.AnnouncementCreated,
+                _httpContextAccessor.GetUserId(),
+                $"Created AnnouncementID {announcement.ID} ('{announcement.Title}').",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
             return new ServiceResult<AnnouncementDetailsDto>
             {
                 Success = true,
@@ -141,6 +155,13 @@ namespace TAUPortal.Services
                 return Fail<AnnouncementDetailsDto>(ErrorType.Conflict, "Could not update announcement due to a data conflict.");
             }
 
+            await _auditLogService.LogAsync(
+                AuditEventType.AnnouncementUpdated,
+                _httpContextAccessor.GetUserId(),
+                $"Updated AnnouncementID {announcement.ID}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
             return new ServiceResult<AnnouncementDetailsDto>
             {
                 Success = true,
@@ -178,6 +199,13 @@ namespace TAUPortal.Services
             {
                 return Fail<AnnouncementDetailsDto>(ErrorType.Conflict, "Cannot delete this announcement because related records still reference it.");
             }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.AnnouncementDeleted,
+                _httpContextAccessor.GetUserId(),
+                $"Deleted AnnouncementID {id} ('{announcementDetails.Title}').",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
 
             return new ServiceResult<AnnouncementDetailsDto>
             {

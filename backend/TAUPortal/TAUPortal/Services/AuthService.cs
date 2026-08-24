@@ -12,6 +12,7 @@ using TAUPortal.Interfaces;
 using TAUPortal.Models.Enums;
 using TAUPortal.Models.Tables;
 using TAUPortal.Validations;
+using Microsoft.AspNetCore.Http;
 
 namespace TAUPortal.Services
 {
@@ -21,17 +22,23 @@ namespace TAUPortal.Services
         private readonly IPasswordService _passwordService;
         private readonly IPasswordValidator _passwordValidator;
         private readonly JwtSettings _jwtSettings;
+        private readonly IAuditLogService _auditLogService;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
         public AuthService(
             TAUPortalDbContext context,
             IPasswordService passwordService,
             IPasswordValidator passwordValidator,
-            JwtSettings jwtSettings)
+            JwtSettings jwtSettings,
+            IAuditLogService auditLogService,
+            IHttpContextAccessor httpContextAccessor)
         {
             _context = context;
             _passwordService = passwordService;
             _passwordValidator = passwordValidator;
             _jwtSettings = jwtSettings;
+            _auditLogService = auditLogService;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         private string GenerateRefreshToken()
@@ -56,12 +63,30 @@ namespace TAUPortal.Services
             var user = await _context.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.Username == loginRequest.Username, cancellationToken);
 
             if (user == null || !user.IsActive)
+            {
+                await _auditLogService.LogAsync(
+                    AuditEventType.LoginFailed,
+                    user?.ID,
+                    "Invalid username or inactive account.",
+                    _httpContextAccessor.GetIpAddress(),
+                    cancellationToken);
+
                 return Fail<LoginResponseDto>(ErrorType.Validation, "Invalid username or password.");
+            }
 
             var validPassword = _passwordService.VerifyPassword(loginRequest.Password, user.PasswordHash);
 
             if (!validPassword)
+            {
+                await _auditLogService.LogAsync(
+                    AuditEventType.LoginFailed,
+                    user.ID,
+                    "Invalid password.",
+                    _httpContextAccessor.GetIpAddress(),
+                    cancellationToken);
+
                 return Fail<LoginResponseDto>(ErrorType.Validation, "Invalid username or password.");
+            }
 
             var claims = new List<Claim>{
                 new Claim(ClaimTypes.NameIdentifier, user.ID.ToString()),
@@ -100,6 +125,19 @@ namespace TAUPortal.Services
             _context.RefreshTokens.Add(refreshTokenEntity);
 
             await _context.SaveChangesAsync(cancellationToken);
+
+            await _auditLogService.LogAsync(
+                AuditEventType.LoginSucceeded,
+                user.ID,
+                "User logged in successfully.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
+            await _auditLogService.LogAsync(
+                AuditEventType.RefreshTokenIssued,
+                _httpContextAccessor.GetUserId(),
+                "Refresh token issued during login.",
+                cancellationToken: cancellationToken);
 
             var loginResponse = new LoginResponseDto(tokenString, expiresAt, user.Role.RoleName.ToString(), refreshToken);
 
@@ -148,12 +186,26 @@ namespace TAUPortal.Services
                 .FirstOrDefaultAsync(
                     rt => rt.TokenHash == tokenHash,
                     cancellationToken);
-            
-            if (storedToken == null)
-                return Fail<LoginResponseDto>(ErrorType.Unauthorized, "Invalid refresh token.");
 
+            if (storedToken == null)
+            {
+                await _auditLogService.LogAsync(
+                    AuditEventType.RefreshFailed,
+                    null,
+                    "Invalid refresh token.",
+                    _httpContextAccessor.GetIpAddress(),
+                    cancellationToken);
+            return Fail<LoginResponseDto>(ErrorType.Unauthorized, "Invalid refresh token.");
+            }
             if (storedToken.RevokedAt != null)
             {
+                await _auditLogService.LogAsync(
+                    AuditEventType.RefreshTokenReuseDetected,
+                    storedToken.UserID,
+                    "A revoked refresh token was reused. All refresh tokens were revoked.",
+                    _httpContextAccessor.GetIpAddress(),
+                    cancellationToken);
+
                 await RevokeAllRefreshTokensAsync(storedToken.UserID, cancellationToken);
                 return Fail<LoginResponseDto>(ErrorType.Unauthorized, "Refresh token has been revoked.");
             }
@@ -161,11 +213,25 @@ namespace TAUPortal.Services
 
             if (storedToken.ExpiresAt <= DateTime.UtcNow)
             {
+                await _auditLogService.LogAsync(
+                    AuditEventType.RefreshFailed,
+                    storedToken.UserID,
+                    "Refresh token has expired.",
+                    _httpContextAccessor.GetIpAddress(),
+                    cancellationToken);
+
                 return Fail<LoginResponseDto>(ErrorType.Unauthorized, "Refresh token has expired.");
             }
 
             if (!storedToken.User.IsActive)
             {
+                await _auditLogService.LogAsync(
+                    AuditEventType.RefreshFailed,
+                    storedToken.UserID,
+                    "Refresh attempted for an inactive account.",
+                    _httpContextAccessor.GetIpAddress(),
+                    cancellationToken);
+
                 return Fail<LoginResponseDto>(ErrorType.Unauthorized, "User account is inactive.");
             }
 
@@ -221,6 +287,20 @@ namespace TAUPortal.Services
 
             await _context.SaveChangesAsync(cancellationToken);
 
+            await _auditLogService.LogAsync(
+                AuditEventType.RefreshTokenRevoked,
+                user.ID,
+                "Previous refresh token revoked during rotation.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
+            await _auditLogService.LogAsync(
+                AuditEventType.RefreshTokenIssued,
+                user.ID,
+                "New refresh token issued during rotation.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
             return new ServiceResult<LoginResponseDto>
             {
                 Success = true,
@@ -241,13 +321,29 @@ namespace TAUPortal.Services
 
             if (user == null)
             {
+                await _auditLogService.LogAsync(
+                    AuditEventType.PasswordChangeFailed,
+                    UserId,
+                    "Password change attempted for a nonexistent user.",
+                    _httpContextAccessor.GetIpAddress(),
+                    cancellationToken);
+
                 return Fail<bool>(ErrorType.NotFound, "User not found.");
             }
 
             var verifyOldPassword = _passwordService.VerifyPassword(request.OldPassword, user.PasswordHash);
 
             if(!verifyOldPassword)
+            {
+                await _auditLogService.LogAsync(
+                    AuditEventType.PasswordChangeFailed,
+                    UserId,
+                    "Incorrect current password.",
+                    _httpContextAccessor.GetIpAddress(),
+                    cancellationToken);
+
                 return Fail<bool>(ErrorType.Validation, "The current password is incorrect.");
+            }
 
             if (request.NewPassword == request.OldPassword)
                 return Fail<bool>(ErrorType.Validation, "New password must be different from the current password.");
@@ -267,6 +363,12 @@ namespace TAUPortal.Services
                 return Fail<bool>(ErrorType.Conflict, "The password could not be updated. Please try again.");
             }
 
+            await _auditLogService.LogAsync(
+                AuditEventType.PasswordChanged,
+                UserId,
+                "Password changed successfully. Active refresh tokens revoked.",
+                cancellationToken: cancellationToken);
+
             return new ServiceResult<bool>
             {
                 Success = true,
@@ -282,7 +384,23 @@ namespace TAUPortal.Services
             var storedToken = await _context.RefreshTokens
                 .FirstOrDefaultAsync(rt => rt.TokenHash == tokenHash, cancellationToken);
 
-            if (storedToken != null && storedToken.RevokedAt == null)
+            if (storedToken == null)
+            {
+                await _auditLogService.LogAsync(
+                    AuditEventType.LogoutFailed,
+                    null,
+                    "Logout attempted with an invalid refresh token.",
+                    _httpContextAccessor.GetIpAddress(),
+                    cancellationToken);
+
+                return new ServiceResult<bool>
+                {
+                    Success = true,
+                    Data = true
+                };
+            }
+
+            if (storedToken.RevokedAt == null)
             {
                 storedToken.RevokedAt = DateTime.UtcNow;
                 try
@@ -294,6 +412,12 @@ namespace TAUPortal.Services
                     return Fail<bool>(ErrorType.Conflict, "Could not log out. Please try again.");
                 }
             }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.Logout,
+                storedToken.UserID,
+                "User logged out successfully.",
+                cancellationToken: cancellationToken);
 
             return new ServiceResult<bool> { Success = true, Data = true };
         }

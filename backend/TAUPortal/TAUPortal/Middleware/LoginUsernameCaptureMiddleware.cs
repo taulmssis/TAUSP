@@ -3,13 +3,6 @@ using System.Text.Json;
 
 namespace TAUPortal.Middleware
 {
-    // The login rate limiter needs the attempted username so it can key its
-    // per-(IP, username) partition, but rate limiting runs before MVC model
-    // binding, so the request body has not been parsed yet at that point.
-    //
-    // This middleware peeks at the body for the login route only, stashes the
-    // username on HttpContext.Items, and rewinds the stream so the controller's
-    // normal model binding still works unchanged.
     public class LoginUsernameCaptureMiddleware
     {
         public const string UsernameItemKey = "LoginUsername";
@@ -73,8 +66,6 @@ namespace TAUPortal.Middleware
 
                         if (!string.IsNullOrWhiteSpace(username))
                         {
-                            // Normalised so that varying the casing cannot split
-                            // one account across several rate limit buckets.
                             context.Items[UsernameItemKey] = username.Trim().ToLowerInvariant();
                         }
 

@@ -188,6 +188,41 @@ namespace TAUPortal.Migrations
                     b.ToTable("AssignmentMaterials");
                 });
 
+            modelBuilder.Entity("TAUPortal.Models.Tables.AuditLog", b =>
+                {
+                    b.Property<long>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("ID"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Details")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("IPAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)");
+
+                    b.Property<int?>("UserID")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ID");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("UserID", "CreatedAt");
+
+                    b.ToTable("AuditLogs");
+                });
+
             modelBuilder.Entity("TAUPortal.Models.Tables.Course", b =>
                 {
                     b.Property<int>("ID")
@@ -892,6 +927,16 @@ namespace TAUPortal.Migrations
                     b.Navigation("Assignment");
                 });
 
+            modelBuilder.Entity("TAUPortal.Models.Tables.AuditLog", b =>
+                {
+                    b.HasOne("TAUPortal.Models.Tables.User", "User")
+                        .WithMany("AuditLogs")
+                        .HasForeignKey("UserID")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("TAUPortal.Models.Tables.Course", b =>
                 {
                     b.HasOne("TAUPortal.Models.Tables.Department", "Department")
@@ -1264,6 +1309,8 @@ namespace TAUPortal.Migrations
             modelBuilder.Entity("TAUPortal.Models.Tables.User", b =>
                 {
                     b.Navigation("Announcements");
+
+                    b.Navigation("AuditLogs");
                 });
 #pragma warning restore 612, 618
         }

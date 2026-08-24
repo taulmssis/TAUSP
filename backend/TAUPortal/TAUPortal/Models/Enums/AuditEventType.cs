@@ -1,0 +1,75 @@
+namespace TAUPortal.Models.Enums
+{
+    public enum AuditEventType
+    {
+        // Authentication & Security
+        LoginSucceeded,
+        LoginFailed,
+
+        Logout,
+        LogoutFailed,
+
+        PasswordChanged,
+        PasswordChangeFailed,
+
+        RefreshFailed,
+        RefreshTokenIssued,
+        RefreshTokenRevoked,
+        RefreshTokenReuseDetected,
+
+        RateLimitExceeded,
+        AuthorizationDenied,
+
+        // User / Account Management
+        UserCreated,
+        UserUpdated,
+        UserDeleted,
+        UserRoleChanged,
+        UserActivated,
+        UserDeactivated,
+
+        // Academic Structure
+        DepartmentCreated,
+        DepartmentUpdated,
+        DepartmentDeleted,
+
+        FacultyCreated,
+        FacultyUpdated,
+        FacultyDeleted,
+
+        CourseCreated,
+        CourseUpdated,
+        CourseDeleted,
+
+        SemesterCreated,
+        SemesterUpdated,
+        SemesterDeleted,
+
+        SectionCreated,
+        SectionUpdated,
+        SectionDeleted,
+        SectionStaffAdded,
+        SectionStaffRemoved,
+
+        // Enrollment
+        EnrollmentCreated,
+        EnrollmentWithdrawn,
+
+        // Assessment & Grades
+        AssignmentCreated,
+        AssignmentUpdated,
+        AssignmentDeleted,
+
+        AssessmentCreated,
+        AssessmentUpdated,
+        AssessmentDeleted,
+
+        AssessmentResultUpserted,
+        SectionGradeSubmitted,
+
+        // Announcements
+        AnnouncementCreated,
+        AnnouncementUpdated,
+        AnnouncementDeleted
+    }
+}

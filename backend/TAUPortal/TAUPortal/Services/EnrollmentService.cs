@@ -12,10 +12,17 @@ namespace TAUPortal.Services
     public class EnrollmentService : IEnrollmentService
     {
         private readonly TAUPortalDbContext _context;
+        private readonly IAuditLogService _auditLogService;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
-        public EnrollmentService(TAUPortalDbContext context)
+        public EnrollmentService(
+            TAUPortalDbContext context,
+            IAuditLogService auditLogService,
+            IHttpContextAccessor httpContextAccessor)
         {
             _context = context;
+            _auditLogService = auditLogService;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         private static readonly Expression<Func<Enrollment, EnrollmentDto>> ProjectToDto =
@@ -212,6 +219,13 @@ namespace TAUPortal.Services
                 return Fail<EnrollmentDto>(ErrorType.Conflict, "Could not create enrollment due to a data conflict.");
             }
 
+            await _auditLogService.LogAsync(
+                AuditEventType.EnrollmentCreated,
+                _httpContextAccessor.GetUserId(),
+                $"Created EnrollmentID {enrollment.ID} for StudentID {student.ID} in SectionID {request.SectionID}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
             var created = await _context.Enrollments
                 .AsNoTracking()
                 .Where(e => e.ID == enrollment.ID)
@@ -254,6 +268,13 @@ namespace TAUPortal.Services
             {
                 return Fail<EnrollmentDto>(ErrorType.Conflict, "Could not withdraw enrollment due to a data conflict.");
             }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.EnrollmentWithdrawn,
+                _httpContextAccessor.GetUserId(),
+                $"Withdrew EnrollmentID {enrollmentId}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
 
             var updated = await _context.Enrollments
                 .AsNoTracking()

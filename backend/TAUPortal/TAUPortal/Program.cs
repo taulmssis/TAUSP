@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
@@ -10,10 +11,11 @@ using System.Threading.RateLimiting;
 using TAUPortal.Configuration;
 using TAUPortal.Data;
 using TAUPortal.Interfaces;
+using TAUPortal.Middleware;
 using TAUPortal.Models.Common;
+using TAUPortal.Models.Enums;
 using TAUPortal.Services;
 using TAUPortal.Validations;
-using TAUPortal.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -46,6 +48,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddAuthorization();
 
+builder.Services.AddHttpContextAccessor();
+
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
@@ -55,11 +59,14 @@ builder.Services.AddControllers()
 
 builder.Services.AddOpenApi();
 
-builder.Services.AddDbContext<TAUPortalDbContext>(options =>
+builder.Services.AddDbContextFactory<TAUPortalDbContext>(options =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("TAUSP")
     ));
 
+builder.Services.AddScoped<TAUPortalDbContext>(sp =>
+    sp.GetRequiredService<IDbContextFactory<TAUPortalDbContext>>()
+      .CreateDbContext());
 
 
 builder.Services.AddScoped<IPasswordService, PasswordService>();
@@ -84,6 +91,8 @@ builder.Services.AddScoped<IGradingService, GradingService>();
 builder.Services.AddScoped<IAssessmentResultService, AssessmentResultService>();
 builder.Services.AddScoped<ISubmissionService, SubmissionService>();
 builder.Services.AddScoped<ICalendarService, CalendarService>();
+builder.Services.AddScoped<IAuditLogService, AuditLogService>();
+builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, AuditingAuthorizationMiddlewareResultHandler>();
 
 builder.Services.AddCors(options =>
 {
@@ -102,6 +111,19 @@ builder.Services.AddRateLimiter(options =>
 
     options.OnRejected = async (context, cancellationToken) =>
     {
+        var auditLogService = context.HttpContext.RequestServices
+            .GetRequiredService<IAuditLogService>();
+
+        var userIdClaim = context.HttpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        int? userId = int.TryParse(userIdClaim, out var id) ? id : null;
+
+        await auditLogService.LogAsync(
+            AuditEventType.RateLimitExceeded,
+            userId,
+            $"Rate limit exceeded on {context.HttpContext.Request.Path}.",
+            context.HttpContext.Connection.RemoteIpAddress?.ToString(),
+            cancellationToken);
+
         if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
         {
             context.HttpContext.Response.Headers.RetryAfter =

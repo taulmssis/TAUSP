@@ -11,7 +11,18 @@ namespace TAUPortal.Services
     public class DepartmentService : IDepartmentService
     {
         private readonly TAUPortalDbContext _context;
-        public DepartmentService(TAUPortalDbContext context) => _context = context;
+        private readonly IAuditLogService _auditLogService;
+        private readonly IHttpContextAccessor _httpContextAccessor;
+
+        public DepartmentService(
+            TAUPortalDbContext context,
+            IAuditLogService auditLogService,
+            IHttpContextAccessor httpContextAccessor)
+        {
+            _context = context;
+            _auditLogService = auditLogService;
+            _httpContextAccessor = httpContextAccessor;
+        }
 
         private static DepartmentDetailsDto ToDto(Department d) => new(
             d.ID, d.DepartmentName, d.BelongedUni, d.DepartmentHeadID, d.FacultyID, d.GradeSystem);
@@ -72,6 +83,13 @@ namespace TAUPortal.Services
                 return Fail(ErrorType.Conflict, "Could not create department due to a data conflict.");
             }
 
+            await _auditLogService.LogAsync(
+                AuditEventType.DepartmentCreated,
+                _httpContextAccessor.GetUserId(),
+                $"Created DepartmentID {department.ID} ({department.DepartmentName}).",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
             return new ServiceResult<DepartmentDetailsDto> { Success = true, Data = ToDto(department) };
         }
 
@@ -130,6 +148,13 @@ namespace TAUPortal.Services
                 return Fail(ErrorType.Conflict, "Could not update department due to a data conflict.");
             }
 
+            await _auditLogService.LogAsync(
+                AuditEventType.DepartmentUpdated,
+                _httpContextAccessor.GetUserId(),
+                $"Updated DepartmentID {department.ID}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
             return new ServiceResult<DepartmentDetailsDto> { Success = true, Data = ToDto(department) };
         }
 
@@ -150,6 +175,13 @@ namespace TAUPortal.Services
             {
                 return Fail(ErrorType.Conflict, "Cannot delete this department because related records still reference it.");
             }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.DepartmentDeleted,
+                _httpContextAccessor.GetUserId(),
+                $"Deleted DepartmentID {departmentId} ({dto.DepartmentName}).",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
 
             return new ServiceResult<DepartmentDetailsDto> { Success = true, Data = dto };
         }

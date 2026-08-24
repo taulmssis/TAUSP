@@ -11,7 +11,18 @@ namespace TAUPortal.Services
     public class SectionService : ISectionService
     {
         private readonly TAUPortalDbContext _context;
-        public SectionService(TAUPortalDbContext context) => _context = context;
+        private readonly IAuditLogService _auditLogService;
+        private readonly IHttpContextAccessor _httpContextAccessor;
+
+        public SectionService(
+            TAUPortalDbContext context,
+            IAuditLogService auditLogService,
+            IHttpContextAccessor httpContextAccessor)
+        {
+            _context = context;
+            _auditLogService = auditLogService;
+            _httpContextAccessor = httpContextAccessor;
+        }
 
         private static SectionDto ToDto(Section s) => new(
             s.ID,
@@ -108,6 +119,13 @@ namespace TAUPortal.Services
                 return Fail(ErrorType.Conflict, "Could not create section due to a data conflict.");
             }
 
+            await _auditLogService.LogAsync(
+                AuditEventType.SectionCreated,
+                _httpContextAccessor.GetUserId(),
+                $"Created SectionID {section.ID} ({section.SectionCode}) for CourseID {section.CourseID}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
             return await GetSectionByIdAsync(section.ID, cancellationToken);
         }
 
@@ -140,6 +158,13 @@ namespace TAUPortal.Services
             {
                 return Fail(ErrorType.Conflict, "Could not update section due to a data conflict.");
             }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.SectionUpdated,
+                _httpContextAccessor.GetUserId(),
+                $"Updated SectionID {section.ID}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
 
             return new ServiceResult<SectionDto> { Success = true, Data = ToDto(section) };
         }
@@ -177,6 +202,13 @@ namespace TAUPortal.Services
                 return Fail(ErrorType.Conflict, "This person is already assigned to this section.");
             }
 
+            await _auditLogService.LogAsync(
+                AuditEventType.SectionStaffAdded,
+                _httpContextAccessor.GetUserId(),
+                $"Added PersonID {request.PersonID} to SectionID {sectionId} as {request.Role}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
             var updated = await BaseQuery().FirstAsync(s => s.ID == sectionId, cancellationToken);
             return new ServiceResult<SectionDto> { Success = true, Data = ToDto(updated) };
         }
@@ -207,6 +239,13 @@ namespace TAUPortal.Services
                 return Fail(ErrorType.Conflict, "Could not remove this staff member due to a data conflict.");
             }
 
+            await _auditLogService.LogAsync(
+                AuditEventType.SectionStaffRemoved,
+                _httpContextAccessor.GetUserId(),
+                $"Removed PersonID {personId} from SectionID {sectionId}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
             var updated = await BaseQuery().FirstAsync(s => s.ID == sectionId, cancellationToken);
             return new ServiceResult<SectionDto> { Success = true, Data = ToDto(updated) };
         }
@@ -228,6 +267,13 @@ namespace TAUPortal.Services
             {
                 return Fail(ErrorType.Conflict, "Cannot delete this section because related records still reference it.");
             }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.SectionDeleted,
+                _httpContextAccessor.GetUserId(),
+                $"Deleted SectionID {sectionId} ({dto.SectionCode}).",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
 
             return new ServiceResult<SectionDto> { Success = true, Data = dto };
         }

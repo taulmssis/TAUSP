@@ -25,7 +25,8 @@ namespace TAUPortal.Models.Tables
 
         public Role Role { get; set; } = null!;
 
-        public ICollection<Announcement> Announcements { get; set; } = new List<Announcement>(); 
+        public ICollection<Announcement> Announcements { get; set; } = new List<Announcement>();
 
+        public ICollection<AuditLog> AuditLogs { get; set; } = new List<AuditLog>();
     }
 }

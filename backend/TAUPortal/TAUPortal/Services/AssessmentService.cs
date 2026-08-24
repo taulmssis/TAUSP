@@ -11,7 +11,18 @@ namespace TAUPortal.Services
     public class AssessmentService : IAssessmentService
     {
         private readonly TAUPortalDbContext _context;
-        public AssessmentService(TAUPortalDbContext context) => _context = context;
+        private readonly IAuditLogService _auditLogService;
+        private readonly IHttpContextAccessor _httpContextAccessor;
+
+        public AssessmentService(
+            TAUPortalDbContext context,
+            IAuditLogService auditLogService,
+            IHttpContextAccessor httpContextAccessor)
+        {
+            _context = context;
+            _auditLogService = auditLogService;
+            _httpContextAccessor = httpContextAccessor;
+        }
 
         private static AssessmentDetailsDto ToDto(Assessment a) => new(
             a.ID, a.SectionID, a.Title, a.Weight, a.Type, a.ScheduledStart, a.ScheduledEnd);
@@ -84,6 +95,13 @@ namespace TAUPortal.Services
                 return Fail(ErrorType.Conflict, "Could not create assessment due to a data conflict.");
             }
 
+            await _auditLogService.LogAsync(
+                AuditEventType.AssessmentCreated,
+                _httpContextAccessor.GetUserId(),
+                $"Created AssessmentID {assessment.ID} ({assessment.Title}) for SectionID {assessment.SectionID}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
             return new ServiceResult<AssessmentDetailsDto> { Success = true, Data = ToDto(assessment) };
         }
 
@@ -132,6 +150,13 @@ namespace TAUPortal.Services
                 return Fail(ErrorType.Conflict, "Could not update assessment due to a data conflict.");
             }
 
+            await _auditLogService.LogAsync(
+                AuditEventType.AssessmentUpdated,
+                _httpContextAccessor.GetUserId(),
+                $"Updated AssessmentID {assessment.ID}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
             return new ServiceResult<AssessmentDetailsDto> { Success = true, Data = ToDto(assessment) };
         }
 
@@ -152,6 +177,13 @@ namespace TAUPortal.Services
             {
                 return Fail(ErrorType.Conflict, "Cannot delete this assessment because related records still reference it.");
             }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.AssessmentDeleted,
+                _httpContextAccessor.GetUserId(),
+                $"Deleted AssessmentID {assessmentId} ({dto.Title}).",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
 
             return new ServiceResult<AssessmentDetailsDto> { Success = true, Data = dto };
         }

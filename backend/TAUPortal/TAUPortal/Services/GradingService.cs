@@ -11,10 +11,17 @@ namespace TAUPortal.Services
     public class GradingService : IGradingService
     {
         private readonly TAUPortalDbContext _db;
+        private readonly IAuditLogService _auditLogService;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
-        public GradingService(TAUPortalDbContext db)
+        public GradingService(
+            TAUPortalDbContext db,
+            IAuditLogService auditLogService,
+            IHttpContextAccessor httpContextAccessor)
         {
             _db = db;
+            _auditLogService = auditLogService;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         public async Task<ServiceResult<FinalGradeReferenceDto>> GetFinalReferenceAsync(
@@ -139,6 +146,13 @@ namespace TAUPortal.Services
                     ErrorType.Conflict,
                     "Could not save this grade due to a data conflict.");
             }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.SectionGradeSubmitted,
+                _httpContextAccessor.GetUserId(),
+                $"Submitted letter grade '{sectionGrade.LetterGrade}' for EnrollmentID {enrollmentId}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
 
             return new ServiceResult<SectionGradeDetailsDto>
             {

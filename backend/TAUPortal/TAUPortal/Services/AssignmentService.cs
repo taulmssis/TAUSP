@@ -11,7 +11,18 @@ namespace TAUPortal.Services
     public class AssignmentService : IAssignmentService
     {
         private readonly TAUPortalDbContext _context;
-        public AssignmentService(TAUPortalDbContext context) => _context = context;
+        private readonly IAuditLogService _auditLogService;
+        private readonly IHttpContextAccessor _httpContextAccessor;
+
+        public AssignmentService(
+            TAUPortalDbContext context,
+            IAuditLogService auditLogService,
+            IHttpContextAccessor httpContextAccessor)
+        {
+            _context = context;
+            _auditLogService = auditLogService;
+            _httpContextAccessor = httpContextAccessor;
+        }
 
         private static readonly System.Linq.Expressions.Expression<Func<Assignment, AssignmentDetailsDto>> ProjectToDto =
             a => new AssignmentDetailsDto(
@@ -83,6 +94,13 @@ namespace TAUPortal.Services
                 return Fail(ErrorType.Conflict, "Could not create assignment due to a data conflict.");
             }
 
+            await _auditLogService.LogAsync(
+                AuditEventType.AssignmentCreated,
+                _httpContextAccessor.GetUserId(),
+                $"Created AssignmentID {assignment.ID} for AssessmentID {request.AssessmentId}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
             return await GetAssignmentByIdAsync(assignment.ID, cancellationToken);
         }
 
@@ -117,6 +135,13 @@ namespace TAUPortal.Services
                 return Fail(ErrorType.Conflict, "Could not update assignment due to a data conflict.");
             }
 
+            await _auditLogService.LogAsync(
+                AuditEventType.AssignmentUpdated,
+                _httpContextAccessor.GetUserId(),
+                $"Updated AssignmentID {assignment.ID}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
             return await GetAssignmentByIdAsync(assignment.ID, cancellationToken);
         }
 
@@ -142,6 +167,13 @@ namespace TAUPortal.Services
             {
                 return Fail(ErrorType.Conflict, "Cannot delete this assignment because related records still reference it.");
             }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.AssignmentDeleted,
+                _httpContextAccessor.GetUserId(),
+                $"Deleted AssignmentID {assignmentId}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
 
             return new ServiceResult<AssignmentDetailsDto> { Success = true, Data = assignment };
         }

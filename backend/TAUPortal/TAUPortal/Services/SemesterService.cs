@@ -11,7 +11,18 @@ namespace TAUPortal.Services
     public class SemesterService : ISemesterService
     {
         private readonly TAUPortalDbContext _context;
-        public SemesterService(TAUPortalDbContext context) => _context = context;
+        private readonly IAuditLogService _auditLogService;
+        private readonly IHttpContextAccessor _httpContextAccessor;
+
+        public SemesterService(
+            TAUPortalDbContext context,
+            IAuditLogService auditLogService,
+            IHttpContextAccessor httpContextAccessor)
+        {
+            _context = context;
+            _auditLogService = auditLogService;
+            _httpContextAccessor = httpContextAccessor;
+        }
 
         private static SemesterDto ToDto(Semester s) =>
             new(s.ID, s.Name, s.StartDate, s.EndDate, s.IsActive);
@@ -62,6 +73,13 @@ namespace TAUPortal.Services
                 return Fail(ErrorType.Conflict, "Could not create semester due to a data conflict.");
             }
 
+            await _auditLogService.LogAsync(
+                AuditEventType.SemesterCreated,
+                _httpContextAccessor.GetUserId(),
+                $"Created SemesterID {semester.ID} ({semester.Name}).",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
             return new ServiceResult<SemesterDto> { Success = true, Data = ToDto(semester) };
         }
 
@@ -103,6 +121,13 @@ namespace TAUPortal.Services
                 return Fail(ErrorType.Conflict, "Could not update semester due to a data conflict.");
             }
 
+            await _auditLogService.LogAsync(
+                AuditEventType.SemesterUpdated,
+                _httpContextAccessor.GetUserId(),
+                $"Updated SemesterID {semester.ID}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
             return new ServiceResult<SemesterDto> { Success = true, Data = ToDto(semester) };
         }
 
@@ -123,6 +148,13 @@ namespace TAUPortal.Services
             {
                 return Fail(ErrorType.Conflict, "Cannot delete this semester because related records still reference it.");
             }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.SemesterDeleted,
+                _httpContextAccessor.GetUserId(),
+                $"Deleted SemesterID {semesterId} ({dto.Name}).",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
 
             return new ServiceResult<SemesterDto> { Success = true, Data = dto };
         }
