@@ -121,19 +121,6 @@ builder.Services.AddRateLimiter(options =>
             cancellationToken);
     };
 
-    // Login needs two limiters applied together, and a named policy can only
-    // carry one, so the pair is chained onto the global limiter instead and
-    // guarded by path. Every non-login request gets a no-op partition here and
-    // is limited only by whatever named policy its own endpoint declares.
-    //
-    //  - per (IP, attempted username): 7 attempts / 30 minute sliding window.
-    //    Acts as an account lockout, but scoped to the offending IP, so an
-    //    attacker cannot lock a student out of their own account by burning
-    //    the attempts from somewhere else.
-    //
-    //  - per IP across every username: 10 attempts / 1 minute sliding window.
-    //    Stops the limiter above being sidestepped by spraying many different
-    //    usernames from one source.
     var loginPerAccountLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
     {
         if (!LoginUsernameCaptureMiddleware.IsLoginRequest(httpContext))
@@ -178,10 +165,6 @@ builder.Services.AddRateLimiter(options =>
         loginPerAccountLimiter,
         loginPerIpLimiter);
 
-    // Same threat as login (repeated guesses against a credential) but already
-    // authenticated, so it is keyed on the caller rather than the address.
-    // Tighter than login because reaching this endpoint at all requires a valid,
-    // possibly stolen, token.
     options.AddPolicy("ChangePasswordLimiter", httpContext =>
     {
         var userId = httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "unknown";
@@ -197,9 +180,6 @@ builder.Services.AddRateLimiter(options =>
             });
     });
 
-    // A refresh token is 512 bits of randomness, so no rate limit meaningfully
-    // changes the odds of guessing one. This is abuse and DoS hygiene rather
-    // than guess prevention, so it stays generous enough for normal clients.
     options.AddPolicy("RefreshLimiter", httpContext =>
     {
         var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
@@ -240,10 +220,6 @@ app.UseStaticFiles(new StaticFileOptions
 
 app.UseAuthentication();
 
-// Order matters here. The username capture has to run before the rate limiter
-// so the login partition can read what it stashed, and the rate limiter has to
-// run after authentication so the change-password partition can read the
-// caller's identity from the token.
 app.UseMiddleware<LoginUsernameCaptureMiddleware>();
 app.UseRateLimiter();
 
