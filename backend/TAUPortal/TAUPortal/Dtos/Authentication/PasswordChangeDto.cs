@@ -1,7 +1,9 @@
-﻿namespace TAUPortal.Dtos.Authentication
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace TAUPortal.Dtos.Authentication
 {
     public record PasswordChangeDto(
-        string OldPassword,
-        string NewPassword
+        [Required] string OldPassword,
+        [Required] string NewPassword
         );
 }

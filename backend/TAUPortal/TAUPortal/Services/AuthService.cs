@@ -11,6 +11,7 @@ using TAUPortal.Dtos.Login;
 using TAUPortal.Interfaces;
 using TAUPortal.Models.Enums;
 using TAUPortal.Models.Tables;
+using TAUPortal.Validations;
 
 namespace TAUPortal.Services
 {
@@ -18,12 +19,18 @@ namespace TAUPortal.Services
     {
         private readonly TAUPortalDbContext _context;
         private readonly IPasswordService _passwordService;
+        private readonly IPasswordValidator _passwordValidator;
         private readonly JwtSettings _jwtSettings;
 
-        public AuthService(TAUPortalDbContext context, IPasswordService passwordService, JwtSettings jwtSettings)
+        public AuthService(
+            TAUPortalDbContext context,
+            IPasswordService passwordService,
+            IPasswordValidator passwordValidator,
+            JwtSettings jwtSettings)
         {
             _context = context;
             _passwordService = passwordService;
+            _passwordValidator = passwordValidator;
             _jwtSettings = jwtSettings;
         }
 
@@ -241,6 +248,12 @@ namespace TAUPortal.Services
 
             if(!verifyOldPassword)
                 return Fail<bool>(ErrorType.Validation, "The current password is incorrect.");
+
+            if (request.NewPassword == request.OldPassword)
+                return Fail<bool>(ErrorType.Validation, "New password must be different from the current password.");
+
+            if (!_passwordValidator.IsValid(request.NewPassword, out var passwordError))
+                return Fail<bool>(ErrorType.Validation, passwordError);
 
             user.PasswordHash = _passwordService.HashPassword(request.NewPassword);
 
