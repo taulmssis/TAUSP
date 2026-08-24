@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Security.Claims;
 using TAUPortal.Dtos.Authentication;
 using TAUPortal.Dtos.Login;
@@ -17,6 +18,8 @@ namespace TAUPortal.Controllers
 
         public AuthController(IAuthService authService) { _authService = authService; }
 
+        // Rate limited by the chained global limiter in Program.cs
+        // (7 per 30 min per IP + username, 10 per minute per IP).
         [HttpPost("login")]
         public async Task<IActionResult> Login(
             LoginRequestDto request,
@@ -31,6 +34,7 @@ namespace TAUPortal.Controllers
         }
 
         [HttpPost("refresh")]
+        [EnableRateLimiting("RefreshLimiter")]
         public async Task<IActionResult> Refresh(
             RefreshTokenRequestDto request,
             CancellationToken cancellationToken = default)
@@ -45,6 +49,7 @@ namespace TAUPortal.Controllers
 
         [Authorize]
         [HttpPut("change-password")]
+        [EnableRateLimiting("ChangePasswordLimiter")]
         public async Task<IActionResult> ChangePassword(
             PasswordChangeDto request,
             CancellationToken cancellationToken = default)

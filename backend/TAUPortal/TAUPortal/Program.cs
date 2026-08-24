@@ -1,11 +1,16 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
+using System.Security.Claims;
 using System.Text;
+using System.Text.Json;
+using System.Threading.RateLimiting;
 using TAUPortal.Configuration;
 using TAUPortal.Data;
 using TAUPortal.Interfaces;
+using TAUPortal.Models.Common;
 using TAUPortal.Services;
 using TAUPortal.Validations;
 using TAUPortal.Middleware;
@@ -71,6 +76,7 @@ builder.Services.AddScoped<IDepartmentService, DepartmentService>();
 builder.Services.AddScoped<IFacultyService, FacultyService>();
 builder.Services.AddScoped<IAssignmentService, AssignmentService>();
 builder.Services.AddScoped<IRoleValidator,  RoleValidator>();
+builder.Services.AddScoped<IPasswordValidator, PasswordValidator>();
 builder.Services.AddScoped<IAssessmentService, AssessmentService>();
 builder.Services.AddScoped<IFileStorageService, FileStorageService>();
 builder.Services.AddScoped<IAnnouncementService, AnnouncementService>();
@@ -87,6 +93,106 @@ builder.Services.AddCors(options =>
             .WithOrigins("http://localhost:5173")
             .AllowAnyHeader()
             .AllowAnyMethod();
+    });
+});
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            context.HttpContext.Response.Headers.RetryAfter =
+                ((int)retryAfter.TotalSeconds).ToString();
+        }
+
+        context.HttpContext.Response.ContentType = "application/json";
+
+        var errorResponse = new ErrorResponse
+        {
+            Error = "TooManyRequests",
+            Message = "Too many attempts. Please wait before trying again."
+        };
+
+        await context.HttpContext.Response.WriteAsync(
+            JsonSerializer.Serialize(errorResponse),
+            cancellationToken);
+    };
+
+    var loginPerAccountLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+    {
+        if (!LoginUsernameCaptureMiddleware.IsLoginRequest(httpContext))
+            return RateLimitPartition.GetNoLimiter<string>("not-login");
+
+        var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        var username = httpContext.Items
+            .TryGetValue(LoginUsernameCaptureMiddleware.UsernameItemKey, out var value)
+                ? value as string ?? "unknown"
+                : "unknown";
+
+        return RateLimitPartition.GetSlidingWindowLimiter(
+            partitionKey: $"login:{ip}:{username}",
+            factory: _ => new SlidingWindowRateLimiterOptions
+            {
+                PermitLimit = 7,
+                Window = TimeSpan.FromMinutes(30),
+                SegmentsPerWindow = 6,
+                QueueLimit = 0
+            });
+    });
+
+    var loginPerIpLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+    {
+        if (!LoginUsernameCaptureMiddleware.IsLoginRequest(httpContext))
+            return RateLimitPartition.GetNoLimiter<string>("not-login");
+
+        var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+        return RateLimitPartition.GetSlidingWindowLimiter(
+            partitionKey: $"login-ip:{ip}",
+            factory: _ => new SlidingWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                SegmentsPerWindow = 6,
+                QueueLimit = 0
+            });
+    });
+
+    options.GlobalLimiter = PartitionedRateLimiter.CreateChained(
+        loginPerAccountLimiter,
+        loginPerIpLimiter);
+
+    options.AddPolicy("ChangePasswordLimiter", httpContext =>
+    {
+        var userId = httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "unknown";
+
+        return RateLimitPartition.GetSlidingWindowLimiter(
+            partitionKey: $"change-password:{userId}",
+            factory: _ => new SlidingWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(30),
+                SegmentsPerWindow = 6,
+                QueueLimit = 0
+            });
+    });
+
+    options.AddPolicy("RefreshLimiter", httpContext =>
+    {
+        var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+        return RateLimitPartition.GetSlidingWindowLimiter(
+            partitionKey: $"refresh:{ip}",
+            factory: _ => new SlidingWindowRateLimiterOptions
+            {
+                PermitLimit = 30,
+                Window = TimeSpan.FromMinutes(1),
+                SegmentsPerWindow = 6,
+                QueueLimit = 0
+            });
     });
 });
 
@@ -113,6 +219,10 @@ app.UseStaticFiles(new StaticFileOptions
 });
 
 app.UseAuthentication();
+
+app.UseMiddleware<LoginUsernameCaptureMiddleware>();
+app.UseRateLimiter();
+
 app.UseAuthorization();
 
 app.MapControllers();
