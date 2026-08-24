@@ -2,14 +2,21 @@ import React from 'react';
 import { useAnnouncements } from '../utils/useAnnouncements';
 import { formatRelativeTime, isRecent } from '../utils/time';
 
-export default function NotificationsPage() {
+export default function NotificationsPage({ title = "Notifications", subtitle }) {
   const { announcements, loading, error } = useAnnouncements();
+
+  // Default subtitle fallback based on title/role
+  const defaultSubtitle = subtitle || (
+    title.toLowerCase().includes('instructor') || title.toLowerCase().includes('coordinator')
+      ? "Track student submissions, course changes, and faculty updates."
+      : "Stay updated with your latest academic announcements and alerts."
+  );
 
   return (
     <main className="content full-width">
       <div className="page-header" style={{ marginBottom: '24px' }}>
-        <h1>Notifications</h1>
-        <p>Stay updated with your latest academic announcements and alerts.</p>
+        <h1>{title}</h1>
+        <p>{defaultSubtitle}</p>
       </div>
 
       {loading && <p>Loading notifications...</p>}
