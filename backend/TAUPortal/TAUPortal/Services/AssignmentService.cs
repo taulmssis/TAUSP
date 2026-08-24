@@ -78,7 +78,10 @@ namespace TAUPortal.Services
             {
                 ID = assessment.ID,
                 Description = request.Description,
-                Deadline = request.Deadline,
+                // Npgsql rejects a DateTime with Kind=Unspecified for a "timestamp with
+                // time zone" column; a client that omits the UTC 'Z' suffix gets
+                // Kind=Unspecified from JSON deserialization, so treat that as UTC.
+                Deadline = EnsureUtc(request.Deadline),
                 AllowLateSubmission = request.AllowLateSubmission,
                 AllowResubmission = request.AllowResubmission
             };
@@ -114,7 +117,7 @@ namespace TAUPortal.Services
                 assignment.Description = request.Description;
 
             if (request.Deadline.HasValue)
-                assignment.Deadline = request.Deadline.Value;
+                assignment.Deadline = EnsureUtc(request.Deadline.Value);
 
             if (request.AllowLateSubmission.HasValue)
                 assignment.AllowLateSubmission = request.AllowLateSubmission.Value;
@@ -180,5 +183,8 @@ namespace TAUPortal.Services
 
         private static ServiceResult<AssignmentDetailsDto> Fail(ErrorType errorType, string message)
             => new() { Success = false, ErrorType = errorType, ErrorMessage = message };
+
+        private static DateTime EnsureUtc(DateTime value) =>
+            value.Kind == DateTimeKind.Utc ? value : DateTime.SpecifyKind(value, DateTimeKind.Utc);
     }
 }
