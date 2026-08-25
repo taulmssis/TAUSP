@@ -1,8 +1,4 @@
-<<<<<<< Updated upstream
-=======
 //GITHUB PREV VERSION
-
->>>>>>> Stashed changes
 import React, { useState } from 'react';
 
 export default function Login({ setActivePage, setUserRole }) {
@@ -21,7 +17,6 @@ export default function Login({ setActivePage, setUserRole }) {
     if (password !== defaultPassword) {
       setErrorMsg('Invalid password. Please try again.');
       return;
-<<<<<<< Updated upstream
     }
 
     // 2. Role-based Routing based on Username Prefix
@@ -33,8 +28,7 @@ export default function Login({ setActivePage, setUserRole }) {
       setActivePage('HomeT');
     } else {
       setErrorMsg('Invalid username format.');
-=======
->>>>>>> Stashed changes
+
     }
 
     // Fake token so ProtectedRoute lets us through (dev-only, not pushed)

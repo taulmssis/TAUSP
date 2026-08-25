@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
+import { Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom';
+import { getUserRoleFromToken } from './utils/jwt';
+
 import Topbar from './components/Topbar';
-<<<<<<< Updated upstream
-import Sidebar from './components/Sidebar';
-=======
 import TopbarT from './components/TopbarT';
 import TopbarC from './components/TopbarC';
 import TopbarA from './components/TopbarA';
@@ -11,10 +11,9 @@ import SidebarT from './components/SidebarT';
 import SidebarC from './components/SidebarC';
 import SidebarMainC from './components/SidebarMainC';
 import SidebarMainA from './components/SidebarMainA';
->>>>>>> Stashed changes
 import Login from './pages/Login';
 
-//STUDENT
+// STUDENT PAGES
 import HomePage from './pages/HomePage';
 import DashboardPage from './pages/DashboardPage';
 import ProfilePage from './pages/ProfilePage';
@@ -27,10 +26,15 @@ import AcademicRecordPage from './pages/AcademicRecordPage';
 import NotificationsPage from './pages/NotificationsPage';
 import ForgotPass from './pages/ForgotPass';
 import Example1Page from './pages/Example1Page';
+import AssignmentDetailsPage from './pages/AssignmentDetailsPage';
 
+// INSTRUCTOR PAGES
+import MyCoursesT from './tePages/MyCoursesT';
+import NotificationsPageT from './tePages/NotificationsPageT';
+import ProfilePageT from './tePages/ProfilePageT';
+import ChangePasswordT from './tePages/ChangePasswordT';
+import CourseDetailsT from './tePages/CourseDetailsT';
 
-<<<<<<< Updated upstream
-=======
 // COORDINATOR PAGES
 import ChangePasswordPageC from './coPages/ChangePasswordPageC';
 import CourseDetailsC from './coPages/CourseDetailsC';
@@ -62,7 +66,7 @@ function ProtectedRoute({ allowedRoles, userRole, children }) {
   // Derive role from JWT token claim as primary source of truth
   const activeRole = (getUserRoleFromToken() || userRole || 'student').toLowerCase();
   const isTeacherRole = activeRole === 'teacher' || activeRole === 'instructor';
-  
+
   const hasAccess = allowedRoles.some((role) => {
     if (role === 'teacher' && isTeacherRole) return true;
     return role.toLowerCase() === activeRole;
@@ -75,22 +79,26 @@ function ProtectedRoute({ allowedRoles, userRole, children }) {
 
   return children;
 }
->>>>>>> Stashed changes
 
 export default function App() {
-  const [activePage, setActivePage] = useState('login');
-  const [userRole, setUserRole] = useState('student');
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  // Initialize role from verified JWT claim (fallback to localStorage)
+  const [userRole, setUserRole] = useState(
+    () => (getUserRoleFromToken() || localStorage.getItem('userRole') || 'student').toLowerCase()
+  );
+
   const [selectedAssignment, setSelectedAssignment] = useState(null);
+  const [selectedCourse, setSelectedCourse] = useState(null);
+  const [courseSection, setCourseSection] = useState('submissionsC');
 
-  if (activePage === 'login') {
-    return <Login setActivePage={setActivePage} setUserRole={setUserRole}/>;
-  }
+  const handleSetUserRole = (role) => {
+    const normalizedRole = role.toLowerCase();
+    setUserRole(normalizedRole);
+    localStorage.setItem('userRole', normalizedRole);
+  };
 
-<<<<<<< Updated upstream
-  if (activePage === 'ForgotPass') {
-    return <ForgotPass setActivePage={setActivePage} />;
-  }
-=======
   const handleSetActivePage = (pageName) => {
     switch (pageName) {
       case 'login': navigate('/login'); break;
@@ -107,7 +115,7 @@ export default function App() {
       case 'Calendar': navigate('/calendar'); break;
       case 'example1': navigate('/example1'); break;
       case 'assignment-details': navigate('/assignment-details'); break;
-      
+
       // Teacher Pages
       case 'MyCoursesT': navigate('/teacher/my-courses'); break;
       case 'ProfilePageT': navigate('/teacher/profile'); break;
@@ -166,42 +174,24 @@ export default function App() {
     : location.pathname.startsWith('/admin/students')
     ? 'StudentManagementA'
     : '';
->>>>>>> Stashed changes
 
   return (
-    <div className="app-container">
-      <Topbar setActivePage={setActivePage} userRole={userRole} />
-
-
-      <div className={activePage === 'dashboard' ? 'dashboard-layout' : 'layout'}>
-        <Sidebar activePage={activePage} setActivePage={setActivePage} />
-        
-        {activePage === 'home' && <HomePage />}
-        
-        {activePage === 'profile' && (
-          <ProfilePage setActivePage={setActivePage} />
-        )}
-
-        {activePage === 'ChangePassword' && (
-          <ChangePasswordPage setActivePage={setActivePage} />
-        )}
-
-
-        {activePage === 'example1' && (
-          <Example1Page 
-            setActivePage={setActivePage} 
-            setSelectedAssignment={setSelectedAssignment} 
+    <Routes>
+      {/* Standalone Unprotected Pages */}
+      <Route
+        path="/login"
+        element={
+          <Login
+            setActivePage={handleSetActivePage}
+            setUserRole={handleSetUserRole}
           />
-        )}
+        }
+      />
+      <Route
+        path="/forgot-password"
+        element={<ForgotPass setActivePage={handleSetActivePage} />}
+      />
 
-<<<<<<< Updated upstream
-      {/* PASS setActivePage HERE */}
-        {activePage === 'dashboard' && <DashboardPage setActivePage={setActivePage} />}
-        {activePage === 'my-courses' && <MyCoursesPage setActivePage={setActivePage} />}
-        
-        {/* CALENDAR PAGE ROUTE */}
-        {activePage === 'Calendar' && <CalendarPage setActivePage={setActivePage} />}
-=======
       {/* Main Portal App Layout */}
       <Route
         path="/*"
@@ -452,7 +442,6 @@ export default function App() {
                     </ProtectedRoute>
                   }
                 />
->>>>>>> Stashed changes
 
                 {/* Protected Admin Routes */}
                 <Route
@@ -529,13 +518,13 @@ export default function App() {
                 />
 
 
-        {activePage === 'PersonalInfo' && <PersonalInfo />}
-        {activePage === 'advisor' && <AdvisorPage/>}
-        {activePage === 'AcademicRecord' && <AcademicRecordPage/>}
-        {activePage === 'Notifications' && <NotificationsPage/>}
-        {activePage === 'ForgotPass' && <ForgotPass setActivePage={setActivePage} />}
-
-      </div>
-    </div>
+                {/* Wildcard Fallback */}
+                <Route path="*" element={<Navigate to="/login" replace />} />
+              </Routes>
+            </div>
+          </div>
+        }
+      />
+    </Routes>
   );
 }
