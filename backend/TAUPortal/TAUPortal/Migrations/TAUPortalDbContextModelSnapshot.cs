@@ -22,6 +22,22 @@ namespace TAUPortal.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("TAUPortal.Models.StudentNumberSequence", b =>
+                {
+                    b.Property<int>("Year")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Year"));
+
+                    b.Property<int>("LastValue")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Year");
+
+                    b.ToTable("StudentNumberSequences");
+                });
+
             modelBuilder.Entity("TAUPortal.Models.Tables.Announcement", b =>
                 {
                     b.Property<int>("ID")
@@ -733,11 +749,20 @@ namespace TAUPortal.Migrations
                     b.Property<int>("PersonID")
                         .HasColumnType("integer");
 
+                    b.Property<string>("StudentNumber")
+                        .IsRequired()
+                        .HasMaxLength(9)
+                        .HasColumnType("character(9)")
+                        .IsFixedLength();
+
                     b.HasKey("ID");
 
                     b.HasIndex("DepartmentID");
 
                     b.HasIndex("PersonID")
+                        .IsUnique();
+
+                    b.HasIndex("StudentNumber")
                         .IsUnique();
 
                     b.ToTable("Students");
@@ -808,8 +833,17 @@ namespace TAUPortal.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("FailedLoginAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("FirstFailedLoginAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()

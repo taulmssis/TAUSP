@@ -158,6 +158,7 @@ namespace TAUPortal.Services
                 .Where(e => e.SectionID == sectionId)
                 .Select(e => new StudentDetailsDto(
                     e.Student.ID,
+                    e.Student.StudentNumber,
                     e.Student.Person.FirstName,
                     e.Student.Person.LastName,
                     e.Student.Person.FatherName,
@@ -462,6 +463,7 @@ namespace TAUPortal.Services
                 .Where(s => s.DepartmentID == departmentResult.Data)
                 .Select(s => new StudentDetailsDto(
                     s.ID,
+                    s.StudentNumber,
                     s.Person.FirstName,
                     s.Person.LastName,
                     s.Person.FatherName,

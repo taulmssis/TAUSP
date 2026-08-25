@@ -23,6 +23,12 @@ namespace TAUPortal.Models.Tables
 
         public DateTime UpdatedAt { get; set; }
 
+        public int FailedLoginAttempts { get; set; }
+
+        public DateTime? FirstFailedLoginAt { get; set; }
+
+        public DateTime? LockedUntil { get; set; }
+
         public Role Role { get; set; } = null!;
 
         public ICollection<Announcement> Announcements { get; set; } = new List<Announcement>();

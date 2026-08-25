@@ -74,10 +74,57 @@ namespace TAUPortal.Services
                 return Fail<LoginResponseDto>(ErrorType.Validation, "Invalid username or password.");
             }
 
+            // Auto-expiry is self-healing: a lock that has passed its LockedUntil is cleared
+            // here rather than by a background job, so there is no scheduled task to run.
+            if (user.LockedUntil.HasValue && user.LockedUntil.Value <= DateTime.UtcNow)
+            {
+                user.LockedUntil = null;
+                user.FailedLoginAttempts = 0;
+                user.FirstFailedLoginAt = null;
+            }
+
+            if (user.LockedUntil.HasValue)
+            {
+                await _auditLogService.LogAsync(
+                    AuditEventType.LoginBlockedAccountLocked,
+                    user.ID,
+                    "Login attempted against a locked account.",
+                    _httpContextAccessor.GetIpAddress(),
+                    cancellationToken);
+
+                return Fail<LoginResponseDto>(
+                    ErrorType.Forbidden,
+                    "This account is locked due to repeated failed login attempts. Contact an administrator to unlock it.");
+            }
+
             var validPassword = _passwordService.VerifyPassword(loginRequest.Password, user.PasswordHash);
 
             if (!validPassword)
             {
+                // The 24h window this counts failures over is distinct from the 24h a lock
+                // lasts once triggered: a stale window restarts the count instead of piling
+                // onto attempts from days ago.
+                if (!user.FirstFailedLoginAt.HasValue ||
+                    DateTime.UtcNow - user.FirstFailedLoginAt.Value > TimeSpan.FromHours(24))
+                {
+                    user.FirstFailedLoginAt = DateTime.UtcNow;
+                    user.FailedLoginAttempts = 1;
+                }
+                else
+                {
+                    user.FailedLoginAttempts++;
+                }
+
+                const int maxFailedLoginAttempts = 50;
+                var justLocked = user.FailedLoginAttempts >= maxFailedLoginAttempts;
+
+                if (justLocked)
+                {
+                    user.LockedUntil = DateTime.UtcNow.AddHours(24);
+                }
+
+                await _context.SaveChangesAsync(cancellationToken);
+
                 await _auditLogService.LogAsync(
                     AuditEventType.LoginFailed,
                     user.ID,
@@ -85,8 +132,24 @@ namespace TAUPortal.Services
                     _httpContextAccessor.GetIpAddress(),
                     cancellationToken);
 
+                if (justLocked)
+                {
+                    await _auditLogService.LogAsync(
+                        AuditEventType.AccountLocked,
+                        user.ID,
+                        $"Account locked after {user.FailedLoginAttempts} failed login attempts within 24 hours.",
+                        _httpContextAccessor.GetIpAddress(),
+                        cancellationToken);
+                }
+
                 return Fail<LoginResponseDto>(ErrorType.Validation, "Invalid username or password.");
             }
+
+            // Not saved here — user is still tracked and rides along with the
+            // RefreshToken insert's SaveChangesAsync below, so this doesn't cost an
+            // extra round trip.
+            user.FailedLoginAttempts = 0;
+            user.FirstFailedLoginAt = null;
 
             var claims = new List<Claim>{
                 new Claim(ClaimTypes.NameIdentifier, user.ID.ToString()),

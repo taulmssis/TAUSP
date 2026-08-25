@@ -10,6 +10,8 @@ namespace TAUPortal.Models.Tables
 
         public Person Person { get; set; } = null!;
 
+        public required string StudentNumber {  get; set; }
+
         public DateOnly AdmissionDate { get; set; }
 
         public int DepartmentID { get; set; }   

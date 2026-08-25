@@ -110,3 +110,185 @@ DELETE {{host}}/api/announcements/1
 Authorization: bearer {{token}}
 
 ###
+### TAUSP — bootstrap requests: Faculty, Department, 3 Persons (Admin/Instructor/Student)
+### Works with VS Code's "REST Client" extension or JetBrains' HTTP Client (or copy each
+### block into Postman / curl by hand). Run the requests top to bottom — later ones depend
+### on IDs returned by earlier ones.
+###
+### ONE THING THIS FILE CAN'T DO: the "Roles" table has zero rows on a fresh database and
+### there's no endpoint that creates roles, so seed it once with plain SQL before anything
+### else here will work:
+###
+###   INSERT INTO "Roles" ("RoleName") VALUES ('Admin'), ('Instructor'), ('DepartmentHead'), ('Student');
+###
+### On a truly fresh/empty Roles table that gives you IDs 1=Admin, 2=Instructor,
+### 3=DepartmentHead, 4=Student (Postgres identity column, first inserts get 1..4 in order).
+### Confirm with: SELECT * FROM "Roles";  — and adjust the RoleID values below if they differ.
+
+@baseUrl = http://localhost:5056
+
+### 1. Create the Person who will become Admin
+POST {{baseUrl}}/api/people
+Content-Type: application/json
+
+{
+  "FirstName": "Ada",
+  "LastName": "Yilmaz",
+  "FatherName": "Mehmet",
+  "BirthDate": "1990-01-15",
+  "Phone": "5551112233",
+  "Gender": "Female",
+  "PersonalEmail": "ada.personal@example.com",
+  "Nationality": "Turkish",
+  "Country": "Turkey",
+  "City": "Ankara",
+  "Address": "Universiteler Mah. 1. Cad."
+}
+
+### -> copy the returned "personId" into adminPersonId below
+@adminPersonId = 1
+
+### 2. Create the admin's User (login) account — RoleID 1 = Admin, per the seed above.
+### PeopleController and this endpoint are currently open (Authorize commented out) so no
+### token is needed yet — that's exactly what makes bootstrapping possible.
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+
+{
+  "PersonID": {{adminPersonId}},
+  "RoleID": 1,
+  "UniversityEmail": "ada.admin@tausp.edu"
+}
+
+### -> the response includes a generated temporary password (UserCreatedDto.TemporaryPassword).
+### Copy it into adminPassword below, and the generated Username into adminUsername.
+@adminUsername = admin1
+@adminPassword = !hZRxI8EyAvT
+
+### 3. Log in as the new admin to get a real Bearer token for everything Admin-gated below.
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "Username": "admin1",
+  "Password": "!hZRxI8EyAvT"
+}
+
+### -> copy the returned "token" (the JWT access token, not the refresh token) below.
+@adminToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjEiLCJuYW1lIjoiYWRtaW4xIiwiaHR0cDovL3NjaGVtYXMubWljcm9zb2Z0LmNvbS93cy8yMDA4LzA2L2lkZW50aXR5L2NsYWltcy9yb2xlIjoiQWRtaW4iLCJQZXJzb25JRCI6IjEiLCJleHAiOjE3ODc2NjQyMDUsImlzcyI6IlRBVVBvcnRhbCIsImF1ZCI6IlRBVVBvcnRhbCJ9.MMQZr-mRE6HarD9K7yFcTYgFcpZj_uUvsGPFDgl_L3k
+
+### 4. Create a Faculty (Admin-gated)
+POST {{baseUrl}}/api/faculties
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "Name": "Faculty of Engineering"
+}
+
+### -> copy the returned "facultyId" below
+@facultyId = 1
+
+### 5. Create a Department under that Faculty (Admin-gated)
+POST {{baseUrl}}/api/departments
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "DepartmentName": "Computer Engineering",
+  "BelongedUni": "TAU",
+  "DepartmentHeadId": null,
+  "FacultyId": {{facultyId}},
+  "GradeSystem": "METUSystem"
+}
+
+### -> copy the returned "departmentId" below
+@departmentId = 1
+
+### 6. Create the Person who will become Instructor
+POST {{baseUrl}}/api/people
+Content-Type: application/json
+
+{
+  "FirstName": "Ahmet",
+  "LastName": "Cosar",
+  "FatherName": "Ahmet",
+  "BirthDate": "1965-06-20",
+  "Phone": "5555555544",
+  "Gender": "Male",
+  "PersonalEmail": "cosar@metu.edu.tr",
+  "Nationality": "Turkish",
+  "Country": "Turkey",
+  "City": "Ankara",
+  "Address": "Universiteler mah."
+}
+
+### -> copy the returned "personId" below
+@instructorPersonId = 4
+
+### 7. Create the Instructor record (Admin-gated) — links the Person to the Department
+POST {{baseUrl}}/api/instructors
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "PersonId": {{instructorPersonId}},
+  "DepartmentId": {{departmentId}}
+}
+
+### 8. Create the Instructor's User (login) account — RoleID 2 = Instructor
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "PersonID": {{instructorPersonId}},
+  "RoleID": 2,
+  "UniversityEmail": "cosar@tausp.edu"
+}
+
+### 9. Create the Person who will become Student
+POST {{baseUrl}}/api/people
+Content-Type: application/json
+
+{
+  "FirstName": "Ceren",
+  "LastName": "Demir",
+  "FatherName": "Hasan",
+  "BirthDate": "2005-03-10",
+  "Phone": "5553334455",
+  "Gender": "Female",
+  "PersonalEmail": "ceren.personal@example.com",
+  "Nationality": "Turkish",
+  "Country": "Turkey",
+  "City": "Izmir",
+  "Address": "Kordon Cad. 12"
+}
+
+### -> copy the returned "personId" below
+@studentPersonId = 3
+
+### 10. Create the Student record (Admin-gated) — this is what triggers real
+
+### StudentNumber generation via StudentNumberSequenceService + StudentNumberHelper
+POST {{baseUrl}}/api/students
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "PersonId": {{studentPersonId}},
+  "AdmissionDate": "2024-09-01",
+  "DepartmentId": {{departmentId}},
+  "CurrentCGPA": null
+}
+
+### 11. Create the Student's User (login) account — RoleID 4 = Student
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "PersonID": {{studentPersonId}},
+  "RoleID": 4,
+  "UniversityEmail": "ceren.demir@tausp.edu"
+}
