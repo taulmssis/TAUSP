@@ -23,5 +23,12 @@ namespace TAUPortal.Interfaces
     Task<ServiceResult<UserDetailsDto>> DeleteUserAsync(
         int id,
         CancellationToken cancellationToken = default);
+
+    Task<ServiceResult<List<LockedAccountDto>>> GetLockedAccountsAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<ServiceResult<UserDetailsDto>> UnlockUserAsync(
+        int id,
+        CancellationToken cancellationToken = default);
     }
 }

@@ -21,6 +21,10 @@ namespace TAUPortal.Models.Enums
         AuthorizationDenied,
         ResourceAccessDenied,
 
+        AccountLocked,
+        AccountUnlocked,
+        LoginBlockedAccountLocked,
+
         // User / Account Management
         UserCreated,
         UserUpdated,

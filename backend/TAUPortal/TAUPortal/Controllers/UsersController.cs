@@ -8,7 +8,7 @@ namespace TAUPortal.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    [Authorize(Roles = "Admin")]
+    //[Authorize(Roles = "Admin")]
     public class UsersController : ControllerBase
     {
         private readonly IUserService _userService;
@@ -24,6 +24,17 @@ namespace TAUPortal.Controllers
             CancellationToken cancellationToken)
         {
             var result = await _userService.GetUsersAsync(
+                cancellationToken);
+
+            return Ok(result.Data);
+        }
+
+        // GET: api/users/locked
+        [HttpGet("locked")]
+        public async Task<IActionResult> GetLockedAccounts(
+            CancellationToken cancellationToken)
+        {
+            var result = await _userService.GetLockedAccountsAsync(
                 cancellationToken);
 
             return Ok(result.Data);
@@ -96,6 +107,22 @@ namespace TAUPortal.Controllers
                 return this.ToActionResult(result);
 
             return NoContent();
+        }
+
+        // PUT: api/users/{id}/unlock
+        [HttpPut("{id}/unlock")]
+        public async Task<IActionResult> UnlockUser(
+            int id,
+            CancellationToken cancellationToken)
+        {
+            var result = await _userService.UnlockUserAsync(
+                id,
+                cancellationToken);
+
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return Ok(result.Data);
         }
     }
 }

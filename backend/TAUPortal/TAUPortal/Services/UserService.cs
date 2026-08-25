@@ -366,6 +366,80 @@ namespace TAUPortal.Services
             };
         }
 
+        public async Task<ServiceResult<List<LockedAccountDto>>> GetLockedAccountsAsync(
+            CancellationToken cancellationToken = default)
+        {
+            var now = DateTime.UtcNow;
+
+            var lockedAccounts = await _context.Users
+                .AsNoTracking()
+                .Where(u => u.LockedUntil != null && u.LockedUntil > now)
+                .Select(u => new LockedAccountDto(
+                    u.ID,
+                    u.Username,
+                    u.UniversityEmail,
+                    u.FailedLoginAttempts,
+                    u.FirstFailedLoginAt,
+                    u.LockedUntil
+                ))
+                .ToListAsync(cancellationToken);
+
+            return new ServiceResult<List<LockedAccountDto>>
+            {
+                Success = true,
+                Data = lockedAccounts
+            };
+        }
+
+        public async Task<ServiceResult<UserDetailsDto>> UnlockUserAsync(
+            int id,
+            CancellationToken cancellationToken = default)
+        {
+            var user = await _context.Users
+                .Include(u => u.Role)
+                .FirstOrDefaultAsync(u => u.ID == id, cancellationToken);
+
+            if (user == null)
+            {
+                return Fail<UserDetailsDto>(ErrorType.NotFound, "User not found.");
+            }
+
+            if (!user.LockedUntil.HasValue)
+            {
+                return Fail<UserDetailsDto>(ErrorType.Validation, "This account is not locked.");
+            }
+
+            user.LockedUntil = null;
+            user.FailedLoginAttempts = 0;
+            user.FirstFailedLoginAt = null;
+
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Fail<UserDetailsDto>(ErrorType.Conflict, "This user was modified by someone else. Please reload and try again.");
+            }
+            catch (DbUpdateException)
+            {
+                return Fail<UserDetailsDto>(ErrorType.Conflict, "Could not unlock user due to a data conflict.");
+            }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.AccountUnlocked,
+                _httpContextAccessor.GetUserId(),
+                $"UserID {user.ID} ('{user.Username}') unlocked by admin.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
+            return new ServiceResult<UserDetailsDto>
+            {
+                Success = true,
+                Data = ToDto(user)
+            };
+        }
+
         private static ServiceResult<T> Fail<T>(ErrorType errorType, string? message)
             => new() { Success = false, ErrorType = errorType, ErrorMessage = message };
 

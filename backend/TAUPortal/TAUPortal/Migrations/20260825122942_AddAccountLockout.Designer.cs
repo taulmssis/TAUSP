@@ -12,8 +12,8 @@ using TAUPortal.Data;
 namespace TAUPortal.Migrations
 {
     [DbContext(typeof(TAUPortalDbContext))]
-    [Migration("20260824221751_AddStudentNumberSequencesTable")]
-    partial class AddStudentNumberSequencesTable
+    [Migration("20260825122942_AddAccountLockout")]
+    partial class AddAccountLockout
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -205,6 +205,41 @@ namespace TAUPortal.Migrations
                     b.HasIndex("AssignmentID");
 
                     b.ToTable("AssignmentMaterials");
+                });
+
+            modelBuilder.Entity("TAUPortal.Models.Tables.AuditLog", b =>
+                {
+                    b.Property<long>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("ID"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Details")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("IPAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)");
+
+                    b.Property<int?>("UserID")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ID");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("UserID", "CreatedAt");
+
+                    b.ToTable("AuditLogs");
                 });
 
             modelBuilder.Entity("TAUPortal.Models.Tables.Course", b =>
@@ -801,8 +836,17 @@ namespace TAUPortal.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("FailedLoginAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("FirstFailedLoginAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
@@ -918,6 +962,16 @@ namespace TAUPortal.Migrations
                         .IsRequired();
 
                     b.Navigation("Assignment");
+                });
+
+            modelBuilder.Entity("TAUPortal.Models.Tables.AuditLog", b =>
+                {
+                    b.HasOne("TAUPortal.Models.Tables.User", "User")
+                        .WithMany("AuditLogs")
+                        .HasForeignKey("UserID")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("TAUPortal.Models.Tables.Course", b =>
@@ -1292,6 +1346,8 @@ namespace TAUPortal.Migrations
             modelBuilder.Entity("TAUPortal.Models.Tables.User", b =>
                 {
                     b.Navigation("Announcements");
+
+                    b.Navigation("AuditLogs");
                 });
 #pragma warning restore 612, 618
         }
