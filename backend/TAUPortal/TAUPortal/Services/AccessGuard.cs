@@ -37,6 +37,14 @@ namespace TAUPortal.Services
                 .AnyAsync(e => e.StudentID == studentId &&
                                e.Section.Staff.Any(ss => ss.PersonID == personId), cancellationToken);
 
+        public static Task<bool> IsEnrolledInSectionAsync(
+            TAUPortalDbContext db,
+            int personId,
+            int sectionId,
+            CancellationToken cancellationToken = default)
+            => db.Enrollments
+                .AnyAsync(e => e.SectionID == sectionId && e.Student.PersonID == personId, cancellationToken);
+
         public static Task<int?> GetEnrollmentSectionIdAsync(
             TAUPortalDbContext db,
             int enrollmentId,

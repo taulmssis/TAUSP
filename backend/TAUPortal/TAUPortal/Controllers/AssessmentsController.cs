@@ -32,10 +32,21 @@ namespace TAUPortal.Controllers
         }
 
         // GET: api/assessments/section/{sectionId}
-        [Authorize(Roles = "Instructor, DepartmentHead, Admin")]
+        // Students need this to see their own section's assignments/exams (see AssessmentService for the enrollment check).
+        [Authorize(Roles = "Student, Instructor, DepartmentHead, Admin")]
         [HttpGet("section/{sectionId}")]
         public async Task<IActionResult> GetAssessmentsBySectionId(int sectionId, CancellationToken cancellationToken)
-            => Ok(await _assessmentService.GetAssessmentsBySectionIdAsync(sectionId, cancellationToken));
+        {
+            var caller = this.GetCaller();
+            if (caller == null)
+                return Unauthorized();
+
+            var result = await _assessmentService.GetAssessmentsBySectionIdAsync(sectionId, caller, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return Ok(result.Data);
+        }
 
         // POST: api/assessments
         [Authorize(Roles = "Instructor, DepartmentHead, Admin")]

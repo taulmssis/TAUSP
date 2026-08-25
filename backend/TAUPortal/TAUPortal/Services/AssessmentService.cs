@@ -44,13 +44,30 @@ namespace TAUPortal.Services
             return new ServiceResult<AssessmentDetailsDto> { Success = true, Data = ToDto(assessment) };
         }
 
-        public async Task<List<AssessmentDetailsDto>> GetAssessmentsBySectionIdAsync(int sectionId, CancellationToken cancellationToken = default)
+        public async Task<ServiceResult<List<AssessmentDetailsDto>>> GetAssessmentsBySectionIdAsync(int sectionId, CallerContext caller, CancellationToken cancellationToken = default)
         {
-            return await _context.Assessments
+            // Staff/admin can see any section; a student can only see the section they're enrolled in.
+            var authorized = caller.IsAdmin ||
+                await AccessGuard.IsSectionStaffAsync(_context, caller.PersonId, sectionId, cancellationToken) ||
+                await AccessGuard.IsEnrolledInSectionAsync(_context, caller.PersonId, sectionId, cancellationToken);
+
+            if (!authorized)
+            {
+                return new ServiceResult<List<AssessmentDetailsDto>>
+                {
+                    Success = false,
+                    ErrorType = ErrorType.Forbidden,
+                    ErrorMessage = "You do not have access to this section's assessments."
+                };
+            }
+
+            var assessments = await _context.Assessments
                 .Where(a => a.SectionID == sectionId)
                 .Select(a => new AssessmentDetailsDto(
                     a.ID, a.SectionID, a.Title, a.Weight, a.Type, a.ScheduledStart, a.ScheduledEnd))
                 .ToListAsync(cancellationToken);
+
+            return new ServiceResult<List<AssessmentDetailsDto>> { Success = true, Data = assessments };
         }
 
         public async Task<ServiceResult<AssessmentDetailsDto>> CreateAssessmentAsync(AssessmentCreateDto request, CancellationToken cancellationToken = default)

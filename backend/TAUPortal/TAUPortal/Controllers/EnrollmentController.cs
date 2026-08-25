@@ -38,7 +38,7 @@ namespace TAUPortal.Controllers
         }
 
         [HttpGet("by-student/{studentId}")]
-        [Authorize(Roles = "Admin,Instructor,DepartmentHead")]
+        [Authorize(Roles = "Admin,Instructor,DepartmentHead,Student")]
         public async Task<IActionResult> GetByStudent(int studentId, CancellationToken cancellationToken)
         {
             var caller = this.GetCaller();
