@@ -1,17 +1,57 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { apiFetch } from '../utils/api';
+
+const TYPE_STYLE = {
+  AssignmentDeadline: { label: 'Assignment', color: '#645067' },
+  Assessment: { label: 'Exam', color: '#ba122b' },
+  SectionMeeting: { label: 'Class', color: '#8a8a8a' },
+};
+
+function dayKey(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function formatTime(dateStr) {
+  return new Date(dateStr).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+}
 
 export default function CalendarPage() {
-  // Store active year and month (0-indexed: 0 = Jan, 9 = Oct)
-  const [currentDate, setCurrentDate] = useState(new Date(2026, 9, 1)); 
+  const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(null);
+  const [events, setEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  const events = [
-    { id: 1, dateStr: '2026-10-18', title: 'CNGB 111 - Programming Assignment 3', type: 'Assignment', time: '23:59' },
-    { id: 2, dateStr: '2026-10-20', title: 'MATH 119 - Midterm Exam 2', type: 'Exam', time: '23:59' },
-    { id: 3, dateStr: '2026-10-24', title: 'CNGB 111 - Midterm Exam 2', type: 'Exam', time: '14:00' },
-    { id: 4, dateStr: '2026-10-28', title: 'ENG 102 - Essay Draft Submission', type: 'Assignment', time: '17:00' },
-    { id: 5, dateStr: '2026-11-02', title: 'ENG 102 - Research Presentation', type: 'Presentation', time: '10:00' }
-  ];
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadCalendar() {
+      try {
+        const meRes = await apiFetch('/api/students/me', { method: 'GET' });
+        if (!meRes.ok) throw new Error(`Status: ${meRes.status}`);
+        const me = await meRes.json();
+
+        const calRes = await apiFetch(`/api/students/${me.studentId}/calendar`, {
+          method: 'GET',
+        });
+        if (!calRes.ok) throw new Error(`Status: ${calRes.status}`);
+        const data = await calRes.json();
+        if (!cancelled) setEvents(data);
+      } catch (err) {
+        if (!cancelled) setError(err.message);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    loadCalendar();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const daysOfWeek = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -29,97 +69,76 @@ export default function CalendarPage() {
     setSelectedDate(null);
   };
 
-  // Calendar Math: Get starting weekday (0 = Mon ... 6 = Sun)
-  const firstDayIndex = (new Date(year, month, 1).getDay() + 6) % 7; 
-  // Total days in active month
+  // Calendar Math
+  const firstDayIndex = (new Date(year, month, 1).getDay() + 6) % 7;
   const totalDaysInMonth = new Date(year, month + 1, 0).getDate();
 
   const paddingBefore = Array.from({ length: firstDayIndex }, () => null);
   const monthDays = Array.from({ length: totalDaysInMonth }, (_, i) => i + 1);
 
-  // Fill remaining slots to complete grid rows
   const totalGridSlots = paddingBefore.length + monthDays.length;
   const paddingAfterLength = (7 - (totalGridSlots % 7)) % 7;
   const paddingAfter = Array.from({ length: paddingAfterLength }, () => null);
 
   const calendarGrid = [...paddingBefore, ...monthDays, ...paddingAfter];
 
-  // Format month string (e.g. "October 2026")
   const monthName = currentDate.toLocaleString('default', { month: 'long', year: 'numeric' });
 
   const getEventsForDay = (day) => {
     if (!day) return [];
-    // Construct ISO string YYYY-MM-DD
-    const formattedMonth = String(month + 1).padStart(2, '0');
-    const formattedDay = String(day).padStart(2, '0');
-    const targetDateStr = `${year}-${formattedMonth}-${formattedDay}`;
-
-    return events.filter((e) => e.dateStr === targetDateStr);
+    const targetKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    return events.filter((e) => dayKey(new Date(e.start)) === targetKey);
   };
 
   const selectedDayEvents = selectedDate ? getEventsForDay(selectedDate) : [];
 
+  if (loading) {
+    return (
+      <div className="content">
+        <p>Loading calendar...</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="content">
+        <p style={{ color: 'red' }}>Couldn't load calendar: {error}</p>
+      </div>
+    );
+  }
+
   return (
     <div className="content">
-
       <div className="info-section" style={{ background: '#fff', borderRadius: '8px', padding: '24px' }}>
         
         {/* CALENDAR HEADER & MONTH NAVIGATOR */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <h2 style={{ fontSize: '1.3rem', color: '#333', display: 'flex', alignItems: 'center', gap: '10px', margin: 0 }}>
-              <i className="fa-solid fa-calendar-days" style={{ color: '#645067' }}></i>
-              {monthName}
-            </h2>
-
-            {/* MONTH SWITCH BUTTONS */}
+            <h2 style={{ margin: 0, fontSize: '1.4rem', color: '#333' }}>{monthName}</h2>
             <div style={{ display: 'flex', gap: '4px' }}>
-              <button
-                type="button"
-                onClick={handlePrevMonth}
-                style={{
-                  padding: '6px 12px',
-                  border: '1px solid #ccc',
-                  background: '#fff',
-                  borderRadius: '4px',
-                  cursor: 'pointer',
-                  fontSize: '0.85rem'
-                }}
-              >
-                <i className="fa-solid fa-chevron-left"></i>
-              </button>
-              <button
-                type="button"
-                onClick={handleNextMonth}
-                style={{
-                  padding: '6px 12px',
-                  border: '1px solid #ccc',
-                  background: '#fff',
-                  borderRadius: '4px',
-                  cursor: 'pointer',
-                  fontSize: '0.85rem'
-                }}
-              >
-                <i className="fa-solid fa-chevron-right"></i>
-              </button>
+              <button onClick={handlePrevMonth} style={{ padding: '6px 12px', cursor: 'pointer' }}>&lt;</button>
+              <button onClick={handleNextMonth} style={{ padding: '6px 12px', cursor: 'pointer' }}>&gt;</button>
             </div>
           </div>
 
           <div style={{ display: 'flex', gap: '8px' }}>
-            <span style={{ fontSize: '0.8rem', padding: '4px 10px', borderRadius: '4px', background: '#ba122b', color: '#fff', fontWeight: 'bold' }}>
-              Exam
-            </span>
-            <span style={{ fontSize: '0.8rem', padding: '4px 10px', borderRadius: '4px', background: '#645067', color: '#fff', fontWeight: 'bold' }}>
-              Assignment
-            </span>
+            {Object.values(TYPE_STYLE).map((s) => (
+              <span
+                key={s.label}
+                style={{ fontSize: '0.8rem', padding: '4px 10px', borderRadius: '4px', background: s.color, color: '#fff', fontWeight: 'bold' }}
+              >
+                {s.label}
+              </span>
+            ))}
           </div>
         </div>
 
         {/* UNIFIED CALENDAR CONTAINER */}
-        <div 
-          style={{ 
-            border: '1px solid #e0e0e0', 
-            borderRadius: '8px', 
+        <div
+          style={{
+            border: '1px solid #e0e0e0',
+            borderRadius: '8px',
             overflow: 'hidden',
             boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
           }}
@@ -127,13 +146,13 @@ export default function CalendarPage() {
           {/* DAY HEADERS */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', background: '#f6eff7', borderBottom: '1px solid #e0e0e0' }}>
             {daysOfWeek.map((day, idx) => (
-              <div 
-                key={idx} 
-                style={{ 
-                  padding: '12px 8px', 
-                  fontSize: '0.75rem', 
-                  fontWeight: 'bold', 
-                  color: '#645067', 
+              <div
+                key={idx}
+                style={{
+                  padding: '12px 8px',
+                  fontSize: '0.75rem',
+                  fontWeight: 'bold',
+                  color: '#645067',
                   textAlign: 'center',
                   textTransform: 'uppercase',
                   borderRight: idx < 6 ? '1px solid #e0e0e0' : 'none'
@@ -144,36 +163,34 @@ export default function CalendarPage() {
             ))}
           </div>
 
-          {/* MONTH DAYS GRID */}
+          {/* GRID DAYS */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)' }}>
-            {calendarGrid.map((day, index) => {
+            {calendarGrid.map((day, idx) => {
               const dayEvents = getEventsForDay(day);
               const isSelected = selectedDate === day;
-              const isLastInRow = (index + 1) % 7 === 0;
 
               return (
                 <div
-                  key={index}
+                  key={idx}
                   onClick={() => day && setSelectedDate(day)}
                   style={{
-                    background: day ? (isSelected ? '#f3e8f4' : '#fff') : '#fafafa',
-                    height: '110px',
+                    minHeight: '100px',
                     padding: '8px',
+                    background: isSelected ? '#f0e6f2' : day ? '#fff' : '#fcfcfc',
+                    borderRight: (idx + 1) % 7 !== 0 ? '1px solid #e0e0e0' : 'none',
+                    borderBottom: '1px solid #e0e0e0',
                     cursor: day ? 'pointer' : 'default',
-                    borderRight: isLastInRow ? 'none' : '1px solid #eee',
-                    borderBottom: '1px solid #eee',
-                    boxSizing: 'border-box',
-                    overflowY: 'auto',
                     display: 'flex',
-                    flexDirection: 'column'
+                    flexDirection: 'column',
+                    alignItems: 'flex-start'
                   }}
                 >
                   {day && (
                     <>
-                      <span 
-                        style={{ 
-                          fontSize: '0.85rem', 
-                          fontWeight: isSelected ? '700' : '600', 
+                      <span
+                        style={{
+                          fontSize: '0.85rem',
+                          fontWeight: isSelected ? '700' : '600',
                           color: isSelected ? '#645067' : '#444',
                           marginBottom: '4px'
                         }}
@@ -183,21 +200,20 @@ export default function CalendarPage() {
 
                       {/* EVENT CHIPS */}
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', width: '100%' }}>
-                        {dayEvents.map((evt) => (
+                        {dayEvents.map((evt, i) => (
                           <div
-                            key={evt.id}
+                            key={i}
                             style={{
                               fontSize: '0.7rem',
                               lineHeight: '1.25',
                               padding: '4px 6px',
                               borderRadius: '4px',
                               color: '#fff',
-                              background: evt.type === 'Exam' ? '#ba122b' : '#645067',
+                              background: TYPE_STYLE[evt.type]?.color ?? '#999',
                               whiteSpace: 'normal',
                               wordBreak: 'break-word',
                               fontWeight: '500'
                             }}
-                            title={evt.title}
                           >
                             {evt.title}
                           </div>
@@ -211,30 +227,58 @@ export default function CalendarPage() {
           </div>
         </div>
 
-        {/* SELECTED DAY DETAILS DRAWER */}
+        {/* SELECTED DAY EVENTS PANEL */}
         {selectedDate && (
-          <div style={{ marginTop: '20px', padding: '16px', background: '#f8f9fa', border: '1px solid #e0e0e0', borderRadius: '6px' }}>
-            <h3 style={{ fontSize: '0.95rem', color: '#333', margin: '0 0 12px 0' }}>
-              Events on {currentDate.toLocaleString('default', { month: 'long' })} {selectedDate}, {year}
+          <div style={{ marginTop: '24px', paddingTop: '16px', borderTop: '1px solid #eee' }}>
+            <h3 style={{ fontSize: '1.1rem', color: '#333', marginBottom: '12px' }}>
+              Events for {monthName} {selectedDate}
             </h3>
             {selectedDayEvents.length > 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {selectedDayEvents.map((evt) => (
-                  <div key={evt.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#fff', padding: '10px 14px', borderRadius: '4px', borderLeft: `4px solid ${evt.type === 'Exam' ? '#ba122b' : '#645067'}`, borderTop: '1px solid #eee', borderRight: '1px solid #eee', borderBottom: '1px solid #eee' }}>
-                    <div>
-                      <strong style={{ fontSize: '0.88rem', color: '#333' }}>{evt.title}</strong>
-                      <span style={{ display: 'block', fontSize: '0.78rem', color: '#666', marginTop: '2px' }}>
-                        Due Time: {evt.time}
+                {selectedDayEvents.map((evt, i) => {
+                  const style = TYPE_STYLE[evt.type] ?? { label: evt.type, color: '#999' };
+                  return (
+                    <div
+                      key={i}
+                      style={{
+                        display: 'flex',
+                        justify: 'space-between',
+                        alignItems: 'center',
+                        background: '#fff',
+                        padding: '10px 14px',
+                        borderRadius: '4px',
+                        borderLeft: `4px solid ${style.color}`,
+                        borderTop: '1px solid #eee',
+                        borderRight: '1px solid #eee',
+                        borderBottom: '1px solid #eee'
+                      }}
+                    >
+                      <div>
+                        <strong style={{ fontSize: '0.88rem', color: '#333' }}>{evt.title}</strong>
+                        <span style={{ display: 'block', fontSize: '0.78rem', color: '#666', marginTop: '2px' }}>
+                          {formatTime(evt.start)} – {formatTime(evt.end)}
+                        </span>
+                      </div>
+                      <span
+                        style={{
+                          fontSize: '0.75rem',
+                          fontWeight: 'bold',
+                          padding: '3px 8px',
+                          borderRadius: '4px',
+                          background: '#e2e3e5',
+                          color: '#383d41'
+                        }}
+                      >
+                        {style.label}
                       </span>
                     </div>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 'bold', padding: '3px 8px', borderRadius: '4px', background: evt.type === 'Exam' ? '#f8d7da' : '#e2e3e5', color: evt.type === 'Exam' ? '#721c24' : '#383d41' }}>
-                      {evt.type}
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
-              <p style={{ fontSize: '0.85rem', color: '#777', margin: 0 }}>No events scheduled for this day.</p>
+              <p style={{ fontSize: '0.85rem', color: '#777', margin: 0 }}>
+                No events scheduled for this day.
+              </p>
             )}
           </div>
         )}
