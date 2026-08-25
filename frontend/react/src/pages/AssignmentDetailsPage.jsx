@@ -1,0 +1,234 @@
+import React, { useState, useEffect } from 'react';
+import { apiFetch } from '../utils/api';
+
+// `assignment` here is just {assignmentId, enrollmentId, title} set by Example1Page;
+// this page fetches the real deadline/description/materials and the student's own
+// submission itself.
+export default function AssignmentDetailsPage({ assignment, setActivePage }) {
+  const [details, setDetails] = useState(null);
+  const [submission, setSubmission] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const [isEditing, setIsEditing] = useState(false);
+  const [pendingFile, setPendingFile] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState(null);
+
+  useEffect(() => {
+    if (!assignment) return;
+    let cancelled = false;
+
+    const load = async () => {
+      try {
+        const detailsRes = await apiFetch(`/api/assignments/${assignment.assignmentId}`, { method: 'GET' });
+        if (!detailsRes.ok) throw new Error(`Status: ${detailsRes.status}`);
+        const detailsData = await detailsRes.json();
+        if (cancelled) return;
+        setDetails(detailsData);
+
+        const subRes = await apiFetch(
+          `/api/assignments/${assignment.assignmentId}/submissions/${assignment.enrollmentId}`,
+          { method: 'GET' }
+        );
+        if (subRes.status === 404) {
+          if (!cancelled) setSubmission(null);
+        } else if (subRes.ok) {
+          const subData = await subRes.json();
+          if (!cancelled) setSubmission(subData);
+        } else {
+          throw new Error(`Status: ${subRes.status}`);
+        }
+      } catch (err) {
+        if (!cancelled) setError(err.message);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [assignment]);
+
+  if (!assignment) {
+    return (
+      <main className="main-content">
+        <p>No assignment selected.</p>
+        <button className="btn-moodle-sec" onClick={() => setActivePage && setActivePage('my-courses')}>
+          ← Back
+        </button>
+      </main>
+    );
+  }
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    if (!pendingFile) {
+      alert('Please choose a file to submit!');
+      return;
+    }
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const formData = new FormData();
+      formData.append('File', pendingFile);
+      const res = await apiFetch(
+        `/api/assignments/${assignment.assignmentId}/submissions/${assignment.enrollmentId}`,
+        { method: 'POST', body: formData }
+      );
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.message || `Status: ${res.status}`);
+      setSubmission(data);
+      setPendingFile(null);
+      setIsEditing(false);
+    } catch (err) {
+      setSubmitError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const deadlineText = details
+    ? new Date(details.deadline).toLocaleString('en-GB', {
+        weekday: 'long', day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
+      })
+    : '';
+  const deadlinePassed = details ? Date.now() > new Date(details.deadline).getTime() : false;
+  const isOpen = details ? (!deadlinePassed || details.allowLateSubmission) : true;
+  const canResubmit = !submission || (details && details.allowResubmission);
+
+  return (
+    <main className="main-content moodle-assignment-container">
+      <div className="moodle-header">
+        <h2 className="moodle-title">{assignment.title}</h2>
+        {loading && <p>Loading assignment...</p>}
+        {error && <p style={{ color: 'red' }}>Couldn't load assignment: {error}</p>}
+        {details && (
+          <>
+            <p className="moodle-due-banner">
+              <strong>Due date:</strong> {deadlineText}
+            </p>
+            <div className="moodle-description">
+              <p>{details.description || 'No description provided.'}</p>
+            </div>
+          </>
+        )}
+      </div>
+
+      {!loading && !error && !isEditing && (
+        <div className="moodle-section">
+          <h3>Submission status</h3>
+          <table className="moodle-status-table">
+            <tbody>
+              <tr>
+                <th>Submission status</th>
+                <td className={submission ? 'status-submitted' : 'status-no-attempt'}>
+                  {submission ? 'Submitted for grading' : 'No attempt'}
+                </td>
+              </tr>
+              <tr>
+                <th>Due date</th>
+                <td>{deadlineText}</td>
+              </tr>
+              <tr>
+                <th>Time remaining</th>
+                <td>{isOpen ? 'Assignment is open' : 'Assignment is closed'}</td>
+              </tr>
+              <tr>
+                <th>Last modified</th>
+                <td>{submission ? new Date(submission.submittedAt).toLocaleString() : '-'}</td>
+              </tr>
+              {submission?.isLate && (
+                <tr>
+                  <th>Late submission</th>
+                  <td style={{ color: '#a01220' }}>Submitted after the deadline</td>
+                </tr>
+              )}
+              <tr>
+                <th>File submissions</th>
+                <td>
+                  {submission?.fileURL ? (
+                    <a href={submission.fileURL} target="_blank" rel="noreferrer" className="moodle-file-badge">
+                      <i className="fa-solid fa-file" style={{ color: '#2b579a', fontSize: '1.2rem' }}></i>
+                      <span>{submission.fileTitle || 'submission'}</span>
+                    </a>
+                  ) : (
+                    '-'
+                  )}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div className="moodle-action-bar">
+            {isOpen && canResubmit ? (
+              <button className="btn-moodle-pri" onClick={() => setIsEditing(true)}>
+                {submission ? 'Edit submission' : 'Add submission'}
+              </button>
+            ) : !isOpen ? (
+              <p className="closed-msg">Submissions are closed for this assignment.</p>
+            ) : (
+              <p className="closed-msg">Resubmission is not allowed for this assignment.</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {isEditing && (
+        <form onSubmit={handleSave} className="moodle-section">
+          <h3>File submissions</h3>
+          {submitError && <p style={{ color: 'red' }}>{submitError}</p>}
+
+          <div className="moodle-upload-box">
+            <div className="moodle-dropzone">
+              <input
+                type="file"
+                id="fileInput"
+                style={{ display: 'none' }}
+                onChange={(e) => setPendingFile(e.target.files[0])}
+              />
+              <label htmlFor="fileInput" className="dropzone-label">
+                {pendingFile ? (
+                  <div className="selected-file-preview">
+                    <i className="fa-solid fa-file-arrow-up" style={{ fontSize: '2rem', color: '#a01220' }}></i>
+                    <p><strong>Selected:</strong> {pendingFile.name}</p>
+                  </div>
+                ) : (
+                  <>
+                    <i className="fa-solid fa-arrow-down-long" style={{ fontSize: '2rem', color: '#888' }}></i>
+                    <p>You can drag and drop files here to add them.</p>
+                    <span className="btn-moodle-small">Choose File</span>
+                  </>
+                )}
+              </label>
+            </div>
+          </div>
+
+          <div className="moodle-action-bar" style={{ marginTop: '15px' }}>
+            <button type="submit" className="btn-moodle-red" disabled={submitting}>
+              {submitting ? 'Saving...' : 'Save changes'}
+            </button>
+            <button
+              type="button"
+              className="btn-moodle-sec"
+              onClick={() => { setIsEditing(false); setPendingFile(null); setSubmitError(null); }}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+
+      <br />
+      <button
+        className="btn-moodle-sec"
+        style={{ marginTop: '20px' }}
+        onClick={() => setActivePage && setActivePage('example1')}
+      >
+        ← Back to Course
+      </button>
+    </main>
+  );
+}
