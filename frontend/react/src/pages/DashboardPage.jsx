@@ -6,16 +6,12 @@ import { formatEventWhen } from '../utils/time';
 
 function CourseCard({ title, code, dept, color, onClick }) {
   return (
-    <div
-      className="course-card"
-      onClick={onClick}
-      style={{ cursor: 'pointer', userSelect: 'none' }}
-    >
-      <div className={`card-banner banner-${color}`}></div>
-      <div className="card-body">
-        <span className="course-title">{code ? `${code}: ${title}` : title}</span>
-        {dept && <span className="course-dept">{dept}</span>}
+    <div className={`course-card ${color}`} onClick={onClick}>
+      <div className="course-card-header">
+        <h3>{title}</h3>
+        <p>{code}</p>
       </div>
+      {dept && <span className="course-dept">{dept}</span>}
     </div>
   );
 }
@@ -33,24 +29,20 @@ export default function DashboardPage({ setActivePage, setSelectedCourse }) {
 
     const fetchCourses = async () => {
       try {
-        // "my courses" = own enrollments, not the admin-facing /api/courses catalog
-        const meResponse = await apiFetch('/api/students/me', { method: 'GET' });
-        if (!meResponse.ok) throw new Error(`Status: ${meResponse.status}`);
-        const me = await meResponse.json();
-
-        const enrollmentsResponse = await apiFetch(
-          `/api/enrollments/by-student/${me.studentId}`,
-          { method: 'GET' }
-        );
-        if (!enrollmentsResponse.ok) throw new Error(`Status: ${enrollmentsResponse.status}`);
-        const enrollments = await enrollmentsResponse.json();
-
-        if (cancelled) return;
-        setCourses(enrollments.filter((e) => e.status === 'Enrolled'));
+        const res = await apiFetch('/api/courses', { method: 'GET' });
+        if (!res.ok) throw new Error(`Status: ${res.status}`);
+        const data = await res.json();
+        if (!cancelled) {
+          setCourses(data);
+        }
       } catch (err) {
-        if (!cancelled) setError(err.message);
+        if (!cancelled) {
+          setError(err.message);
+        }
       } finally {
-        if (!cancelled) setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+        }
       }
     };
 
@@ -61,95 +53,90 @@ export default function DashboardPage({ setActivePage, setSelectedCourse }) {
   }, []);
 
   return (
-    <>
-      <main className="main-content">
-        <div className="greeting">
-          <h2>Hi, NAME!</h2>
-        </div>
+    <main className="main-content">
+      <h2>Dashboard</h2>
 
-        <section className="courses-container">
-          <h3>Course overview</h3>
+      {/* Courses Grid */}
+      <div className="courses-section">
+        <h3>My Courses</h3>
+        {isLoading && <p>Loading courses...</p>}
+        {error && <p style={{ color: 'red' }}>Error loading courses: {error}</p>}
+        {!isLoading && !error && (
+          <div className="courses-grid">
+            {courses.length === 0 ? (
+              <p className="muted-text">No courses found.</p>
+            ) : (
+              courses.map((course, index) => (
+                <CourseCard
+                  key={course.enrollmentId || index}
+                  title={course.courseName}
+                  code={course.sectionCode}
+                  color={index % 2 === 0 ? 'gray' : 'purple'}
+                  onClick={() => {
+                    if (setSelectedCourse) {
+                      setSelectedCourse({
+                        enrollmentId: course.enrollmentId,
+                        sectionId: course.sectionID,
+                        courseName: course.courseName,
+                        sectionCode: course.sectionCode,
+                      });
+                    }
+                    if (setActivePage) {
+                      setActivePage('example1');
+                    }
+                  }}
+                />
+              ))
+            )}
+          </div>
+        )}
+      </div>
 
-          {isLoading && <p>Loading courses...</p>}
-          {error && <p style={{ color: 'red' }}>Error loading courses: {error}</p>}
-
-          {!isLoading && !error && (
-            <div className="course-grid">
-              {courses.length === 0 ? (
-                <p>No courses found.</p>
-              ) : (
-                courses.map((course, index) => (
-                  <CourseCard
-                    key={course.enrollmentId}
-                    title={course.courseName}
-                    code={course.sectionCode}
-                    color={index % 2 === 0 ? 'gray' : 'purple'}
-                    onClick={() => {
-                      if (setSelectedCourse) {
-                        setSelectedCourse({
-                          enrollmentId: course.enrollmentId,
-                          sectionId: course.sectionID,
-                          courseName: course.courseName,
-                          sectionCode: course.sectionCode,
-                        });
-                      }
-                      setActivePage && setActivePage('example1');
-                    }}
-                  />
-                ))
-              )}
-            </div>
-          )}
-        </section>
-      </main>
-
-      <aside className="right-sidebar">
+      {/* Announcements and Upcoming Events Widgets */}
+      <div className="dashboard-widgets">
+        {/* Announcements Widget */}
         <div className="widget-box">
           <h4>Announcements</h4>
           <div className="widget-content">
             {announcementsError && <p style={{ color: 'red' }}>Couldn't load announcements.</p>}
-            {!announcementsError && announcements.length === 0 && (
-              <p className="muted-text">No announcements yet.</p>
+            {!announcementsError && announcements?.length === 0 && (
+              <p className="muted-text">No announcements.</p>
             )}
             {!announcementsError &&
-              announcements.slice(0, 2).map((a) => (
-                <p key={a.id}>
-                  <strong>{a.title}</strong>
+              announcements?.map((item, i) => (
+                <p key={i} style={{ marginBottom: '6px' }}>
+                  <strong>{item.title}</strong>
                   <br />
-                  {a.content}
+                  <span className="muted-text">{item.date}</span>
                 </p>
               ))}
           </div>
         </div>
 
+        {/* Upcoming Events Widget */}
         <div className="widget-box">
           <h4>Upcoming events</h4>
           <div className="widget-content">
             {eventsError && <p style={{ color: 'red' }}>Couldn't load events.</p>}
-            {!eventsError && upcomingEvents.length === 0 && (
+            {!eventsError && upcomingEvents?.length === 0 && (
               <p className="muted-text">Nothing coming up.</p>
             )}
             {!eventsError &&
-              upcomingEvents.map((evt, i) => (
+              upcomingEvents?.map((evt, i) => (
                 <p key={i} style={{ marginBottom: '6px' }}>
                   <strong>{evt.title}</strong>
                   <br />
-                  <span className="muted-text">{evt.courseCode} · {formatEventWhen(evt.start)}</span>
+                  <span className="muted-text">
+                    {evt.courseCode} · {formatEventWhen(evt.start)}
+                  </span>
                 </p>
               ))}
-            <a
-              href="#"
-              className="link-red"
-              onClick={(e) => {
-                e.preventDefault();
-                if (setActivePage) setActivePage('Calendar');
-              }}
-            >
+            <a href="#" className="link-red" onClick={(e) => e.preventDefault()}>
               Go to calendar...
             </a>
           </div>
         </div>
-      </aside>
-    </>
+      </div>
+    </main>
   );
 }
