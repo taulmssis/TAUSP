@@ -1,42 +1,57 @@
 import React from 'react';
+import { useAuth } from '../context/AuthContext';
 
 export default function ProfilePageT({ setActivePage }) {
+  const { currentUser, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="content full-width profile-content">
+        <p>Loading profile...</p>
+      </div>
+    );
+  }
+
+  if (!currentUser) {
+    return (
+      <div className="content full-width profile-content">
+        <p>Couldn't load your profile.</p>
+      </div>
+    );
+  }
+
   return (
     <div className="content full-width profile-content">
       {/* Faculty Profile Header */}
       <div className="profile-header">
-        <img 
-          src="/src/assets/inst-avatar.png" 
-          alt="Instructor Profile" 
+        <img
+          src="/src/assets/inst-avatar.png"
+          alt="Instructor Profile"
           className="profile-photo"
         />
         <div className="profile-identity">
-          <h1>Prof. Dr. Name Surname</h1>
-          <p className="student-id">Faculty ID: 10928374</p>
-          
+          <h1>{currentUser.firstName} {currentUser.lastName}</h1>
+          <p className="student-id">Instructor ID: {currentUser.instructorId}</p>
+
           <div className="institution-badges">
-            <span className="badge badge-hacettepe">Computer Engineering</span>
-            <span className="badge badge-metu">Professor</span>
+            <span className="badge badge-hacettepe">{currentUser.departmentName}</span>
           </div>
 
           <div className="profile-meta">
             <div>
-              <strong>Email:</strong> namesurname@tau.edu.az
+              <strong>Email:</strong> {currentUser.universityEmail || 'N/A'}
             </div>
             <div>
-              <strong>Office:</strong> Room 304
+              <strong>Phone:</strong> {currentUser.phone || 'N/A'}
             </div>
             <div>
-              <strong>Office Hours:</strong> Tue/Thu 14:00 - 16:00
-            </div>
-            <div>
-              <strong>Department:</strong> Computer Engineering
+              <strong>Department:</strong> {currentUser.departmentName}
             </div>
           </div>
         </div>
 
-        <a 
-          href="#" 
+        <a
+          href="#"
           className="edit-profile-link"
           onClick={(e) => {
             e.preventDefault();
@@ -45,28 +60,6 @@ export default function ProfilePageT({ setActivePage }) {
         >
           Change Password
         </a>
-      </div>
-
-      {/* Instructor Academic Info Sections */}
-      <div className="info-section">
-        <h3>Academic & Teaching Profile</h3>
-        
-        <div className="info-row">
-          <span>Title / Academic Rank</span>
-          <span>Full Professor</span>
-        </div>
-        <div className="info-row">
-          <span>Primary Department</span>
-          <span>Computer Engineering</span>
-        </div>
-        <div className="info-row">
-          <span>Research Interests</span>
-          <span>Algorithms, Distributed Systems, Software Engineering</span>
-        </div>
-        <div className="info-row">
-          <span>Assigned Courses (Fall 2026)</span>
-          <span>CNGB 111, CNGB 213, MATH 101</span>
-        </div>
       </div>
     </div>
   );
