@@ -20,6 +20,14 @@ namespace TAUPortal.Migrations
                 nullable: false,
                 defaultValue: "");
 
+            // The default above gives every existing row the same empty string, which the
+            // unique index below would then reject on any database with more than one
+            // student. Back-fill a unique placeholder (their own ID, zero-padded) first;
+            // it doesn't need to pass StudentNumberHelper's checksum since it's only ever
+            // read as an opaque identifier, not regenerated for already-created students.
+            migrationBuilder.Sql(
+                @"UPDATE ""Students"" SET ""StudentNumber"" = LPAD(""ID""::text, 9, '0');");
+
             migrationBuilder.CreateTable(
                 name: "StudentNumberSequences",
                 columns: table => new
