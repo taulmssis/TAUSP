@@ -5,7 +5,7 @@ export default function ChangePasswordPage({ setActivePage }) {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  
+
   // Visibility toggles
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
@@ -17,36 +17,34 @@ export default function ChangePasswordPage({ setActivePage }) {
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
-  e.preventDefault();
-  setError('');
-  setSuccess('');
+    e.preventDefault();
+    setError('');
+    setSuccess('');
 
-  // Frontend validation
-  if (newPassword.length < 6) {
-    setError('New password must be at least 6 characters long.');
-    return;
-  }
+    // --- FRONTEND VALIDATIONS ---
+    if (newPassword.length < 6) {
+      setError('New password must be at least 6 characters long.');
+      return;
+    }
 
-  const hasNumber = /\d/.test(newPassword);
-  const hasSpecialChar = /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(newPassword);
+    const hasNumber = /\d/.test(newPassword);
+    const hasSpecialChar = /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(newPassword);
 
-  if (!hasNumber || !hasSpecialChar) {
-    setError(
-      'New password must contain at least one number and one special character.'
-    );
-    return;
-  }
+    if (!hasNumber || !hasSpecialChar) {
+      setError('New password must contain at least one number and one special character.');
+      return;
+    }
 
-  if (newPassword !== confirmPassword) {
-    setError('New passwords do not match.');
-    return;
-  }
+    if (newPassword !== confirmPassword) {
+      setError('New passwords do not match.');
+      return;
+    }
 
-  setLoading(true);
+    // --- BACKEND API REQUEST ---
+    setLoading(true);
 
     try {
-      const response = await 
-      apiFetch('/api/Auth/change-password', {
+      const response = await apiFetch('/api/Auth/change-password', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json'
@@ -57,46 +55,50 @@ export default function ChangePasswordPage({ setActivePage }) {
         })
       });
 
-    let data = null;
+      let data = null;
+      const contentType = response.headers.get('content-type');
 
-    // Safely read response
-    const contentType = response.headers.get('content-type');
+      if (contentType?.includes('application/json')) {
+        data = await response.json();
+      } else {
+        data = await response.text();
+      }
 
-    if (contentType?.includes('application/json')) {
-      data = await response.json();
-    } else {
-      data = await response.text();
+      if (!response.ok) {
+        throw new Error(
+          data?.errorMessage ||
+          data?.message ||
+          data?.title ||
+          'Failed to update password.'
+        );
+      }
+
+      if (data === true || response.ok) {
+        setSuccess('Password updated successfully!');
+        setCurrentPassword('');
+        setNewPassword('');
+        setConfirmPassword('');
+      } else {
+        throw new Error('Password update failed.');
+      }
+    } catch (err) {
+      setError(err.message || 'An error occurred while communicating with the server.');
+    } finally {
+      setLoading(false);
     }
+  };
 
-    if (!response.ok) {
-      // ServiceResult error
-      throw new Error(
-        data?.errorMessage ||
-        data?.message ||
-        data?.title ||
-        'Failed to update password.'
-      );
-    }
-
-    // Backend returns: true
-    if (data === true) {
-      setSuccess('Password updated successfully!');
-
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-    } else {
-      throw new Error('Password update failed.');
-    }
-
-  } catch (err) {
-    setError(
-      err.message || 'An error occurred while communicating with the server.'
-    );
-  } finally {
-    setLoading(false);
-  }
-};
+  const handleCancel = () => {
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setError('');
+    setSuccess('');
+    setShowCurrent(false);
+    setShowNew(false);
+    setShowConfirm(false);
+    if (setActivePage) setActivePage('profile');
+  };
 
   return (
     <div className="content">
@@ -104,7 +106,7 @@ export default function ChangePasswordPage({ setActivePage }) {
       {success && (
         <div className="alert-success">
           <i className="fa-solid fa-circle-check"></i>
-          {success}
+          <span>{success}</span>
         </div>
       )}
 
@@ -114,7 +116,11 @@ export default function ChangePasswordPage({ setActivePage }) {
       </div>
 
       <div className="info-section" style={{ maxWidth: '500px' }}>
-        {error && <div style={{ color: 'var(--accent-red)', marginBottom: '12px', fontWeight: '500' }}>{error}</div>}
+        {error && (
+          <div style={{ color: 'var(--accent-red)', marginBottom: '12px', fontWeight: '500' }}>
+            {error}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           
@@ -138,6 +144,7 @@ export default function ChangePasswordPage({ setActivePage }) {
               <button
                 type="button"
                 onClick={() => setShowCurrent(!showCurrent)}
+                disabled={loading}
                 style={{
                   position: 'absolute', right: '10px', background: 'none',
                   border: 'none', cursor: 'pointer', color: '#666', fontSize: '0.9rem'
@@ -168,6 +175,7 @@ export default function ChangePasswordPage({ setActivePage }) {
               <button
                 type="button"
                 onClick={() => setShowNew(!showNew)}
+                disabled={loading}
                 style={{
                   position: 'absolute', right: '10px', background: 'none',
                   border: 'none', cursor: 'pointer', color: '#666', fontSize: '0.9rem'
@@ -198,6 +206,7 @@ export default function ChangePasswordPage({ setActivePage }) {
               <button
                 type="button"
                 onClick={() => setShowConfirm(!showConfirm)}
+                disabled={loading}
                 style={{
                   position: 'absolute', right: '10px', background: 'none',
                   border: 'none', cursor: 'pointer', color: '#666', fontSize: '0.9rem'
@@ -208,13 +217,14 @@ export default function ChangePasswordPage({ setActivePage }) {
             </div>
           </div>
 
+          {/* Action Buttons */}
           <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
             <button
               type="submit"
               disabled={loading}
               style={{
                 padding: '10px 20px',
-                background: loading ? '#999' : '#645067',
+                background: loading ? '#999' : 'var(--accent-red, #645067)',
                 color: '#fff',
                 border: 'none',
                 borderRadius: '6px',
@@ -228,23 +238,13 @@ export default function ChangePasswordPage({ setActivePage }) {
             <button
               type="button"
               disabled={loading}
-              onClick={() => {
-                setCurrentPassword('');
-                setNewPassword('');
-                setConfirmPassword('');
-                setError('');
-                setSuccess('');
-                setShowCurrent(false);
-                setShowNew(false);
-                setShowConfirm(false);
-                setActivePage('profile');
-              }}
+              onClick={handleCancel}
               style={{
                 padding: '10px 20px',
                 background: '#ccc',
                 border: 'none',
                 borderRadius: '6px',
-                cursor: 'pointer'
+                cursor: loading ? 'not-allowed' : 'pointer'
               }}
             >
               Cancel
