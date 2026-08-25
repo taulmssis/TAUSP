@@ -1,67 +1,138 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { apiFetch } from '../utils/api';
 
 export default function EnrollmentPage() {
+  const [me, setMe] = useState(null);
+  const [enrollments, setEnrollments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+
   const [courseCodeInput, setCourseCodeInput] = useState('');
-  const [courses, setCourses] = useState([
-    { id: 'PERS0201', code: 'PERS0201', name: 'PERSIAN LANGUAGE I', credits: '4.00', section: '2', category: 'FREE ELECTIVE' }
-  ]);
-  const [selectedCourseId, setSelectedCourseId] = useState(null);
-  const [approvalRequested, setApprovalRequested] = useState(false);
-  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [selectedEnrollmentId, setSelectedEnrollmentId] = useState(null);
+  const [actionError, setActionError] = useState(null);
+  const [busy, setBusy] = useState(false);
 
-  // ADD COURSE: Adds course and resets approval status
-  const handleAddCourse = (e) => {
+  async function loadStudentAndEnrollments() {
+    const meRes = await apiFetch('/api/students/me', { method: 'GET' });
+    if (!meRes.ok) throw new Error(`Status: ${meRes.status}`);
+    const meData = await meRes.json();
+    setMe(meData);
+
+    const enrollRes = await apiFetch(`/api/enrollments/by-student/${meData.studentId}`, {
+      method: 'GET',
+    });
+    if (!enrollRes.ok) throw new Error(`Status: ${enrollRes.status}`);
+    const enrollData = await enrollRes.json();
+    setEnrollments(enrollData.filter((e) => e.status === 'Enrolled'));
+  }
+
+  useEffect(() => {
+    loadStudentAndEnrollments()
+      .catch((err) => setLoadError(err.message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  // Look up the course by code, find an open section, enroll into it.
+  const handleAddCourse = async (e) => {
     e.preventDefault();
-    if (!courseCodeInput.trim()) return;
+    const code = courseCodeInput.trim().toUpperCase();
+    if (!code) return;
 
-    const newCourse = {
-      id: Date.now().toString(),
-      code: courseCodeInput.toUpperCase(),
-      name: `COURSE ${courseCodeInput.toUpperCase()}`,
-      credits: '3.00',
-      section: '1',
-      category: 'MUST'
-    };
+    setActionError(null);
+    setBusy(true);
+    try {
+      const coursesRes = await apiFetch('/api/courses', { method: 'GET' });
+      if (!coursesRes.ok) throw new Error(`Status: ${coursesRes.status}`);
+      const courses = await coursesRes.json();
+      const course = courses.find((c) => c.courseCode.toUpperCase() === code);
+      if (!course) {
+        setActionError(`No course found with code "${code}".`);
+        return;
+      }
 
-    setCourses([...courses, newCourse]);
-    setCourseCodeInput('');
-    setApprovalRequested(false); // Reactivate approval button
+      const sectionsRes = await apiFetch(`/api/sections/by-course/${course.id}`, {
+        method: 'GET',
+      });
+      if (!sectionsRes.ok) throw new Error(`Status: ${sectionsRes.status}`);
+      const sections = await sectionsRes.json();
+      const openSection = sections.find((s) => s.enrolledCount < s.capacity);
+      if (!openSection) {
+        setActionError(`No open sections for ${code}.`);
+        return;
+      }
+
+      const enrollRes = await apiFetch('/api/enrollments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sectionID: openSection.id }),
+      });
+      if (!enrollRes.ok) {
+        const data = await enrollRes.json().catch(() => null);
+        setActionError(data?.message || 'Could not enroll in this course.');
+        return;
+      }
+
+      setCourseCodeInput('');
+      await loadStudentAndEnrollments();
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setBusy(false);
+    }
   };
 
-  // DROP COURSE: Removes course and resets approval status
-  const handleRemoveCourse = () => {
-    if (!selectedCourseId) return;
-    setCourses(courses.filter((course) => course.id !== selectedCourseId));
-    setSelectedCourseId(null);
-    setApprovalRequested(false); // Reactivate approval button
+  const handleRemoveCourse = async () => {
+    if (!selectedEnrollmentId) return;
+    setActionError(null);
+    setBusy(true);
+    try {
+      const res = await apiFetch(`/api/enrollments/${selectedEnrollmentId}/withdraw`, {
+        method: 'PUT',
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        setActionError(data?.message || 'Could not drop this course.');
+        return;
+      }
+      setSelectedEnrollmentId(null);
+      await loadStudentAndEnrollments();
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setBusy(false);
+    }
   };
 
-  // CONFIRM APPROVAL
-  const handleConfirmApproval = () => {
-    setApprovalRequested(true);
-    setShowConfirmModal(false);
-  };
+  if (loading) {
+    return (
+      <main className="content enrollment-content">
+        <p>Loading...</p>
+      </main>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <main className="content enrollment-content">
+        <p style={{ color: 'red' }}>Couldn't load enrollment data: {loadError}</p>
+      </main>
+    );
+  }
 
   return (
     <main className="content enrollment-content">
-      {/* SECTION 1: Student Information */}
       <section className="widget-box enroll-student-info">
         <dl className="profile-meta">
-          <div><dt>Id Number:</dt><dd>2023000000</dd></div>
-          <div><dt>Name:</dt><dd>WALTER WHITE</dd></div>
-          <div><dt>Department:</dt><dd>PHYS</dd></div>
-          <div><dt>Year:</dt><dd>4</dd></div>
-          <div><dt>Sem no:</dt><dd>8</dd></div>
-          <div><dt>Semester:</dt><dd>Spring 2026</dd></div>
-          <div><dt>CumGpa:</dt><dd>3.50</dd></div>
-          <div><dt>Standing:</dt><dd>UNSATISFACTORY</dd></div>
+          <div><dt>Id Number:</dt><dd>{me.studentId}</dd></div>
+          <div><dt>Name:</dt><dd>{me.firstName} {me.lastName}</dd></div>
+          <div><dt>Department:</dt><dd>{me.departmentName}</dd></div>
+          <div><dt>CumGpa:</dt><dd>{me.currentCGPA ?? '—'}</dd></div>
         </dl>
       </section>
 
-      {/* SECTION 2 & 3: Selected Courses List & Remove Controls */}
       <section className="widget-box">
         <h4 className="block-title">Enrolled Courses</h4>
-        {courses.length === 0 ? (
+        {enrollments.length === 0 ? (
           <p className="no-courses-msg">No courses added yet.</p>
         ) : (
           <div className="table-responsive">
@@ -69,29 +140,25 @@ export default function EnrollmentPage() {
               <thead>
                 <tr>
                   <th>Select</th>
-                  <th>Course Code</th>
+                  <th>Section Code</th>
                   <th>Course Name</th>
-                  <th>Credit</th>
-                  <th>Section</th>
-                  <th>Category</th>
+                  <th>Attempt</th>
                 </tr>
               </thead>
               <tbody>
-                {courses.map((course) => (
-                  <tr key={course.id}>
+                {enrollments.map((en) => (
+                  <tr key={en.enrollmentId}>
                     <td>
                       <input
                         type="radio"
                         name="selectedCourse"
-                        checked={selectedCourseId === course.id}
-                        onChange={() => setSelectedCourseId(course.id)}
+                        checked={selectedEnrollmentId === en.enrollmentId}
+                        onChange={() => setSelectedEnrollmentId(en.enrollmentId)}
                       />
                     </td>
-                    <td>{course.code}</td>
-                    <td>{course.name}</td>
-                    <td>{course.credits}</td>
-                    <td>{course.section}</td>
-                    <td>{course.category}</td>
+                    <td>{en.sectionCode}</td>
+                    <td>{en.courseName}</td>
+                    <td>{en.attemptNo}</td>
                   </tr>
                 ))}
               </tbody>
@@ -100,18 +167,17 @@ export default function EnrollmentPage() {
         )}
 
         <div className="enroll-actions">
-          <button 
-            type="button" 
-            className="enroll-btn btn-danger" 
+          <button
+            type="button"
+            className="enroll-btn btn-danger"
             onClick={handleRemoveCourse}
-            disabled={!selectedCourseId}
+            disabled={!selectedEnrollmentId || busy}
           >
             Drop Course
           </button>
         </div>
       </section>
 
-      {/* SECTION 6: Add Course Form */}
       <section className="widget-box">
         <h4 className="block-title">Add Course</h4>
         <form onSubmit={handleAddCourse} className="add-course-form">
@@ -124,55 +190,15 @@ export default function EnrollmentPage() {
               value={courseCodeInput}
               onChange={(e) => setCourseCodeInput(e.target.value)}
               className="enroll-input"
+              disabled={busy}
             />
           </div>
-          <button type="submit" className="enroll-btn btn-primary">Add Course</button>
+          <button type="submit" className="enroll-btn btn-primary" disabled={busy}>
+            {busy ? 'Working...' : 'Add Course'}
+          </button>
         </form>
+        {actionError && <p style={{ color: 'red' }}>{actionError}</p>}
       </section>
-
-      {/* SECTION 7: Request Approval */}
-      <section className="widget-box approval-box">
-        <h4 className="block-title">Request Approval</h4>
-        <p className="approval-text">
-          Your advisor will be informed for your enrollment approval. Remember, your request cannot be revoked.
-        </p>
-        <button 
-          type="button" 
-          className={`enroll-btn ${approvalRequested ? 'btn-success' : 'btn-primary'}`}
-          onClick={() => setShowConfirmModal(true)}
-          disabled={approvalRequested}
-        >
-          {approvalRequested ? 'Approval Requested' : 'Request Enrollment Approval'}
-        </button>
-      </section>
-
-      {/* CONFIRMATION MODAL */}
-      {showConfirmModal && (
-        <div className="modal-overlay">
-          <div className="modal-content">
-            <h4 className="modal-title">Confirm Enrollment Request</h4>
-            <p className="modal-body-text">
-              Are you sure you want to submit your current course list for advisor approval?
-            </p>
-            <div className="modal-actions">
-              <button 
-                type="button" 
-                className="enroll-btn btn-primary" 
-                onClick={handleConfirmApproval}
-              >
-                Yes, Submit Request
-              </button>
-              <button 
-                type="button" 
-                className="enroll-btn btn-secondary" 
-                onClick={() => setShowConfirmModal(false)}
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </main>
   );
 }
