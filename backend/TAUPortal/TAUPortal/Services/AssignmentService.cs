@@ -13,15 +13,18 @@ namespace TAUPortal.Services
         private readonly TAUPortalDbContext _context;
         private readonly IAuditLogService _auditLogService;
         private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly IFileStorageService _fileStorageService;
 
         public AssignmentService(
             TAUPortalDbContext context,
             IAuditLogService auditLogService,
-            IHttpContextAccessor httpContextAccessor)
+            IHttpContextAccessor httpContextAccessor,
+            IFileStorageService fileStorageService)
         {
             _context = context;
             _auditLogService = auditLogService;
             _httpContextAccessor = httpContextAccessor;
+            _fileStorageService = fileStorageService;
         }
 
         private static readonly System.Linq.Expressions.Expression<Func<Assignment, AssignmentDetailsDto>> ProjectToDto =
@@ -181,7 +184,124 @@ namespace TAUPortal.Services
             return new ServiceResult<AssignmentDetailsDto> { Success = true, Data = assignment };
         }
 
+        public async Task<ServiceResult<AssignmentMaterialDto>> UploadMaterialAsync(
+            int assignmentId,
+            AssignmentMaterialUploadDto request,
+            CallerContext caller,
+            CancellationToken cancellationToken = default)
+        {
+            var sectionId = await AccessGuard.GetAssignmentSectionIdAsync(_context, assignmentId, cancellationToken);
+            if (sectionId is null)
+            {
+                return Fail<AssignmentMaterialDto>(ErrorType.NotFound, "Assignment not found.");
+            }
+
+            // Materials are instructor-provided resources, so only teaching staff on this
+            // section (or an admin) may attach one — a student holding a valid role for the
+            // Get* endpoints elsewhere should not be able to upload here.
+            var authorized = caller.IsAdmin ||
+                await AccessGuard.IsSectionStaffAsync(_context, caller.PersonId, sectionId.Value, cancellationToken);
+
+            if (!authorized)
+            {
+                return Fail<AssignmentMaterialDto>(
+                    ErrorType.Forbidden,
+                    "You are not assigned to the section this assignment belongs to.");
+            }
+
+            var folder = $"materials/{assignmentId}";
+            var fileUrl = await _fileStorageService.SaveFileAsync(request.File, folder);
+
+            var material = new AssignmentMaterial
+            {
+                AssignmentID = assignmentId,
+                Title = request.Title ?? request.File.FileName,
+                FileURL = fileUrl,
+                UploadedAt = DateTime.UtcNow
+            };
+
+            _context.AssignmentMaterials.Add(material);
+
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return Fail<AssignmentMaterialDto>(ErrorType.Conflict, "Could not save this material due to a data conflict.");
+            }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.AssignmentMaterialUploaded,
+                _httpContextAccessor.GetUserId(),
+                $"Uploaded MaterialID {material.ID} ('{material.Title}') for AssignmentID {assignmentId}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
+            return new ServiceResult<AssignmentMaterialDto>
+            {
+                Success = true,
+                Data = new AssignmentMaterialDto(material.ID, material.Title, material.FileURL, material.UploadedAt)
+            };
+        }
+
+        public async Task<ServiceResult<AssignmentMaterialDto>> DeleteMaterialAsync(
+            int assignmentId,
+            int materialId,
+            CallerContext caller,
+            CancellationToken cancellationToken = default)
+        {
+            var sectionId = await AccessGuard.GetAssignmentSectionIdAsync(_context, assignmentId, cancellationToken);
+            if (sectionId is null)
+            {
+                return Fail<AssignmentMaterialDto>(ErrorType.NotFound, "Assignment not found.");
+            }
+
+            var authorized = caller.IsAdmin ||
+                await AccessGuard.IsSectionStaffAsync(_context, caller.PersonId, sectionId.Value, cancellationToken);
+
+            if (!authorized)
+            {
+                return Fail<AssignmentMaterialDto>(
+                    ErrorType.Forbidden,
+                    "You are not assigned to the section this assignment belongs to.");
+            }
+
+            var material = await _context.AssignmentMaterials
+                .FirstOrDefaultAsync(m => m.ID == materialId && m.AssignmentID == assignmentId, cancellationToken);
+
+            if (material is null)
+            {
+                return Fail<AssignmentMaterialDto>(ErrorType.NotFound, "Material not found.");
+            }
+
+            var dto = new AssignmentMaterialDto(material.ID, material.Title, material.FileURL, material.UploadedAt);
+
+            _context.AssignmentMaterials.Remove(material);
+
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return Fail<AssignmentMaterialDto>(ErrorType.Conflict, "Could not delete this material due to a data conflict.");
+            }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.AssignmentMaterialDeleted,
+                _httpContextAccessor.GetUserId(),
+                $"Deleted MaterialID {materialId} from AssignmentID {assignmentId}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
+            return new ServiceResult<AssignmentMaterialDto> { Success = true, Data = dto };
+        }
+
         private static ServiceResult<AssignmentDetailsDto> Fail(ErrorType errorType, string message)
+            => new() { Success = false, ErrorType = errorType, ErrorMessage = message };
+
+        private static ServiceResult<T> Fail<T>(ErrorType errorType, string message)
             => new() { Success = false, ErrorType = errorType, ErrorMessage = message };
 
         private static DateTime EnsureUtc(DateTime value) =>
