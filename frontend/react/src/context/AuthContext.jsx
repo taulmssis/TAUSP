@@ -12,6 +12,13 @@ export function AuthProvider({ children }) {
   const navigate = useNavigate();
 
   async function loadUser() {
+    const token = localStorage.getItem('accessToken');
+    if (!token) {
+      setCurrentUser(null);
+      setLoading(false);
+      return;
+    }
+
     try {
       const response = await apiFetch('/api/students/me', {
         method: 'GET',
