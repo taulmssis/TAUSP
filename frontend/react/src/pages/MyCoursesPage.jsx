@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { apiFetch } from '../utils/api';
 import { useAnnouncements } from '../utils/useAnnouncements';
+import { useUpcomingEvents } from '../utils/useUpcomingEvents';
+import { formatEventWhen } from '../utils/time';
 
 function CourseCard({ title, code, dept, color, onClick }) {
   return (
@@ -18,12 +20,13 @@ function CourseCard({ title, code, dept, color, onClick }) {
   );
 }
 
-export default function MyCoursesPage({ setActivePage }) {
+export default function MyCoursesPage({ setActivePage, setSelectedCourse }) {
   const [courses, setCourses] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
   const { announcements, error: announcementsError } = useAnnouncements();
+  const { events: upcomingEvents, error: eventsError } = useUpcomingEvents(3);
 
   useEffect(() => {
     let cancelled = false;
@@ -76,7 +79,17 @@ export default function MyCoursesPage({ setActivePage }) {
                     title={course.courseName}
                     code={course.sectionCode}
                     color={index % 2 === 0 ? 'gray' : 'purple'}
-                    onClick={() => setActivePage && setActivePage('example1')}
+                    onClick={() => {
+                      if (setSelectedCourse) {
+                        setSelectedCourse({
+                          enrollmentId: course.enrollmentId,
+                          sectionId: course.sectionID,
+                          courseName: course.courseName,
+                          sectionCode: course.sectionCode,
+                        });
+                      }
+                      setActivePage && setActivePage('example1');
+                    }}
                   />
                 ))
               )}
@@ -107,6 +120,18 @@ export default function MyCoursesPage({ setActivePage }) {
         <div className="widget-box">
           <h4>Upcoming events</h4>
           <div className="widget-content">
+            {eventsError && <p style={{ color: 'red' }}>Couldn't load events.</p>}
+            {!eventsError && upcomingEvents.length === 0 && (
+              <p className="muted-text">Nothing coming up.</p>
+            )}
+            {!eventsError &&
+              upcomingEvents.map((evt, i) => (
+                <p key={i} style={{ marginBottom: '6px' }}>
+                  <strong>{evt.title}</strong>
+                  <br />
+                  <span className="muted-text">{evt.courseCode} · {formatEventWhen(evt.start)}</span>
+                </p>
+              ))}
             <a
               href="#"
               className="link-red"
