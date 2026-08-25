@@ -97,13 +97,13 @@ export default function CourseDetailsT({ courseData, onBack }) {
             border: '1px solid #e0e0e0'
           }}
         >
-          {activeSection === 'submissions' && <SubmissionsView />}
+          {activeSection === 'submissions' && <SubmissionsView sectionId={course.id} />}
 
-          {activeSection === 'grades' && <GradebookView />}
+          {activeSection === 'grades' && <GradebookView sectionId={course.id} />}
 
           {activeSection === 'materials' && <MaterialsView />}
 
-          {activeSection === 'students' && <StudentsView />}
+          {activeSection === 'students' && <StudentsView sectionId={course.id} />}
         </main>
 
       </div>
