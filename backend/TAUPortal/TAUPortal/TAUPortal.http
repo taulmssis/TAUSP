@@ -146,7 +146,7 @@ Content-Type: application/json
 }
 
 ### -> copy the returned "personId" into adminPersonId below
-@adminPersonId = 1
+@adminPersonId = 10
 
 ### 2. Create the admin's User (login) account — RoleID 1 = Admin, per the seed above.
 ### PeopleController and this endpoint are currently open (Authorize commented out) so no
@@ -156,8 +156,8 @@ Content-Type: application/json
 
 {
   "PersonID": {{adminPersonId}},
-  "RoleID": 1,
-  "UniversityEmail": "ada.admin@tausp.edu"
+  "RoleID": 5,
+  "UniversityEmail": "ibrahim.bayramov@student.tau.edu.az"
 }
 
 ### -> the response includes a generated temporary password (UserCreatedDto.TemporaryPassword).
@@ -168,12 +168,12 @@ POST {{baseUrl}}/api/auth/login
 Content-Type: application/json
 
 {
-  "Username": "admin1",
-  "Password": "YL7jyAjQH57N"
+  "Username": "admin10",
+  "Password": "Ibo1234!"
 }
 
 ### -> copy the returned "token" (the JWT access token, not the refresh token) below.
-@adminToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjEiLCJuYW1lIjoiYWRtaW4xIiwiaHR0cDovL3NjaGVtYXMubWljcm9zb2Z0LmNvbS93cy8yMDA4LzA2L2lkZW50aXR5L2NsYWltcy9yb2xlIjoiQWRtaW4iLCJQZXJzb25JRCI6IjEiLCJleHAiOjE3ODc3NDk3NDMsImlzcyI6IlRBVVBvcnRhbCIsImF1ZCI6IlRBVVBvcnRhbCJ9.eOlHM1A7OnrScj4x3uwN4rR99mijvu5uwc9GwMx5Usg
+@adminToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjciLCJuYW1lIjoiYWRtaW4xMCIsImh0dHA6Ly9zY2hlbWFzLm1pY3Jvc29mdC5jb20vd3MvMjAwOC8wNi9pZGVudGl0eS9jbGFpbXMvcm9sZSI6IkFkbWluIiwiUGVyc29uSUQiOiIxMCIsImV4cCI6MTc4Nzc3NzczNiwiaXNzIjoiVEFVUG9ydGFsIiwiYXVkIjoiVEFVUG9ydGFsIn0.2_eXtGFVVuGaxA-hJloPZWbMhwlCB_dT5ApmM9_3D9g
 
 ### 4. Create a Faculty (Admin-gated)
 POST {{baseUrl}}/api/faculties
@@ -202,11 +202,12 @@ Authorization: Bearer {{adminToken}}
 }
 
 ### -> copy the returned "departmentId" below
-@departmentId = 1
+@departmentId = 5
 
 ### 6. Create the Person who will become Instructor
 POST {{baseUrl}}/api/people
 Content-Type: application/json
+Authorization: bearer {{adminToken}}
 
 {
   "FirstName": "Ahmet",
@@ -223,7 +224,7 @@ Content-Type: application/json
 }
 
 ### -> copy the returned "personId" below
-@instructorPersonId = 2
+@instructorPersonId = 11
 
 ### 7. Create the Instructor record (Admin-gated) — links the Person to the Department
 POST {{baseUrl}}/api/instructors
@@ -251,21 +252,21 @@ POST {{baseUrl}}/api/people
 Content-Type: application/json
 
 {
-  "FirstName": "Ceren",
-  "LastName": "Demir",
-  "FatherName": "Hasan",
-  "BirthDate": "2005-03-10",
-  "Phone": "5553334455",
-  "Gender": "Female",
-  "PersonalEmail": "ceren.personal@example.com",
-  "Nationality": "Turkish",
-  "Country": "Turkey",
-  "City": "Izmir",
-  "Address": "Kordon Cad. 12"
+  "FirstName": "Ibrahim",
+  "LastName": "Bayramov",
+  "FatherName": "Mikayıl",
+  "BirthDate": "2007-05-23",
+  "Phone": "504225848",
+  "Gender": "Male",
+  "PersonalEmail": "bayramovibra@gmail.com",
+  "Nationality": "Azerbaijani",
+  "Country": "Azerbaijan",
+  "City": "Baku",
+  "Address": "Badamdar"
 }
 
 ### -> copy the returned "personId" below
-@studentPersonId = 3
+@studentPersonId = 6
 
 ### 10. Create the Student record (Admin-gated) — this is what triggers real
 
@@ -287,7 +288,7 @@ Content-Type: application/json
 Authorization: Bearer {{adminToken}}
 
 {
-  "PersonID": {{studentPersonId}},
-  "RoleID": 4,
-  "UniversityEmail": "ceren.demir@tausp.edu"
+  "PersonID": 11,
+  "RoleID": 7,
+  "UniversityEmail": "cosar@tau.edu.az"
 }

@@ -32,6 +32,7 @@ namespace TAUPortal.Models.Enums
         UserRoleChanged,
         UserActivated,
         UserDeactivated,
+        PasswordResetByAdmin,
 
         // Academic Structure
 

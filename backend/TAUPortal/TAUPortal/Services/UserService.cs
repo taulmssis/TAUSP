@@ -404,11 +404,6 @@ namespace TAUPortal.Services
                 return Fail<UserDetailsDto>(ErrorType.NotFound, "User not found.");
             }
 
-            if (!user.LockedUntil.HasValue)
-            {
-                return Fail<UserDetailsDto>(ErrorType.Validation, "This account is not locked.");
-            }
-
             user.LockedUntil = null;
             user.FailedLoginAttempts = 0;
             user.FirstFailedLoginAt = null;
@@ -437,6 +432,78 @@ namespace TAUPortal.Services
             {
                 Success = true,
                 Data = ToDto(user)
+            };
+        }
+
+        public async Task<ServiceResult<PasswordResetResultDto>> ResetPasswordAsync(
+            int id,
+            CancellationToken cancellationToken = default)
+        {
+            var user = await _context.Users
+                .FirstOrDefaultAsync(u => u.ID == id, cancellationToken);
+
+            if (user == null)
+            {
+                return Fail<PasswordResetResultDto>(
+                    ErrorType.NotFound,
+                    "User not found.");
+            }
+
+            var temporaryPassword = GenerateTemporaryPassword();
+
+            user.PasswordHash = _passwordService.HashPassword(temporaryPassword);
+
+
+            // Reset lockout state as well.
+            user.LockedUntil = null;
+            user.FailedLoginAttempts = 0;
+            user.FirstFailedLoginAt = null;
+
+            // Revoke existing sessions.
+            var activeRefreshTokens = await _context.RefreshTokens
+                .Where(rt =>
+                    rt.UserID == user.ID &&
+                    rt.RevokedAt == null)
+                .ToListAsync(cancellationToken);
+
+            var now = DateTime.UtcNow;
+
+            foreach (var refreshToken in activeRefreshTokens)
+            {
+                refreshToken.RevokedAt = now;
+            }
+
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Fail<PasswordResetResultDto>(
+                    ErrorType.Conflict,
+                    "This user was modified by someone else. Please reload and try again.");
+            }
+            catch (DbUpdateException)
+            {
+                return Fail<PasswordResetResultDto>(
+                    ErrorType.Conflict,
+                    "Could not reset password due to a data conflict.");
+            }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.PasswordResetByAdmin,
+                _httpContextAccessor.GetUserId(),
+                $"Password reset for UserID {user.ID} ('{user.Username}') by admin.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
+            return new ServiceResult<PasswordResetResultDto>
+            {
+                Success = true,
+                Data = new PasswordResetResultDto(
+                    user.ID,
+                    user.Username,
+                    temporaryPassword)
             };
         }
 

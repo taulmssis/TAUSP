@@ -124,5 +124,21 @@ namespace TAUPortal.Controllers
 
             return Ok(result.Data);
         }
+
+        // PUT: api/users/{id}/reset-password
+        [HttpPut("{id}/reset-password")]
+        public async Task<IActionResult> ResetPassword(
+            int id,
+            CancellationToken cancellationToken)
+        {
+            var result = await _userService.ResetPasswordAsync(
+                id,
+                cancellationToken);
+
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return Ok(result.Data);
+        }
     }
 }

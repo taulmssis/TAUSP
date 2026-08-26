@@ -30,5 +30,9 @@ namespace TAUPortal.Interfaces
     Task<ServiceResult<UserDetailsDto>> UnlockUserAsync(
         int id,
         CancellationToken cancellationToken = default);
+
+    Task<ServiceResult<PasswordResetResultDto>> ResetPasswordAsync(
+        int id,
+        CancellationToken cancellationToken = default);
     }
 }
