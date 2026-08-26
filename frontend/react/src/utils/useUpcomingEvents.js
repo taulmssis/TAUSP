@@ -12,22 +12,21 @@ export function useUpcomingEvents(limit = 3) {
 
     async function load() {
       try {
-        const meRes = await apiFetch('/api/students/me', { method: 'GET' });
-        if (!meRes.ok) throw new Error(`Status: ${meRes.status}`);
-        const me = await meRes.json();
-
-        const calRes = await apiFetch(`/api/students/${me.studentId}/calendar`, {
+        // Fetch directly using the self-endpoint
+        const calRes = await apiFetch('/api/students/me/profile/calendar', {
           method: 'GET',
         });
         if (!calRes.ok) throw new Error(`Status: ${calRes.status}`);
         const data = await calRes.json();
         if (cancelled) return;
 
+        const eventsList = Array.isArray(data) ? data : data.events || [];
         const now = Date.now();
-        const upcoming = data
+        const upcoming = eventsList
           .filter((e) => new Date(e.start).getTime() >= now)
           .sort((a, b) => new Date(a.start) - new Date(b.start))
           .slice(0, limit);
+
         setEvents(upcoming);
       } catch (err) {
         if (!cancelled) setError(err.message);
