@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { clearTokens } from '../utils/auth';
 import { useAuth } from '../context/AuthContext';
 import { useAnnouncements } from '../utils/useAnnouncements';
+import { isRecent, formatRelativeTime } from '../utils/time';
 
 export default function TopbarC({ setActivePage }) {
   const { currentUser: coordinator, loading } = useAuth();
@@ -12,7 +13,18 @@ export default function TopbarC({ setActivePage }) {
 
   const topbarRef = useRef(null);
 
-  // Close dropdowns when clicking outside
+  const recentCount = announcements.filter((a) => isRecent(a.createdAt)).length;
+
+  const displayName = loading
+    ? 'Loading...'
+    : coordinator
+      ? `${coordinator.firstName} ${coordinator.lastName}`
+      : 'Coordinator';
+
+  const initials = coordinator
+    ? `${(coordinator.firstName || '')[0] || ''}${(coordinator.lastName || '')[0] || ''}`.toUpperCase()
+    : '--';
+
   useEffect(() => {
     function handleClickOutside(event) {
       if (topbarRef.current && !topbarRef.current.contains(event.target)) {
@@ -20,39 +32,12 @@ export default function TopbarC({ setActivePage }) {
         setIsProfileOpen(false);
       }
     }
-
     document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
-
-  // Display name
-  const displayName = loading
-    ? 'Loading...'
-    : coordinator
-      ? `${coordinator.firstName} ${coordinator.lastName}`
-      : 'Unknown Coordinator';
-
-  // Initials
-  const initials = coordinator
-    ? `${coordinator.firstName?.[0] ?? ''}${coordinator.lastName?.[0] ?? ''}`.toUpperCase()
-    : '--';
-
-  // Format creation timestamp
-  const formatTimeAgo = (dateString) => {
-    if (!dateString) return '';
-    const diffInMinutes = Math.floor((new Date() - new Date(dateString)) / 60000);
-    if (diffInMinutes < 1) return 'Just now';
-    if (diffInMinutes < 60) return `${diffInMinutes}m ago`;
-    const diffInHours = Math.floor(diffInMinutes / 60);
-    if (diffInHours < 24) return `${diffInHours}h ago`;
-    return `${Math.floor(diffInHours / 24)}d ago`;
-  };
 
   return (
     <header className="topbar" ref={topbarRef}>
-      {/* LEFT SIDE: Logo redirects to MyCoursesC */}
       <div className="topbar-left">
         <a
           href="#"
@@ -65,9 +50,7 @@ export default function TopbarC({ setActivePage }) {
         </a>
       </div>
 
-      {/* RIGHT SIDE: Notifications and Profile Dropdowns */}
       <div className="topbar-right">
-        {/* Notification Dropdown */}
         <div className="dropdown notification-dropdown">
           <i
             className="fa-solid fa-bell not"
@@ -77,32 +60,23 @@ export default function TopbarC({ setActivePage }) {
               setIsProfileOpen(false);
             }}
           ></i>
-
-          {announcements.length > 0 && (
-            <span className="notification-badge">{announcements.length}</span>
-          )}
+          {recentCount > 0 && <span className="notification-badge">{recentCount}</span>}
 
           {isNotifOpen && (
             <div className="custom-dropdown-menu notification-menu">
-              <div className="dropdown-header">Announcements</div>
-
+              <div className="dropdown-header">Faculty Notifications</div>
               <div className="dropdown-divider" />
-
               {announcementsError && (
-                <div style={{ padding: '8px 12px', color: 'red', fontSize: '0.85rem' }}>
-                  Failed to load notifications.
-                </div>
+                <p style={{ padding: '10px', fontSize: '0.8rem', color: 'red' }}>
+                  Couldn't load announcements.
+                </p>
               )}
-
               {!announcementsError && announcements.length === 0 && (
-                <div style={{ padding: '8px 12px', fontSize: '0.85rem', color: '#666' }}>
-                  No announcements yet.
-                </div>
+                <p style={{ padding: '10px', fontSize: '0.8rem' }}>No announcements yet.</p>
               )}
-
               {!announcementsError &&
-                announcements.slice(0, 3).map((item, index) => (
-                  <React.Fragment key={item.id || index}>
+                announcements.slice(0, 5).map((a) => (
+                  <React.Fragment key={a.id}>
                     <a
                       className="notification-item"
                       href="#"
@@ -112,16 +86,13 @@ export default function TopbarC({ setActivePage }) {
                         setActivePage('NotificationsC');
                       }}
                     >
-                      <div className="notification-title">{item.title}</div>
-                      <div className="notification-text">{item.content}</div>
-                      <span className="notification-time">
-                        {formatTimeAgo(item.createdAt)}
-                      </span>
+                      <div className="notification-title">{a.title}</div>
+                      <div className="notification-text">{a.content}</div>
+                      <span className="notification-time">{formatRelativeTime(a.createdAt)}</span>
                     </a>
                     <div className="dropdown-divider" />
                   </React.Fragment>
                 ))}
-
               <a
                 className="notification-item view-all"
                 href="#"
@@ -130,11 +101,7 @@ export default function TopbarC({ setActivePage }) {
                   setIsNotifOpen(false);
                   setActivePage('NotificationsC');
                 }}
-                style={{
-                  textAlign: 'center',
-                  fontWeight: 'bold',
-                  color: '#645067',
-                }}
+                style={{ textAlign: 'center', fontWeight: 'bold', color: '#645067' }}
               >
                 View All Notifications
               </a>
@@ -142,13 +109,9 @@ export default function TopbarC({ setActivePage }) {
           )}
         </div>
 
-        {/* Coordinator Name */}
         <span className="user-name">{displayName}</span>
-
-        {/* Initials */}
         <div className="profile-circle">{initials}</div>
 
-        {/* Profile dropdown */}
         <div className="dropdown">
           <button
             className="dropdown-toggle-btn"
@@ -176,7 +139,6 @@ export default function TopbarC({ setActivePage }) {
               </a>
 
               <div className="dropdown-divider" />
-
               <a
                 className="dropdown-item"
                 href="#"
