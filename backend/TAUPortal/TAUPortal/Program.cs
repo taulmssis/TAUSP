@@ -92,6 +92,7 @@ builder.Services.AddScoped<ISubmissionService, SubmissionService>();
 builder.Services.AddScoped<ICalendarService, CalendarService>();
 builder.Services.AddScoped<IAuditLogService, AuditLogService>();
 builder.Services.AddScoped<ITranscriptService, TranscriptService>();
+builder.Services.AddScoped<ICourseMaterialService, CourseMaterialService>();
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, AuditingAuthorizationMiddlewareResultHandler>();
 builder.Services.AddScoped<StudentNumberSequenceService>();
 builder.Services.AddScoped<IUniversityService, UniversityService>();

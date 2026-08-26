@@ -78,6 +78,9 @@ namespace TAUPortal.Models.Enums
         AssignmentMaterialUploaded,
         AssignmentMaterialDeleted,
 
+        CourseMaterialCreated,
+        CourseMaterialDeleted,
+
         AssessmentCreated,
         AssessmentUpdated,
         AssessmentDeleted,
