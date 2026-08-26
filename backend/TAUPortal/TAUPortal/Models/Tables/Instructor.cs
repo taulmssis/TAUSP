@@ -11,7 +11,5 @@
         public int DepartmentID { get; set; }   
 
         public Department Department { get; set; } = null!;
-
-        public ICollection<Section> Sections { get; set; }  = new List<Section>();
     }
 }
