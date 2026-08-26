@@ -160,6 +160,12 @@ namespace TAUPortal.Services
             // The existing-grade lookup above isn't atomic with this save, so two graders
             // submitting at once can collide on the enrollment's grade row; report that as a
             // Conflict rather than letting it surface as an unhandled exception.
+            //
+            // The grade save and the GPA recompute below share this same DbContext (both are
+            // scoped per-request), so wrapping them in one transaction means a failure in
+            // either one rolls back both - a submitted grade can no longer leave GPA stale.
+            await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+
             try
             {
                 await _db.SaveChangesAsync(cancellationToken);
@@ -178,6 +184,8 @@ namespace TAUPortal.Services
             }
 
             await _transcriptService.RecomputeGpaAsync(enrollment.StudentID, cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
 
             await _auditLogService.LogAsync(
                 AuditEventType.SectionGradeSubmitted,

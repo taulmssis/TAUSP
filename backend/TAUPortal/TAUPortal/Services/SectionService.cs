@@ -95,6 +95,25 @@ namespace TAUPortal.Services
             if (missing.Count > 0)
                 return Fail(ErrorType.NotFound, $"Person(s) not found: {string.Join(", ", missing)}");
 
+            // A person can only be staffed as Instructor if they actually have an Instructor
+            // record - otherwise the data model ends up claiming a Student teaches a section.
+            var instructorPersonIds = request.Staff
+                .Where(s => s.Role == nameof(SectionRole.Instructor))
+                .Select(s => s.PersonID)
+                .ToList();
+
+            if (instructorPersonIds.Count > 0)
+            {
+                var actualInstructorIds = await _context.Instructors
+                    .Where(i => instructorPersonIds.Contains(i.PersonID))
+                    .Select(i => i.PersonID)
+                    .ToListAsync(cancellationToken);
+
+                var notInstructors = instructorPersonIds.Except(actualInstructorIds).ToList();
+                if (notInstructors.Count > 0)
+                    return Fail(ErrorType.Validation, $"Person(s) assigned as Instructor are not registered instructors: {string.Join(", ", notInstructors)}");
+            }
+
             var section = new Section
             {
                 SectionCode = request.SectionCode,
@@ -185,6 +204,13 @@ namespace TAUPortal.Services
 
             if (!Enum.TryParse<SectionRole>(request.Role, out var role))
                 return Fail(ErrorType.Validation, "Invalid role.");
+
+            if (role == SectionRole.Instructor)
+            {
+                bool isInstructor = await _context.Instructors.AnyAsync(i => i.PersonID == request.PersonID, cancellationToken);
+                if (!isInstructor)
+                    return Fail(ErrorType.Validation, "This person is not a registered instructor.");
+            }
 
             _context.SectionStaff.Add(new SectionStaff
             {

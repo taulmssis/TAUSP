@@ -310,8 +310,11 @@ namespace TAUPortal.Services
                     return Fail<EnrollmentDto>(ErrorType.Conflict, "You have not completed all prerequisite courses.");
             }
 
+            // A retake attempt belongs to the course, not the specific section - a student
+            // retaking CENG213 in a different section is still on attempt 2, not attempt 1.
+            // This must stay consistent with GetAvailableSectionsForSelfAsync's course-keyed count.
             int previousAttempts = await _context.Enrollments
-                .CountAsync(e => e.StudentID == student.ID && e.SectionID == request.SectionID, cancellationToken);
+                .CountAsync(e => e.StudentID == student.ID && e.Section.CourseID == section.CourseID, cancellationToken);
 
             var university = await _context.Departments
                 .Where(d => d.ID == section.Course.DepartmentID)

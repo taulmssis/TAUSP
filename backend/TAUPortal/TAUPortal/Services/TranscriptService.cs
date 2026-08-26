@@ -37,7 +37,9 @@ namespace TAUPortal.Services
                 return Fail<TranscriptDto>(ErrorType.Forbidden, "You do not have access to this student's transcript.");
             }
 
-            var (semesters, cumulativeGpa) = await ComputeAndPersistAsync(studentId, cancellationToken);
+            // Read-only: does not recompute/persist GPA - see RecomputeGpaAsync, which is
+            // what actually keeps GPARecords/CurrentCGPA up to date after a grade changes.
+            var (semesters, cumulativeGpa) = await ComputeAsync(studentId, cancellationToken);
 
             return new ServiceResult<TranscriptDto>
             {
@@ -48,10 +50,42 @@ namespace TAUPortal.Services
 
         public async Task RecomputeGpaAsync(int studentId, CancellationToken cancellationToken = default)
         {
-            await ComputeAndPersistAsync(studentId, cancellationToken);
+            var (semesters, cumulativeGpa) = await ComputeAsync(studentId, cancellationToken);
+
+            var student = await _context.Students.FirstOrDefaultAsync(s => s.ID == studentId, cancellationToken);
+            if (student is null)
+            {
+                return;
+            }
+
+            var existingRecords = await _context.GPARecords
+                .Where(r => r.StudentID == studentId)
+                .ToListAsync(cancellationToken);
+
+            foreach (var semester in semesters)
+            {
+                var record = existingRecords.FirstOrDefault(r => r.SemesterID == semester.SemesterId);
+                if (record is null)
+                {
+                    _context.GPARecords.Add(new GPARecord
+                    {
+                        StudentID = studentId,
+                        SemesterID = semester.SemesterId,
+                        SemesterGPA = semester.SemesterGPA
+                    });
+                }
+                else
+                {
+                    record.SemesterGPA = semester.SemesterGPA;
+                }
+            }
+
+            student.CurrentCGPA = cumulativeGpa;
+
+            await _context.SaveChangesAsync(cancellationToken);
         }
 
-        private async Task<(List<TranscriptSemesterDto> Semesters, decimal? CumulativeGpa)> ComputeAndPersistAsync(
+        private async Task<(List<TranscriptSemesterDto> Semesters, decimal? CumulativeGpa)> ComputeAsync(
             int studentId,
             CancellationToken cancellationToken)
         {
@@ -87,10 +121,6 @@ namespace TAUPortal.Services
             var semesterDtos = new List<TranscriptSemesterDto>();
             var allCourseGrades = new List<CourseGrade>();
 
-            var existingRecords = await _context.GPARecords
-                .Where(r => r.StudentID == studentId)
-                .ToListAsync(cancellationToken);
-
             foreach (var semesterGroup in semesterGroups)
             {
                 var semester = semesterGroup.Key;
@@ -100,6 +130,7 @@ namespace TAUPortal.Services
                 foreach (var enrollment in semesterGroup)
                 {
                     var letterGrade = enrollment.SectionGrade!.LetterGrade;
+                    var course = enrollment.Section.Course;
                     decimal gradePoint;
 
                     try
@@ -109,12 +140,14 @@ namespace TAUPortal.Services
                     catch (ArgumentException)
                     {
                         // A letter grade that doesn't map to this department's grade system
-                        // (bad/legacy data) is still shown on the transcript, it just isn't
-                        // counted toward GPA rather than failing the whole request.
+                        // (bad/legacy data) is still shown on the transcript with no grade
+                        // point, it just isn't counted toward GPA rather than failing the
+                        // whole request.
+                        courseDtos.Add(new TranscriptCourseDto(
+                            course.CourseCode, course.CourseName, course.TAUCredits, course.ECTSCredits, letterGrade, null));
                         continue;
                     }
 
-                    var course = enrollment.Section.Course;
                     var courseGrade = new CourseGrade(gradePoint, course.TAUCredits);
 
                     courseDtos.Add(new TranscriptCourseDto(
@@ -134,30 +167,11 @@ namespace TAUPortal.Services
                     : 0m;
 
                 semesterDtos.Add(new TranscriptSemesterDto(semester.ID, semester.Name, semesterGpa, courseDtos));
-
-                var record = existingRecords.FirstOrDefault(r => r.SemesterID == semester.ID);
-                if (record is null)
-                {
-                    _context.GPARecords.Add(new GPARecord
-                    {
-                        StudentID = studentId,
-                        SemesterID = semester.ID,
-                        SemesterGPA = semesterGpa
-                    });
-                }
-                else
-                {
-                    record.SemesterGPA = semesterGpa;
-                }
             }
 
             decimal? cumulativeGpa = allCourseGrades.Count > 0
                 ? GpaCalculator.CalculateGpa(allCourseGrades)
                 : null;
-
-            student.CurrentCGPA = cumulativeGpa;
-
-            await _context.SaveChangesAsync(cancellationToken);
 
             return (semesterDtos, cumulativeGpa);
         }

@@ -21,6 +21,7 @@ namespace TAUPortal.Controllers
         private readonly IAnnouncementService _announcementService;
         private readonly IAssessmentResultService _assessmentResultService;
         private readonly IGradingService _gradingService;
+        private readonly ITranscriptService _transcriptService;
 
         public StudentMeController(
             IStudentService studentService,
@@ -29,7 +30,8 @@ namespace TAUPortal.Controllers
             ISubmissionService submissionService,
             IAnnouncementService announcementService,
             IAssessmentResultService assessmentResultService,
-            IGradingService gradingService)
+            IGradingService gradingService,
+            ITranscriptService transcriptService)
         {
             _studentService = studentService;
             _enrollmentService = enrollmentService;
@@ -38,6 +40,7 @@ namespace TAUPortal.Controllers
             _announcementService = announcementService;
             _assessmentResultService = assessmentResultService;
             _gradingService = gradingService;
+            _transcriptService = transcriptService;
         }
 
         [HttpGet]
@@ -157,6 +160,20 @@ namespace TAUPortal.Controllers
             if (caller == null) return Unauthorized();
 
             var result = await _submissionService.GetForStudentAsync(assignmentId, enrollmentId, caller, ct);
+            if (!result.Success) return this.ToActionResult(result);
+            return Ok(result.Data);
+        }
+
+        [HttpGet("transcript")]
+        public async Task<IActionResult> GetMyTranscript(CancellationToken ct)
+        {
+            var caller = this.GetCaller();
+            if (caller == null) return Unauthorized();
+
+            var student = await ResolveMyStudentIdAsync(caller, ct);
+            if (!student.Success) return this.ToActionResult(student);
+
+            var result = await _transcriptService.GetTranscriptAsync(student.Data, caller, ct);
             if (!result.Success) return this.ToActionResult(result);
             return Ok(result.Data);
         }
