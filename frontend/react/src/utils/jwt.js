@@ -20,11 +20,12 @@ export function getUserRoleFromToken() {
   const decoded = parseJwt(token);
   if (!decoded) return localStorage.getItem('userRole');
 
+  // Full .NET claim URI or standard 'role' key
   const roleUri = 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/role';
   return (
+    decoded[roleUri] ||
     decoded.role ||
     decoded.roleName ||
-    decoded[roleUri] ||
     localStorage.getItem('userRole')
   );
 }
