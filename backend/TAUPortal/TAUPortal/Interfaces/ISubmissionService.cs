@@ -23,5 +23,11 @@ namespace TAUPortal.Interfaces
             int assignmentId,
             CallerContext caller,
             CancellationToken cancellationToken = default);
+
+        Task<ServiceResult<FileDownloadResult>> GetSubmissionFileAsync(
+            int assignmentId,
+            int enrollmentId,
+            CallerContext caller,
+            CancellationToken cancellationToken = default);
     }
 }

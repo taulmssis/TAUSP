@@ -17,12 +17,14 @@ namespace TAUPortal.Interfaces
 
         Task<ServiceResult<AnnouncementDetailsDto>> CreateAnnouncementAsync(
             int userId,
+            CallerContext caller,
             AnnouncementCreateDto request,
             CancellationToken cancellationToken = default);
 
         Task<ServiceResult<AnnouncementDetailsDto>> UpdateAnnouncementAsync(
             int id,
             int userId,
+            CallerContext caller,
             AnnouncementUpdateDto request,
             CancellationToken cancellationToken = default);
 

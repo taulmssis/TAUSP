@@ -21,6 +21,9 @@ namespace TAUPortal.Controllers
         }
 
         // GET: api/announcements
+        // This is the management/list view for staff, not the student-facing feed - students
+        // use GET /api/students/me/announcements, which is scoped to their own department/sections.
+        [Authorize(Roles = "Instructor, DepartmentHead, Admin")]
         [HttpGet]
         public async Task<IActionResult> GetAnnouncements(CancellationToken cancellationToken)
         {
@@ -30,8 +33,8 @@ namespace TAUPortal.Controllers
         }
 
         // GET: api/announcements/{id}
+        [Authorize(Roles = "Instructor, DepartmentHead, Admin")]
         [HttpGet("{id}")]
-        
         public async Task<IActionResult> GetAnnouncementById(int id, CancellationToken cancellationToken)
         {
             var result = await _announcementService.GetAnnouncementByIdAsync(id, cancellationToken);
@@ -57,8 +60,12 @@ namespace TAUPortal.Controllers
                 return Unauthorized();
             }
 
+            var caller = this.GetCaller();
+            if (caller == null)
+                return Unauthorized();
+
             var result = await _announcementService
-                .CreateAnnouncementAsync(userId, request, cancellationToken);
+                .CreateAnnouncementAsync(userId, caller, request, cancellationToken);
 
             if (!result.Success)
                 return this.ToActionResult(result);
@@ -82,8 +89,12 @@ namespace TAUPortal.Controllers
                 return Unauthorized();
             }
 
+            var caller = this.GetCaller();
+            if (caller == null)
+                return Unauthorized();
+
             var result = await _announcementService
-                .UpdateAnnouncementAsync(id, userId, request, cancellationToken);
+                .UpdateAnnouncementAsync(id, userId, caller, request, cancellationToken);
 
             if (!result.Success)
                 return this.ToActionResult(result);

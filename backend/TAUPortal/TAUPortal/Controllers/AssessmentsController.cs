@@ -24,7 +24,11 @@ namespace TAUPortal.Controllers
         [HttpGet("{id}")]
         public async Task<IActionResult> GetAssessmentById(int id, CancellationToken cancellationToken)
         {
-            var result = await _assessmentService.GetAssessmentDetailsAsync(id, cancellationToken);
+            var caller = this.GetCaller();
+            if (caller == null)
+                return Unauthorized();
+
+            var result = await _assessmentService.GetAssessmentDetailsAsync(id, caller, cancellationToken);
             if (!result.Success)
                 return this.ToActionResult(result);
 
@@ -53,7 +57,11 @@ namespace TAUPortal.Controllers
         [HttpPost]
         public async Task<IActionResult> CreateAssessment(AssessmentCreateDto request, CancellationToken cancellationToken)
         {
-            var result = await _assessmentService.CreateAssessmentAsync(request, cancellationToken);
+            var caller = this.GetCaller();
+            if (caller == null)
+                return Unauthorized();
+
+            var result = await _assessmentService.CreateAssessmentAsync(request, caller, cancellationToken);
             if (!result.Success)
                 return this.ToActionResult(result);
 
@@ -65,7 +73,11 @@ namespace TAUPortal.Controllers
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateAssessment(int id, AssessmentUpdateDto request, CancellationToken cancellationToken)
         {
-            var result = await _assessmentService.UpdateAssessmentAsync(id, request, cancellationToken);
+            var caller = this.GetCaller();
+            if (caller == null)
+                return Unauthorized();
+
+            var result = await _assessmentService.UpdateAssessmentAsync(id, request, caller, cancellationToken);
             if (!result.Success)
                 return this.ToActionResult(result);
 
@@ -77,7 +89,11 @@ namespace TAUPortal.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteAssessment(int id, CancellationToken cancellationToken)
         {
-            var result = await _assessmentService.DeleteAssessmentAsync(id, cancellationToken);
+            var caller = this.GetCaller();
+            if (caller == null)
+                return Unauthorized();
+
+            var result = await _assessmentService.DeleteAssessmentAsync(id, caller, cancellationToken);
             if (!result.Success)
                 return this.ToActionResult(result);
 

@@ -35,11 +35,20 @@ namespace TAUPortal.Services
                 .ToListAsync(cancellationToken);
         }
 
-        public async Task<ServiceResult<AssessmentDetailsDto>> GetAssessmentDetailsAsync(int assessmentId, CancellationToken cancellationToken = default)
+        public async Task<ServiceResult<AssessmentDetailsDto>> GetAssessmentDetailsAsync(
+            int assessmentId,
+            CallerContext caller,
+            CancellationToken cancellationToken = default)
         {
             var assessment = await _context.Assessments.FirstOrDefaultAsync(a => a.ID == assessmentId, cancellationToken);
             if (assessment == null)
                 return Fail(ErrorType.NotFound, "Assessment not found.");
+
+            var authorized = caller.IsAdmin ||
+                await AccessGuard.IsSectionStaffAsync(_context, caller.PersonId, assessment.SectionID, cancellationToken);
+
+            if (!authorized)
+                return Fail(ErrorType.Forbidden, "You are not assigned to the section this assessment belongs to.");
 
             return new ServiceResult<AssessmentDetailsDto> { Success = true, Data = ToDto(assessment) };
         }
@@ -70,11 +79,20 @@ namespace TAUPortal.Services
             return new ServiceResult<List<AssessmentDetailsDto>> { Success = true, Data = assessments };
         }
 
-        public async Task<ServiceResult<AssessmentDetailsDto>> CreateAssessmentAsync(AssessmentCreateDto request, CancellationToken cancellationToken = default)
+        public async Task<ServiceResult<AssessmentDetailsDto>> CreateAssessmentAsync(
+            AssessmentCreateDto request,
+            CallerContext caller,
+            CancellationToken cancellationToken = default)
         {
             var section = await _context.Sections.FirstOrDefaultAsync(s => s.ID == request.SectionId, cancellationToken);
             if (section == null)
                 return Fail(ErrorType.NotFound, "Section not found.");
+
+            var authorized = caller.IsAdmin ||
+                await AccessGuard.IsSectionStaffAsync(_context, caller.PersonId, request.SectionId, cancellationToken);
+
+            if (!authorized)
+                return Fail(ErrorType.Forbidden, "You are not assigned to this section.");
 
             // A section's assessment weights represent shares of one whole grade, so the
             // running total must never exceed 1.0. It is allowed to sit below 1.0 while a
@@ -127,11 +145,21 @@ namespace TAUPortal.Services
             return new ServiceResult<AssessmentDetailsDto> { Success = true, Data = ToDto(assessment) };
         }
 
-        public async Task<ServiceResult<AssessmentDetailsDto>> UpdateAssessmentAsync(int assessmentId, AssessmentUpdateDto request, CancellationToken cancellationToken = default)
+        public async Task<ServiceResult<AssessmentDetailsDto>> UpdateAssessmentAsync(
+            int assessmentId,
+            AssessmentUpdateDto request,
+            CallerContext caller,
+            CancellationToken cancellationToken = default)
         {
             var assessment = await _context.Assessments.FirstOrDefaultAsync(a => a.ID == assessmentId, cancellationToken);
             if (assessment == null)
                 return Fail(ErrorType.NotFound, "Assessment not found.");
+
+            var authorized = caller.IsAdmin ||
+                await AccessGuard.IsSectionStaffAsync(_context, caller.PersonId, assessment.SectionID, cancellationToken);
+
+            if (!authorized)
+                return Fail(ErrorType.Forbidden, "You are not assigned to the section this assessment belongs to.");
 
             if (request.Title != null)
                 assessment.Title = request.Title;
@@ -182,11 +210,20 @@ namespace TAUPortal.Services
             return new ServiceResult<AssessmentDetailsDto> { Success = true, Data = ToDto(assessment) };
         }
 
-        public async Task<ServiceResult<AssessmentDetailsDto>> DeleteAssessmentAsync(int assessmentId, CancellationToken cancellationToken = default)
+        public async Task<ServiceResult<AssessmentDetailsDto>> DeleteAssessmentAsync(
+            int assessmentId,
+            CallerContext caller,
+            CancellationToken cancellationToken = default)
         {
             var assessment = await _context.Assessments.FirstOrDefaultAsync(a => a.ID == assessmentId, cancellationToken);
             if (assessment == null)
                 return Fail(ErrorType.NotFound, "Assessment not found.");
+
+            var authorized = caller.IsAdmin ||
+                await AccessGuard.IsSectionStaffAsync(_context, caller.PersonId, assessment.SectionID, cancellationToken);
+
+            if (!authorized)
+                return Fail(ErrorType.Forbidden, "You are not assigned to the section this assessment belongs to.");
 
             var dto = ToDto(assessment);
             _context.Assessments.Remove(assessment);

@@ -90,7 +90,13 @@ namespace TAUPortal.Services
             }
 
             var folder = $"submissions/{assignmentId}-{enrollmentId}";
-            var fileUrl = await _fileStorageService.SaveFileAsync(dto.File, folder);
+            var saveResult = await _fileStorageService.SaveFileAsync(dto.File, folder);
+            if (!saveResult.Success)
+            {
+                return Fail<SubmissionDetailsDto>(saveResult.ErrorType, saveResult.ErrorMessage!);
+            }
+
+            var fileUrl = saveResult.Data!;
 
             // The file is stored on disk under a generated name (see FileStorageService),
             // so the student/instructor's original file name is kept here purely for
@@ -169,7 +175,13 @@ namespace TAUPortal.Services
             return new ServiceResult<SubmissionDetailsDto>
             {
                 Success = true,
-                Data = new SubmissionDetailsDto(submission.ID, submission.AssignmentID, submission.SubmittedAt, isLate, fileUrl, fileTitle)
+                Data = new SubmissionDetailsDto(
+                    submission.ID,
+                    submission.AssignmentID,
+                    submission.SubmittedAt,
+                    isLate,
+                    $"/api/assignments/{assignmentId}/submissions/{enrollmentId}/file",
+                    fileTitle)
             };
         }
 
@@ -214,7 +226,13 @@ namespace TAUPortal.Services
             return new ServiceResult<SubmissionDetailsDto>
             {
                 Success = true,
-                Data = new SubmissionDetailsDto(submission.ID, submission.AssignmentID, submission.SubmittedAt, isLate, file?.FileURL, file?.Title)
+                Data = new SubmissionDetailsDto(
+                    submission.ID,
+                    submission.AssignmentID,
+                    submission.SubmittedAt,
+                    isLate,
+                    file is not null ? $"/api/assignments/{assignmentId}/submissions/{enrollmentId}/file" : null,
+                    file?.Title)
             };
         }
 
@@ -253,7 +271,7 @@ namespace TAUPortal.Services
                 s.AssignmentID,
                 s.SubmittedAt,
                 s.SubmittedAt > s.Assignment.Deadline,
-                s.SubmissionFiles.FirstOrDefault()?.FileURL,
+                s.SubmissionFiles.FirstOrDefault() is not null ? $"/api/assignments/{assignmentId}/submissions/{s.EnrollmentID}/file" : null,
                 s.SubmissionFiles.FirstOrDefault()?.Title
             )).ToList();
 
@@ -261,6 +279,48 @@ namespace TAUPortal.Services
             {
                 Success = true,
                 Data = dtos
+            };
+        }
+
+        public async Task<ServiceResult<FileDownloadResult>> GetSubmissionFileAsync(
+            int assignmentId,
+            int enrollmentId,
+            CallerContext caller,
+            CancellationToken cancellationToken = default)
+        {
+            var sectionId = await AccessGuard.GetAssignmentSectionIdAsync(_db, assignmentId, cancellationToken);
+            if (sectionId is null)
+            {
+                return Fail<FileDownloadResult>(ErrorType.NotFound, "Assignment not found.");
+            }
+
+            var authorized = await AuthorizeEnrollmentAsync(caller, enrollmentId, sectionId.Value, cancellationToken);
+            if (!authorized)
+            {
+                return Fail<FileDownloadResult>(ErrorType.Forbidden, "You may only download your own submission.");
+            }
+
+            var file = await _db.SubmissionFiles
+                .AsNoTracking()
+                .Include(f => f.StudentSubmission)
+                .Where(f => f.StudentSubmission.AssignmentID == assignmentId && f.StudentSubmission.EnrollmentID == enrollmentId)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (file is null)
+            {
+                return Fail<FileDownloadResult>(ErrorType.NotFound, "Submission file not found.");
+            }
+
+            var physicalPath = _fileStorageService.ResolvePhysicalPath(file.FileURL);
+            if (!File.Exists(physicalPath))
+            {
+                return Fail<FileDownloadResult>(ErrorType.NotFound, "The stored file could not be found.");
+            }
+
+            return new ServiceResult<FileDownloadResult>
+            {
+                Success = true,
+                Data = new FileDownloadResult(physicalPath, file.Title ?? Path.GetFileName(physicalPath))
             };
         }
 
