@@ -19,8 +19,15 @@ namespace TAUPortal.Services
         public async Task<ServiceResult<List<CalendarEventDto>>> GetStudentCalendarAsync(
             int studentId,
             CallerContext caller,
+            DateOnly? from = null,
+            DateOnly? to = null,
             CancellationToken cancellationToken = default)
         {
+            if (from is not null && to is not null && from > to)
+            {
+                return Fail<List<CalendarEventDto>>(ErrorType.Validation, "'from' must not be after 'to'.");
+            }
+
             var studentExists = await _db.Students.AnyAsync(s => s.ID == studentId, cancellationToken);
             if (!studentExists)
             {
@@ -60,21 +67,33 @@ namespace TAUPortal.Services
             {
                 var section = enrollment.Section;
                 var courseCode = section.Course.CourseCode;
+                var semester = section.Semester;
 
+                // Assessment/assignment deadlines are absolute dates that aren't guaranteed to
+                // fall inside the section's semester window (e.g. an extended deadline) - filter
+                // those against the caller's requested range only, unbounded on whichever side
+                // wasn't supplied.
                 foreach (var assessment in section.Assessments)
                 {
                     if (assessment.Type == AssessmentType.Assignment && assessment.Assignment is not null)
                     {
+                        var deadline = assessment.Assignment.Deadline;
+                        if (!IsWithinRange(DateOnly.FromDateTime(deadline), from, to))
+                            continue;
+
                         events.Add(new CalendarEventDto(
                             CalendarEventType.AssignmentDeadline,
                             $"{assessment.Title} Deadline",
                             courseCode,
-                            assessment.Assignment.Deadline,
-                            assessment.Assignment.Deadline
+                            deadline,
+                            deadline
                         ));
                     }
                     else
                     {
+                        if (!IsWithinRange(DateOnly.FromDateTime(assessment.ScheduledStart), from, to))
+                            continue;
+
                         events.Add(new CalendarEventDto(
                             CalendarEventType.Assessment,
                             assessment.Title,
@@ -85,10 +104,15 @@ namespace TAUPortal.Services
                     }
                 }
 
-                var semester = section.Semester;
+                // Class meetings recur weekly for the whole semester, so unlike the deadlines
+                // above they DO need a bounded loop - clamp to the section's own semester dates
+                // purely so a narrow request (e.g. "this week") doesn't walk the entire semester.
+                var meetingRangeStart = from is null ? semester.StartDate : Max(from.Value, semester.StartDate);
+                var meetingRangeEnd = to is null ? semester.EndDate : Min(to.Value, semester.EndDate);
+
                 foreach (var meeting in section.Meetings)
                 {
-                    for (var date = semester.StartDate; date <= semester.EndDate; date = date.AddDays(1))
+                    for (var date = meetingRangeStart; date <= meetingRangeEnd; date = date.AddDays(1))
                     {
                         if (date.DayOfWeek != meeting.DayOfWeek)
                             continue;
@@ -110,6 +134,13 @@ namespace TAUPortal.Services
                 Data = events.OrderBy(e => e.Start).ToList()
             };
         }
+
+        private static bool IsWithinRange(DateOnly date, DateOnly? rangeStart, DateOnly? rangeEnd)
+            => (rangeStart is null || date >= rangeStart) && (rangeEnd is null || date <= rangeEnd);
+
+        private static DateOnly Max(DateOnly a, DateOnly b) => a > b ? a : b;
+
+        private static DateOnly Min(DateOnly a, DateOnly b) => a < b ? a : b;
 
         private static ServiceResult<T> Fail<T>(ErrorType errorType, string? message)
             => new() { Success = false, ErrorType = errorType, ErrorMessage = message };

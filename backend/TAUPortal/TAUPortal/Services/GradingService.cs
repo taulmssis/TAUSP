@@ -13,15 +13,18 @@ namespace TAUPortal.Services
         private readonly TAUPortalDbContext _db;
         private readonly IAuditLogService _auditLogService;
         private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly ITranscriptService _transcriptService;
 
         public GradingService(
             TAUPortalDbContext db,
             IAuditLogService auditLogService,
-            IHttpContextAccessor httpContextAccessor)
+            IHttpContextAccessor httpContextAccessor,
+            ITranscriptService transcriptService)
         {
             _db = db;
             _auditLogService = auditLogService;
             _httpContextAccessor = httpContextAccessor;
+            _transcriptService = transcriptService;
         }
 
         public async Task<ServiceResult<FinalGradeReferenceDto>> GetFinalReferenceAsync(
@@ -88,13 +91,18 @@ namespace TAUPortal.Services
             CallerContext caller,
             CancellationToken cancellationToken = default)
         {
-            var sectionId = await AccessGuard.GetEnrollmentSectionIdAsync(_db, enrollmentId, cancellationToken);
-            if (sectionId is null)
+            var enrollment = await _db.Enrollments
+                .Include(e => e.Section)
+                    .ThenInclude(s => s.Course)
+                        .ThenInclude(c => c.Department)
+                .FirstOrDefaultAsync(e => e.ID == enrollmentId, cancellationToken);
+
+            if (enrollment is null)
             {
                 return Fail<SectionGradeDetailsDto>(ErrorType.NotFound, "Enrollment not found.");
             }
 
-            var authorized = await AuthorizeSectionAsync(caller, sectionId.Value, cancellationToken);
+            var authorized = await AuthorizeSectionAsync(caller, enrollment.SectionID, cancellationToken);
             if (!authorized)
             {
                 return Fail<SectionGradeDetailsDto>(
@@ -110,10 +118,7 @@ namespace TAUPortal.Services
             // Reject a grade that isn't valid for this section's department before it's ever
             // saved — otherwise a typo saves silently and only surfaces later when something
             // tries to convert it to GPA (e.g. transcript calculation).
-            var gradeSystem = await _db.Sections
-                .Where(s => s.ID == sectionId.Value)
-                .Select(s => s.Course.Department.GradeSystem)
-                .FirstAsync(cancellationToken);
+            var gradeSystem = enrollment.Section.Course.Department.GradeSystem;
 
             try
             {
@@ -144,6 +149,14 @@ namespace TAUPortal.Services
                 sectionGrade.LetterGrade = dto.LetterGrade;
             }
 
+            // Recording a final letter grade is what marks a course finished for this
+            // student - only Complete enrollments count toward GPA (see
+            // TranscriptService), so this is the one place that transition needs to happen.
+            if (enrollment.Status == EnrollmentStatus.Enrolled)
+            {
+                enrollment.Status = EnrollmentStatus.Complete;
+            }
+
             // The existing-grade lookup above isn't atomic with this save, so two graders
             // submitting at once can collide on the enrollment's grade row; report that as a
             // Conflict rather than letting it surface as an unhandled exception.
@@ -163,6 +176,8 @@ namespace TAUPortal.Services
                     ErrorType.Conflict,
                     "Could not save this grade due to a data conflict.");
             }
+
+            await _transcriptService.RecomputeGpaAsync(enrollment.StudentID, cancellationToken);
 
             await _auditLogService.LogAsync(
                 AuditEventType.SectionGradeSubmitted,

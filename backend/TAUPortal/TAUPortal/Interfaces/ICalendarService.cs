@@ -8,6 +8,8 @@ namespace TAUPortal.Interfaces
         Task<ServiceResult<List<CalendarEventDto>>> GetStudentCalendarAsync(
             int studentId,
             CallerContext caller,
+            DateOnly? from = null,
+            DateOnly? to = null,
             CancellationToken cancellationToken = default);
     }
 }

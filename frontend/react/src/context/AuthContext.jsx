@@ -8,15 +8,15 @@ const AuthContext = createContext(null);
 
 // "me" endpoint differs per role - no self-service endpoint exists for Admin.
 const ME_ENDPOINT_BY_ROLE = {
-  student: '/api/students/me',
-  instructor: '/api/instructors/me',
-  departmenthead: '/api/instructors/me',
+    student: '/api/students/me',
+    instructor: '/api/instructors/me',
+    departmenthead: '/api/instructors/me',
 };
 
 export function AuthProvider({ children }) {
-  const [currentUser, setCurrentUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const navigate = useNavigate();
+    const [currentUser, setCurrentUser] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const navigate = useNavigate();
 
     async function loadUser() {
         const hasToken = !!localStorage.getItem('accessToken');
@@ -29,6 +29,8 @@ export function AuthProvider({ children }) {
         const endpoint = ME_ENDPOINT_BY_ROLE[role];
 
         // No matching "me" endpoint for this role (e.g. Admin) - nothing to load, not an error.
+        // Returning here without calling apiFetch is also what stops the login page from
+        // looping: apiFetch's 401 handling is what forces a redirect to /login.
         if (!endpoint) {
             setCurrentUser(null);
             setLoading(false);
@@ -64,15 +66,15 @@ export function AuthProvider({ children }) {
         }
     }
 
-  useEffect(() => {
-    loadUser();
-  }, []);
+    useEffect(() => {
+        loadUser();
+    }, []);
 
-  return (
-    <AuthContext.Provider value={{ currentUser, setCurrentUser, loading, refetchUser: loadUser }}>
-      {children}
-    </AuthContext.Provider>
-  );
+    return (
+        <AuthContext.Provider value={{ currentUser, setCurrentUser, loading, refetchUser: loadUser }}>
+            {children}
+        </AuthContext.Provider>
+    );
 }
 
 export const useAuth = () => useContext(AuthContext);

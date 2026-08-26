@@ -1,257 +1,231 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { apiFetch } from '../utils/api';
+import { useAnnouncements } from '../utils/useAnnouncements';
+
+const CARD_COLORS = ['purple', 'teal', 'blue', 'cyan'];
 
 export default function MyCoursesC({ setActivePage, setSelectedCourse }) {
+  const [mySections, setMySections] = useState([]);
+  const [deptCourses, setDeptCourses] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  // Temporary mock data
-  const myCourses = [
-    {
-      id: 1,
-      code: "CNGB 111",
-      name: "Introduction to Computer Engineering",
-      department: "Computer Engineering",
-      semester: "Fall 2026",
-      studentsCount: 42,
-      color: "purple"
-    },
-    {
-      id: 2,
-      code: "CNGB 213",
-      name: "Advanced Computer Networks",
-      department: "Computer Engineering",
-      semester: "Fall 2026",
-      studentsCount: 38,
-      color: "teal"
-    }
-  ];
+  const { announcements, loading: announcementsLoading, reload: reloadAnnouncements } = useAnnouncements();
 
-  const departmentCourses = [
-    {
-      id: 3,
-      code: "CNGB 205",
-      name: "Data Structures",
-      department: "Computer Science",
-      semester: "Fall 2026",
-      studentsCount: 31,
-      instructorName: "Dr. Sarah Johnson",
-      sectionCount: 2,
-      color: "blue"
-    },
-    {
-      id: 4,
-      code: "CNGB 301",
-      name: "Database Systems",
-      department: "Computer Science",
-      semester: "Fall 2026",
-      studentsCount: 41,
-      instructorName: "Dr. Michael Brown",
-      sectionCount: 2,
-      color: "purple"
-    },
-    {
-      id: 5,
-      code: "CNGB 310",
-      name: "Operating Systems",
-      department: "Computer Science",
-      semester: "Fall 2026",
-      studentsCount: 36,
-      instructorName: "Unassigned",
-      sectionCount: 3,
-      color: "teal"
+  useEffect(() => {
+    async function fetchCoordinatorData() {
+      setLoading(true);
+      setError(null);
+
+      try {
+        const [sectionsRes, coursesRes] = await Promise.all([
+          apiFetch('/api/instructors/me/sections', { method: 'GET' }),
+          apiFetch('/api/instructors/me/managed-department/courses', { method: 'GET' }),
+        ]);
+
+        if (!sectionsRes.ok) throw new Error(`Failed sections fetch: ${sectionsRes.status}`);
+        if (!coursesRes.ok) throw new Error(`Failed courses fetch: ${coursesRes.status}`);
+
+        const sectionsData = await sectionsRes.json();
+        const coursesData = await coursesRes.json();
+
+        setMySections(sectionsData);
+        setDeptCourses(coursesData);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
     }
-  ];
+
+    fetchCoordinatorData();
+  }, []);
+
+  const latestAnnouncement = announcements?.[0];
 
   return (
     <>
-    <main className="main-content">
-      <div className="greeting">
+      <main className="main-content">
+        <div className="greeting">
           <h2>Welcome back!</h2>
         </div>
 
-      <section className="courses-container">
+        <section className="courses-container">
+          <div className="course-overview-header">
+            <h3>Course Overview</h3>
+          </div>
 
-        {/* PAGE TITLE */}
-        <div className="course-overview-header">
-          <h3>Course Overview</h3>
-        </div>
+          {loading && <p>Loading courses...</p>}
+          {error && <p style={{ color: 'red' }}>Error loading data: {error}</p>}
 
+          {!loading && !error && (
+            <>
+              {/* MY COURSES / SECTIONS */}
+              <div className="course-grid coordinator-course-grid">
+                {mySections.map((section, idx) => {
+                  const cardColor = CARD_COLORS[idx % CARD_COLORS.length];
+                  return (
+                    <div
+                      key={section.id || section.ID}
+                      className="course-card"
+                      onClick={() => {
+                        setSelectedCourse(section);
+                        setActivePage('CourseDetailsC');
+                      }}
+                      style={{
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        height: '100%',
+                      }}
+                    >
+                      <div className={`card-banner banner-${cardColor}`}></div>
+                      <div
+                        className="card-body"
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          flex: 1,
+                        }}
+                      >
+                        <span
+                          className="course-title"
+                          style={{
+                            fontWeight: '700',
+                            fontSize: '0.9rem',
+                          }}
+                        >
+                          {section.courseCode || section.CourseCode}: {section.courseName || section.CourseName} ({section.sectionCode || section.SectionCode})
+                        </span>
 
-        {/* MY COURSES */}
-        <div className="course-grid coordinator-course-grid">
+                        <span className="course-dept">
+                          Section Capacity: {section.capacity || section.Capacity}
+                        </span>
 
-          {myCourses.map((course) => (
-
-            <div
-              key={course.id}
-              className="course-card"
-              onClick={() => {
-                setSelectedCourse(course);
-                setActivePage('CourseDetailsC');
-              }}
-              style={{
-                cursor: 'pointer',
-                display: 'flex',
-                flexDirection: 'column',
-                height: '100%'
-              }}
-            >
-
-              <div className={`card-banner banner-${course.color}`}></div>
-
-              <div
-                className="card-body"
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  flex: 1
-                }}
-              >
-
-                <span
-                  className="course-title"
-                  style={{
-                    fontWeight: '700',
-                    fontSize: '0.9rem'
-                  }}
-                >
-                  {course.code}: {course.name}
-                </span>
-
-                <span className="course-dept">
-                  {course.department}
-                </span>
-
-                <div
-                  style={{
-                    marginTop: 'auto',
-                    paddingTop: '12px',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    fontSize: '0.75rem',
-                    color: '#666'
-                  }}
-                >
-                  <span>{course.semester}</span>
-
-                  <span>
-                    <strong>{course.studentsCount}</strong> Students
-                  </span>
-                </div>
-
+                        <div
+                          style={{
+                            marginTop: 'auto',
+                            paddingTop: '12px',
+                            display: 'flex',
+                            justify: 'space-between',
+                            fontSize: '0.75rem',
+                            color: '#666',
+                          }}
+                        >
+                          <span>{section.semesterName || section.SemesterName}</span>
+                          <span>
+                            <strong>{section.enrolledStudentCount ?? section.EnrolledStudentCount ?? 0}</strong> Students
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
 
-            </div>
-
-          ))}
-
-        </div>
-
-
-        {/* SECTION DIVIDER */}
-        <div className="course-divider">
-          <span>My Courses</span>
-        </div>
-
-
-        {/* DEPARTMENT COURSES */}
-        <div className="course-grid coordinator-course-grid">
-
-          {departmentCourses.map((course) => (
-
-            <div
-              key={course.id}
-              className="course-card"
-              onClick={() => {
-                setSelectedCourse(course);
-                setActivePage('SectionManagementC');
-              }}
-              style={{
-                cursor: 'pointer',
-                display: 'flex',
-                flexDirection: 'column',
-                height: '100%'
-              }}
-            >
-
-              <div className={`card-banner banner-${course.color}`}></div>
-
-              <div
-                className="card-body"
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  flex: 1
-                }}
-              >
-
-                <span
-                  className="course-title"
-                  style={{
-                    fontWeight: '700',
-                    fontSize: '0.9rem'
-                  }}
-                >
-                  {course.code}: {course.name}
-                </span>
-
-                <span className="course-dept">
-                  {course.department}
-                </span>
-
-                <div
-                  style={{
-                    marginTop: 'auto',
-                    paddingTop: '12px',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    fontSize: '0.75rem',
-                    color: '#666'
-                  }}
-                >
-                  <span>{course.instructorName}</span>
-
-                  <span>
-                    <strong>{course.sectionCount}</strong> Sections
-                  </span>
-                </div>
-
+              {/* SECTION DIVIDER */}
+              <div className="course-divider">
+                <span>Department Courses</span>
               </div>
 
-            </div>
+              {/* DEPARTMENT COURSES */}
+              <div className="course-grid coordinator-course-grid">
+                {deptCourses.map((course, idx) => {
+                  const cardColor = CARD_COLORS[idx % CARD_COLORS.length];
+                  return (
+                    <div
+                      key={course.id || course.ID}
+                      className="course-card"
+                      onClick={() => {
+                        setSelectedCourse(course);
+                        setActivePage('SectionManagementC');
+                      }}
+                      style={{
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        height: '100%',
+                      }}
+                    >
+                      <div className={`card-banner banner-${cardColor}`}></div>
+                      <div
+                        className="card-body"
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          flex: 1,
+                        }}
+                      >
+                        <span
+                          className="course-title"
+                          style={{
+                            fontWeight: '700',
+                            fontSize: '0.9rem',
+                          }}
+                        >
+                          {course.courseCode || course.CourseCode}: {course.courseName || course.CourseName}
+                        </span>
 
-          ))}
+                        <span className="course-dept">
+                          {course.departmentName || course.DepartmentName}
+                        </span>
 
-        </div>
+                        <div
+                          style={{
+                            marginTop: 'auto',
+                            paddingTop: '12px',
+                            display: 'flex',
+                            justify: 'space-between',
+                            fontSize: '0.75rem',
+                            color: '#666',
+                          }}
+                        >
+                          <span>TAU: {course.tauCredits || course.TAUCredits} | ECTS: {course.ectsCredits || course.ECTSCredits}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </section>
+      </main>
 
-      </section>
-
-    </main>
-    <aside className="right-sidebar">
-
+      {/* RIGHT SIDEBAR - ANNOUNCEMENTS */}
+      <aside className="right-sidebar">
         <div className="widget-box">
           <h4>Announcements</h4>
-
           <div className="widget-content">
-            <p><strong>Faculty Notice:</strong></p>
-            <p>Midterm grade entry closes on Nov 15th.</p>
-            <p style={{ marginTop: '8px' }}>
-              Best regards,<br />
-              Frontend Team
-            </p>
-            <div>
-            <button
-              className="btn-primary"
-              style={{
-                padding: '8px',
-                fontSize: '0.8rem',
-                borderRadius: '4px',
-                cursor: 'pointer',
-                border: 'none'
-              }}
-              onClick={() => alert('Post Announcement Modal...')}
-            >
-              Post Announcement
-            </button>
-          </div>
+            {announcementsLoading ? (
+              <p>Loading announcement...</p>
+            ) : latestAnnouncement ? (
+              <>
+                <p><strong>{latestAnnouncement.title || latestAnnouncement.Title}:</strong></p>
+                <p>{latestAnnouncement.content || latestAnnouncement.Content}</p>
+              </>
+            ) : (
+              <p>No recent announcements.</p>
+            )}
+
+            <div style={{ marginTop: '12px' }}>
+              <button
+                className="btn-primary"
+                style={{
+                  padding: '8px',
+                  fontSize: '0.8rem',
+                  borderRadius: '4px',
+                  cursor: 'pointer',
+                  border: 'none',
+                }}
+                onClick={() => {
+                  reloadAnnouncements();
+                  alert('Refreshed announcements list!');
+                }}
+              >
+                Refresh Announcements
+              </button>
+            </div>
           </div>
         </div>
       </aside>
