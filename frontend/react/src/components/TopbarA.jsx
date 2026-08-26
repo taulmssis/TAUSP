@@ -50,7 +50,7 @@ export default function TopbarA({ setActivePage }) {
                 onClick={(e) => {
                   e.preventDefault();
                   setIsProfileOpen(false);
-                  setActivePage('ProfilePageA');
+                  setActivePage('ChangePasswordPageA');
                 }}
               >
                 Profile
