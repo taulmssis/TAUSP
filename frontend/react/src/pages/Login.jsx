@@ -33,10 +33,13 @@ export default function Login({ setActivePage, setUserRole }) {
 
       const role = String(data.roleName).trim().toLowerCase();
 
-      // Normalize role state
+      // Normalize role state and perform dynamic routing
       if (role === 'instructor' || role === 'teacher') {
         setUserRole('teacher');
         setActivePage('MyCoursesT');
+      } else if (role === 'coordinator') {
+        setUserRole('coordinator');
+        setActivePage('MyCoursesC');
       } else {
         setUserRole(role);
         setActivePage('home');
@@ -105,7 +108,9 @@ export default function Login({ setActivePage, setUserRole }) {
               required
             />
 
-            <input type="submit" value="Login" />
+            <button type="submit" className="login-btn">
+              Login
+            </button>
           </form>
 
           <div className="footer-link">
