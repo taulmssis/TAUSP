@@ -1,19 +1,20 @@
 import React, { useState } from 'react';
+import { apiFetch } from '../utils/api';
 
 export default function ChangePasswordPageT({ setActivePage }) {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  
-  // Visibility toggles for each field
+
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setSuccess('');
@@ -23,9 +24,7 @@ export default function ChangePasswordPageT({ setActivePage }) {
       return;
     }
 
-    // Check for at least one number
     const hasNumber = /\d/.test(newPassword);
-    // Check for at least one special character
     const hasSpecialChar = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(newPassword);
 
     if (!hasNumber || !hasSpecialChar) {
@@ -38,11 +37,25 @@ export default function ChangePasswordPageT({ setActivePage }) {
       return;
     }
 
-    // Success simulation
-    setSuccess('Password updated successfully!');
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
+    setSubmitting(true);
+    try {
+      const res = await apiFetch('/api/auth/change-password', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ oldPassword: currentPassword, newPassword }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.message || `Status: ${res.status}`);
+
+      setSuccess('Password updated successfully!');
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -64,7 +77,7 @@ export default function ChangePasswordPageT({ setActivePage }) {
         {error && <div style={{ color: 'var(--accent-red)', marginBottom: '12px', fontWeight: '500' }}>{error}</div>}
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          
+
           {/* Current Password Field */}
           <div>
             <label style={{ display: 'block', marginBottom: '6px', fontWeight: 'bold' }}>Current Password</label>
@@ -170,6 +183,7 @@ export default function ChangePasswordPageT({ setActivePage }) {
           <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
             <button
               type="submit"
+              disabled={submitting}
               style={{
                 padding: '10px 20px',
                 background: '#645067',
@@ -180,12 +194,11 @@ export default function ChangePasswordPageT({ setActivePage }) {
                 fontWeight: '600'
               }}
             >
-              Update Password
+              {submitting ? 'Updating...' : 'Update Password'}
             </button>
             <button
             type="button"
             onClick={() => {
-                // Reset all form state
                 setCurrentPassword('');
                 setNewPassword('');
                 setConfirmPassword('');
@@ -194,8 +207,6 @@ export default function ChangePasswordPageT({ setActivePage }) {
                 setShowCurrent(false);
                 setShowNew(false);
                 setShowConfirm(false);
-                
-                // Navigate back to profile
                 setActivePage('ProfilePageT');
             }}
             style={{

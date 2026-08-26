@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { apiFetch } from '../utils/api';
+import { useAnnouncements } from '../utils/useAnnouncements';
 
 export default function MyCoursesT({
   setActivePage,
@@ -8,6 +9,39 @@ export default function MyCoursesT({
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const { announcements, error: announcementsError, reload: reloadAnnouncements } = useAnnouncements();
+  const [isPosting, setIsPosting] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newContent, setNewContent] = useState('');
+  const [postError, setPostError] = useState(null);
+  const [posting, setPosting] = useState(false);
+
+  const handlePostAnnouncement = async (e) => {
+    e.preventDefault();
+    setPosting(true);
+    setPostError(null);
+    try {
+      // Broadcast scope - no section/department targeting UI here, keeps this simple.
+      const res = await apiFetch('/api/announcements', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: newTitle, content: newContent, audienceScope: 'All', sectionID: null, departmentID: null }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.message || `Status: ${res.status}`);
+      }
+      setNewTitle('');
+      setNewContent('');
+      setIsPosting(false);
+      reloadAnnouncements();
+    } catch (err) {
+      setPostError(err.message);
+    } finally {
+      setPosting(false);
+    }
+  };
 
   useEffect(() => {
     const fetchMySections = async () => {
@@ -158,27 +192,64 @@ export default function MyCoursesT({
           <h4>Announcements</h4>
 
           <div className="widget-content">
-            <p><strong>Faculty Notice:</strong></p>
-            <p>Midterm grade entry closes on Nov 15th.</p>
-            <p style={{ marginTop: '8px' }}>
-              Best regards,<br />
-              Frontend Team
-            </p>
-            <div>
-            <button
-              className="btn-primary"
-              style={{
-                padding: '8px',
-                fontSize: '0.8rem',
-                borderRadius: '4px',
-                cursor: 'pointer',
-                border: 'none'
-              }}
-              onClick={() => alert('Post Announcement Modal...')}
-            >
-              Post Announcement
-            </button>
-          </div>
+            {announcementsError && <p style={{ color: 'red' }}>Couldn't load announcements.</p>}
+            {!announcementsError && announcements.length === 0 && (
+              <p className="muted-text">No announcements yet.</p>
+            )}
+            {!announcementsError &&
+              announcements.slice(0, 3).map((a) => (
+                <p key={a.id}>
+                  <strong>{a.title}</strong>
+                  <br />
+                  {a.content}
+                </p>
+              ))}
+
+            {isPosting ? (
+              <form onSubmit={handlePostAnnouncement} style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {postError && <p style={{ color: 'red', fontSize: '0.8rem' }}>{postError}</p>}
+                <input
+                  type="text"
+                  placeholder="Title"
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  required
+                  style={{ padding: '6px', fontSize: '0.85rem', borderRadius: '4px', border: '1px solid #ccc' }}
+                />
+                <textarea
+                  placeholder="Content"
+                  value={newContent}
+                  onChange={(e) => setNewContent(e.target.value)}
+                  required
+                  rows={3}
+                  style={{ padding: '6px', fontSize: '0.85rem', borderRadius: '4px', border: '1px solid #ccc' }}
+                />
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button type="submit" className="btn-primary" disabled={posting} style={{ padding: '8px', fontSize: '0.8rem', borderRadius: '4px', cursor: 'pointer', border: 'none' }}>
+                    {posting ? 'Posting...' : 'Post'}
+                  </button>
+                  <button type="button" onClick={() => setIsPosting(false)} style={{ padding: '8px', fontSize: '0.8rem', borderRadius: '4px', cursor: 'pointer', border: '1px solid #ccc', background: '#fff' }}>
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div>
+                <button
+                  className="btn-primary"
+                  style={{
+                    padding: '8px',
+                    fontSize: '0.8rem',
+                    borderRadius: '4px',
+                    cursor: 'pointer',
+                    border: 'none'
+                  }}
+                  onClick={() => setIsPosting(true)}
+                >
+                  Post Announcement
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </aside>
