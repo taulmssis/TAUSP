@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { apiFetch } from '../utils/api';
+import { apiFetch } from '../../utils/api';
 
 export default function GradebookViewC({ courseData }) {
   const [assessments, setAssessments] = useState([]);
