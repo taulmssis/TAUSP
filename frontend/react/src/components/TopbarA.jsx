@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { logoutUser } from '../utils/auth';
 
 export default function TopbarA({ setActivePage }) {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -61,7 +62,7 @@ export default function TopbarA({ setActivePage }) {
                 onClick={(e) => {
                   e.preventDefault();
                   setIsProfileOpen(false);
-                  setActivePage('login');
+                  logoutUser();
                 }}
               >
                 Log Out

@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import { apiFetch } from '../utils/api';
 
-// Helper to render contextual icons based on file extensions
+const MAX_FILE_SIZE_BYTES = 100 * 1024 * 1024; // 100MB limit
+
 const getFileIconClass = (fileName = '') => {
   const ext = fileName.split('.').pop().toLowerCase();
   if (['doc', 'docx'].includes(ext)) return { icon: 'fa-file-word', color: '#2b579a' };
@@ -11,7 +13,10 @@ const getFileIconClass = (fileName = '') => {
   return { icon: 'fa-file', color: '#2b579a' };
 };
 
-export default function AssignmentDetailsPage({ assignment, setActivePage }) {
+export default function AssignmentDetailsPage() {
+  const { enrollmentId, assignmentId } = useParams();
+  const navigate = useNavigate();
+
   const [details, setDetails] = useState(null);
   const [submission, setSubmission] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -23,21 +28,25 @@ export default function AssignmentDetailsPage({ assignment, setActivePage }) {
   const [submitError, setSubmitError] = useState(null);
 
   useEffect(() => {
-    if (!assignment) return;
     let cancelled = false;
 
-    const load = async () => {
+    const loadData = async () => {
+      setLoading(true);
+      setError(null);
       try {
-        const detailsRes = await apiFetch(`/api/assignments/${assignment.assignmentId}`, { method: 'GET' });
+        // GET /api/assignments/{id} (unmodified backend endpoint)
+        const detailsRes = await apiFetch(`/api/assignments/${assignmentId}`, { method: 'GET' });
         if (!detailsRes.ok) throw new Error(`Status: ${detailsRes.status}`);
         const detailsData = await detailsRes.json();
         if (cancelled) return;
         setDetails(detailsData);
 
+        // GET /api/assignments/{assignmentId}/submissions/{enrollmentId}
         const subRes = await apiFetch(
-          `/api/assignments/${assignment.assignmentId}/submissions/${assignment.enrollmentId}`,
+          `/api/assignments/${assignmentId}/submissions/${enrollmentId}`,
           { method: 'GET' }
         );
+
         if (subRes.status === 404) {
           if (!cancelled) setSubmission(null);
         } else if (subRes.ok) {
@@ -53,27 +62,36 @@ export default function AssignmentDetailsPage({ assignment, setActivePage }) {
       }
     };
 
-    load();
+    if (assignmentId && enrollmentId) {
+      loadData();
+    }
+
     return () => {
       cancelled = true;
     };
-  }, [assignment]);
+  }, [assignmentId, enrollmentId]);
 
-  if (!assignment) {
-    return (
-      <main className="main-content">
-        <p>No assignment selected.</p>
-        <button className="btn-moodle-sec" onClick={() => setActivePage && setActivePage('my-courses')}>
-          ← Back
-        </button>
-      </main>
-    );
-  }
+  const handleFileChange = (e) => {
+    const file = e.target.files[0];
+    if (file && file.size > MAX_FILE_SIZE_BYTES) {
+      setSubmitError('File size exceeds the 100MB limit.');
+      setPendingFile(null);
+      return;
+    }
+    setSubmitError(null);
+    setPendingFile(file);
+  };
 
   const handleSave = async (e) => {
     e.preventDefault();
     if (!pendingFile) {
-      alert('Please choose a file to submit!');
+      setSubmitError('Please choose a file to submit!');
+      return;
+    }
+
+    // Client-side guard for 100MB limit
+    if (pendingFile.size > MAX_FILE_SIZE_BYTES) {
+      setSubmitError('File size exceeds the 100MB limit.');
       return;
     }
 
@@ -83,7 +101,7 @@ export default function AssignmentDetailsPage({ assignment, setActivePage }) {
       const formData = new FormData();
       formData.append('File', pendingFile);
       const res = await apiFetch(
-        `/api/assignments/${assignment.assignmentId}/submissions/${assignment.enrollmentId}`,
+        `/api/assignments/${assignmentId}/submissions/${enrollmentId}`,
         { method: 'POST', body: formData }
       );
       const data = await res.json().catch(() => null);
@@ -104,7 +122,7 @@ export default function AssignmentDetailsPage({ assignment, setActivePage }) {
 
     try {
       const res = await apiFetch(
-        `/api/assignments/${assignment.assignmentId}/submissions/${assignment.enrollmentId}`,
+        `/api/assignments/${assignmentId}/submissions/${enrollmentId}`,
         { method: 'DELETE' }
       );
       if (!res.ok) throw new Error(`Status: ${res.status}`);
@@ -114,6 +132,25 @@ export default function AssignmentDetailsPage({ assignment, setActivePage }) {
       alert(`Failed to remove submission: ${err.message}`);
     }
   };
+
+  if (loading) {
+    return (
+      <main className="main-content moodle-assignment-container">
+        <p>Loading assignment details...</p>
+      </main>
+    );
+  }
+
+  if (error) {
+    return (
+      <main className="main-content moodle-assignment-container">
+        <p style={{ color: 'red' }}>Couldn't load assignment: {error}</p>
+        <button className="btn-moodle-sec" onClick={() => navigate('/my-courses')}>
+          ← Back to Courses
+        </button>
+      </main>
+    );
+  }
 
   const deadlineText = details
     ? new Date(details.deadline).toLocaleString('en-GB', {
@@ -129,9 +166,7 @@ export default function AssignmentDetailsPage({ assignment, setActivePage }) {
   return (
     <main className="main-content moodle-assignment-container">
       <div className="moodle-header">
-        <h2 className="moodle-title">{assignment.title}</h2>
-        {loading && <p>Loading assignment...</p>}
-        {error && <p style={{ color: 'red' }}>Couldn't load assignment: {error}</p>}
+        <h2 className="moodle-title">{details?.title || 'Assignment Details'}</h2>
         {details && (
           <>
             <p className="moodle-due-banner">
@@ -144,7 +179,7 @@ export default function AssignmentDetailsPage({ assignment, setActivePage }) {
         )}
       </div>
 
-      {!loading && !error && !isEditing && (
+      {!isEditing && (
         <div className="moodle-section">
           <h3>Submission status</h3>
           <table className="moodle-status-table">
@@ -224,7 +259,7 @@ export default function AssignmentDetailsPage({ assignment, setActivePage }) {
                 type="file"
                 id="fileInput"
                 style={{ display: 'none' }}
-                onChange={(e) => setPendingFile(e.target.files[0])}
+                onChange={handleFileChange}
               />
               <label htmlFor="fileInput" className="dropzone-label">
                 {pendingFile ? (
@@ -266,9 +301,9 @@ export default function AssignmentDetailsPage({ assignment, setActivePage }) {
       <button
         className="btn-moodle-sec"
         style={{ marginTop: '20px' }}
-        onClick={() => setActivePage && setActivePage('example1')}
+        onClick={() => navigate(-1)}
       >
-        ← Back to Course
+        ← Back
       </button>
     </main>
   );

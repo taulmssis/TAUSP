@@ -1,41 +1,121 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
+import { apiFetch } from '../utils/api';
 
 export default function GradebookViewC({ courseData }) {
-  const [gradeList, setGradeList] = useState([
-    { id: 1, studentName: 'Joshgun Gasimli', studentId: '2742575', midterm: '52', final: '90' },
-    { id: 2, studentName: 'Humay Harunova ', studentId: '2742542', midterm: '67', final: '98' },
-    { id: 3, studentName: 'Aytac Huseynli', studentId: '2742552', midterm: '95', final: '100' }
-  ]);
-  const [showGradeModal, setShowGradeModal] = useState(false);
-  const [selectedStudentId, setSelectedStudentId] = useState('');
-  const [examType, setExamType] = useState('midterm');
-  const [gradeValue, setGradeValue] = useState('');
+  const [assessments, setAssessments] = useState([]);
+  const [enrollments, setEnrollments] = useState([]);
+  const [scoresMap, setScoresMap] = useState({}); // { [assessmentId]: { [enrollmentId]: score } }
 
-  const handleGradeSubmit = (e) => {
-    e.preventDefault();
-    setGradeList(gradeList.map(item => {
-      if (item.studentId === selectedStudentId) {
-        return { ...item, [examType]: gradeValue };
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const [showGradeModal, setShowGradeModal] = useState(false);
+  const [selectedEnrollmentId, setSelectedEnrollmentId] = useState('');
+  const [selectedAssessmentId, setSelectedAssessmentId] = useState('');
+  const [gradeValue, setGradeValue] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+
+  const sectionId = courseData?.sectionId || courseData?.id;
+
+  const fetchData = useCallback(async () => {
+    if (!sectionId) return;
+    setLoading(true);
+    setError('');
+
+    try {
+      // 1. Fetch assessments for current section
+      const assessRes = await apiFetch(`/api/assessments/section/${sectionId}`);
+      if (!assessRes.ok) throw new Error('Failed to load course assessments');
+      const assessData = await assessRes.json();
+      setAssessments(assessData || []);
+
+      // 2. Fetch section enrollments / students
+      const enrollRes = await apiFetch(`/api/sections/${sectionId}/enrollments`);
+      if (enrollRes.ok) {
+        const enrollData = await enrollRes.json();
+        setEnrollments(Array.isArray(enrollData) ? enrollData : (enrollData?.data || []));
       }
-      return item;
-    }));
-    setShowGradeModal(false);
-    setSelectedStudentId('');
-    setGradeValue('');
-    alert('Grade saved to student profile!');
+
+      // 3. Fetch results for each assessment
+      const scores = {};
+      await Promise.all(
+        (assessData || []).map(async (assessment) => {
+          const res = await apiFetch(`/api/assessments/${assessment.id || assessment.assessmentId}/results`);
+          if (res.ok) {
+            const results = await res.json();
+            const aId = assessment.id || assessment.assessmentId;
+            scores[aId] = {};
+            (results || []).forEach((r) => {
+              scores[aId][r.enrollmentId] = r.score;
+            });
+          }
+        })
+      );
+      setScoresMap(scores);
+    } catch (err) {
+      console.error('Error fetching gradebook data:', err);
+      setError(err.message || 'Error loading gradebook data.');
+    } finally {
+      setLoading(false);
+    }
+  }, [sectionId]);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  const handleGradeSubmit = async (e) => {
+    e.preventDefault();
+    if (!selectedAssessmentId || !selectedEnrollmentId) return;
+
+    setSubmitting(true);
+    setSubmitError('');
+
+    try {
+      const res = await apiFetch(`/api/assessments/${selectedAssessmentId}/results`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          enrollmentId: Number(selectedEnrollmentId),
+          score: Number(gradeValue)
+        })
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        throw new Error(errData?.message || `Failed to submit grade (${res.status})`);
+      }
+
+      setShowGradeModal(false);
+      setSelectedEnrollmentId('');
+      setSelectedAssessmentId('');
+      setGradeValue('');
+      await fetchData();
+    } catch (err) {
+      setSubmitError(err.message || 'Failed to submit grade');
+    } finally {
+      setSubmitting(false);
+    }
   };
+
+  if (loading) return <p style={{ padding: '16px' }}>Loading gradebook...</p>;
+  if (error) return <p style={{ color: 'red', padding: '16px' }}>{error}</p>;
 
   return (
     <section>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <div>
           <h3 style={{ margin: 0 }}>Gradebook Overview</h3>
-          <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: '#666' }}>Student exam and final marks summary.</p>
+          <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: '#666' }}>Student exam and assessment marks summary.</p>
         </div>
         <button 
           className="btn-primary" 
           style={{ padding: '8px 14px', fontSize: '0.8rem', cursor: 'pointer', border: 'none' }}
-          onClick={() => setShowGradeModal(!showGradeModal)}
+          onClick={() => {
+            setShowGradeModal(!showGradeModal);
+            setSubmitError('');
+          }}
         >
           {showGradeModal ? 'Cancel' : '+ Submit / Edit Grade'}
         </button>
@@ -44,28 +124,47 @@ export default function GradebookViewC({ courseData }) {
       {showGradeModal && (
         <form onSubmit={handleGradeSubmit} style={{ background: '#f9f9f9', padding: '16px', borderRadius: '6px', marginBottom: '20px', border: '1px solid #e0e0e0' }}>
           <h4 style={{ margin: '0 0 12px 0' }}>Submit Grade to Student Record</h4>
+          
+          {submitError && <p style={{ color: 'red', fontSize: '0.85rem', marginBottom: '10px' }}>{submitError}</p>}
+
           <div style={{ display: 'flex', gap: '12px', marginBottom: '12px', flexWrap: 'wrap' }}>
             <div>
               <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', marginBottom: '4px' }}>Select Student</label>
               <select 
-                value={selectedStudentId} 
-                onChange={(e) => setSelectedStudentId(e.target.value)}
+                value={selectedEnrollmentId} 
+                onChange={(e) => setSelectedEnrollmentId(e.target.value)}
                 style={{ padding: '6px', fontSize: '0.85rem' }}
                 required
               >
                 <option value="">-- Choose Student --</option>
-                {gradeList.map(s => (
-                  <option key={s.studentId} value={s.studentId}>{s.studentName} ({s.studentId})</option>
+                {enrollments.map((enr) => (
+                  <option key={enr.id || enr.enrollmentId} value={enr.id || enr.enrollmentId}>
+                    {enr.studentName || enr.fullName || `Student ID: ${enr.studentId || enr.id}`}
+                  </option>
                 ))}
               </select>
             </div>
+
             <div>
-              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', marginBottom: '4px' }}>Assessment Type</label>
-              <select value={examType} onChange={(e) => setExamType(e.target.value)} style={{ padding: '6px', fontSize: '0.85rem' }}>
-                <option value="midterm">Midterm</option>
-                <option value="final">Final Exam</option>
+              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', marginBottom: '4px' }}>Assessment</label>
+              <select 
+                value={selectedAssessmentId} 
+                onChange={(e) => setSelectedAssessmentId(e.target.value)} 
+                style={{ padding: '6px', fontSize: '0.85rem' }}
+                required
+              >
+                <option value="">-- Select Assessment --</option>
+                {assessments.map((a) => {
+                  const aId = a.id || a.assessmentId;
+                  return (
+                    <option key={aId} value={aId}>
+                      {a.title} ({Math.round(a.weight * 100)}%)
+                    </option>
+                  );
+                })}
               </select>
             </div>
+
             <div>
               <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', marginBottom: '4px' }}>Grade (0-100)</label>
               <input 
@@ -80,8 +179,14 @@ export default function GradebookViewC({ courseData }) {
               />
             </div>
           </div>
-          <button type="submit" className="btn-primary" style={{ padding: '8px 16px', fontSize: '0.85rem', border: 'none', cursor: 'pointer', background: '#28a745', color: '#fff', borderRadius: '4px' }}>
-            Submit Grade
+
+          <button 
+            type="submit" 
+            disabled={submitting}
+            className="btn-primary" 
+            style={{ padding: '8px 16px', fontSize: '0.85rem', border: 'none', cursor: 'pointer', background: '#28a745', color: '#fff', borderRadius: '4px' }}
+          >
+            {submitting ? 'Saving...' : 'Submit Grade'}
           </button>
         </form>
       )}
@@ -89,21 +194,45 @@ export default function GradebookViewC({ courseData }) {
       <table className="enroll-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
         <thead>
           <tr style={{ background: '#f4f4f4', textAlign: 'left' }}>
-            <th style={{ padding: '10px' }}>ID</th>
+            <th style={{ padding: '10px' }}>Enrollment ID</th>
             <th style={{ padding: '10px' }}>Student Name</th>
-            <th style={{ padding: '10px' }}>Midterm</th>
-            <th style={{ padding: '10px' }}>Final</th>
+            {assessments.map((a) => (
+              <th key={a.id || a.assessmentId} style={{ padding: '10px' }}>
+                {a.title} <br />
+                <span style={{ fontSize: '0.75rem', fontWeight: 'normal', color: '#666' }}>
+                  ({Math.round(a.weight * 100)}%)
+                </span>
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
-          {gradeList.map((st) => (
-            <tr key={st.id} style={{ borderBottom: '1px solid #eee' }}>
-              <td style={{ padding: '10px' }}>{st.studentId}</td>
-              <td style={{ padding: '10px' }}>{st.studentName}</td>
-              <td style={{ padding: '10px' }}>{st.midterm !== null ? st.midterm : '-'}</td>
-              <td style={{ padding: '10px' }}>{st.final !== null ? st.final : '-'}</td>
+          {enrollments.length === 0 ? (
+            <tr>
+              <td colSpan={2 + assessments.length} style={{ padding: '16px', textAlign: 'center', color: '#666' }}>
+                No students currently enrolled in this section.
+              </td>
             </tr>
-          ))}
+          ) : (
+            enrollments.map((enr) => {
+              const enrId = enr.id || enr.enrollmentId;
+              return (
+                <tr key={enrId} style={{ borderBottom: '1px solid #eee' }}>
+                  <td style={{ padding: '10px' }}>{enr.studentId || enrId}</td>
+                  <td style={{ padding: '10px' }}>{enr.studentName || enr.fullName || 'N/A'}</td>
+                  {assessments.map((a) => {
+                    const aId = a.id || a.assessmentId;
+                    const score = scoresMap[aId]?.[enrId];
+                    return (
+                      <td style={{ padding: '10px' }} key={aId}>
+                        {score !== undefined && score !== null ? score : '-'}
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })
+          )}
         </tbody>
       </table>
     </section>

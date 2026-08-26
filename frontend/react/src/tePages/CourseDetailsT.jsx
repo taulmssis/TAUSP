@@ -16,6 +16,13 @@ export default function CourseDetailsT({ courseData, onBack }) {
     semester: 'Fall 2026',
   };
 
+  // Safe field extractions for casing compatibility across backend endpoints
+  const courseCode = course.code || course.courseCode || course.CourseCode;
+  const courseName = course.name || course.courseName || course.CourseName;
+  const department = course.department || course.departmentName || course.DepartmentName || 'Department';
+  const semester = course.semester || course.semesterName || course.SemesterName || 'Fall 2026';
+  const sectionId = course.id || course.ID || course.sectionId || course.SectionID;
+
   return (
     <div
       style={{
@@ -57,7 +64,7 @@ export default function CourseDetailsT({ courseData, onBack }) {
               margin: 0
             }}
           >
-            {course.code}: {course.name}
+            {courseCode}: {courseName}
           </h1>
 
           <p
@@ -67,7 +74,7 @@ export default function CourseDetailsT({ courseData, onBack }) {
               margin: '4px 0 0 0'
             }}
           >
-            {course.department} | {course.semester}
+            {department} | {semester}
           </p>
         </div>
       </div>
@@ -97,13 +104,13 @@ export default function CourseDetailsT({ courseData, onBack }) {
             border: '1px solid #e0e0e0'
           }}
         >
-          {activeSection === 'submissions' && <SubmissionsView sectionId={course.id} />}
+          {activeSection === 'submissions' && <SubmissionsView sectionId={sectionId} />}
 
-          {activeSection === 'grades' && <GradebookView sectionId={course.id} />}
+          {activeSection === 'grades' && <GradebookView sectionId={sectionId} courseData={course} />}
 
-          {activeSection === 'materials' && <MaterialsView />}
+          {activeSection === 'materials' && <MaterialsView courseData={course} sectionId={sectionId} />}
 
-          {activeSection === 'students' && <StudentsView sectionId={course.id} />}
+          {activeSection === 'students' && <StudentsView sectionId={sectionId} courseData={course} />}
         </main>
 
       </div>

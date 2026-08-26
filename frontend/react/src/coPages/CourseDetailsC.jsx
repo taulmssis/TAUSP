@@ -13,6 +13,13 @@ export default function CourseDetailsC({ courseData, onBack, activeSection }) {
     semester: 'Fall 2026',
   };
 
+  // Safe field extractions for casing compatibility
+  const courseCode = course.code || course.courseCode || course.CourseCode;
+  const courseName = course.name || course.courseName || course.CourseName;
+  const department = course.department || course.departmentName || course.DepartmentName || 'Department';
+  const semester = course.semester || course.semesterName || course.SemesterName || 'Fall 2026';
+  const sectionId = course.id || course.ID || course.sectionId || course.SectionID;
+
   return (
     <div
       style={{
@@ -54,7 +61,7 @@ export default function CourseDetailsC({ courseData, onBack, activeSection }) {
               margin: 0
             }}
           >
-            {course.code}: {course.name}
+            {courseCode}: {courseName}
           </h1>
 
           <p
@@ -64,7 +71,7 @@ export default function CourseDetailsC({ courseData, onBack, activeSection }) {
               margin: '4px 0 0 0'
             }}
           >
-            {course.department} | {course.semester}
+            {department} | {semester}
           </p>
         </div>
       </div>
@@ -88,13 +95,13 @@ export default function CourseDetailsC({ courseData, onBack, activeSection }) {
             border: '1px solid #e0e0e0'
           }}
         >
-          {activeSection === 'submissionsC' && <SubmissionsViewC sectionId={course.id} />}
+          {activeSection === 'submissionsC' && <SubmissionsViewC sectionId={sectionId} />}
 
           {activeSection === 'gradesC' && <GradebookViewC courseData={course}/>}
 
-          {activeSection === 'materialsC' && <MaterialsViewC />}
+          {activeSection === 'materialsC' && <MaterialsViewC courseData={course} />}
 
-          {activeSection === 'studentsC' && <StudentsViewC />}
+          {activeSection === 'studentsC' && <StudentsViewC courseData={course} />}
         </main>
 
       </div>

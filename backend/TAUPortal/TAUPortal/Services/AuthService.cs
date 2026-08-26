@@ -237,13 +237,46 @@ namespace TAUPortal.Services
                 token.RevokedAt = DateTime.UtcNow;
         }
 
+        // Revokes just the rotation lineage the reused token belongs to: walks
+        // forward along ReplacedByTokenID from the presented token to whatever
+        // token is currently active at the end of that chain, and revokes it.
+        // Narrower than RevokeAllRefreshTokensAsync — it doesn't touch sessions
+        // from unrelated logins that never touched this chain.
+        private async Task RevokeRefreshTokenFamilyAsync(
+            int startTokenId,
+            CancellationToken cancellationToken = default)
+        {
+            var now = DateTime.UtcNow;
+            var visited = new HashSet<int>();
+            int? currentId = startTokenId;
+
+            while (currentId.HasValue && visited.Add(currentId.Value))
+            {
+                var token = await _context.RefreshTokens
+                    .FirstOrDefaultAsync(rt => rt.ID == currentId.Value, cancellationToken);
+
+                if (token == null)
+                    break;
+
+                if (token.RevokedAt == null)
+                    token.RevokedAt = now;
+
+                currentId = token.ReplacedByTokenID;
+            }
+
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+
         public async Task<ServiceResult<LoginResponseDto>> RefreshAsync(
             string refreshToken,
             CancellationToken cancellationToken = default)
         {
             var tokenHash = HashRefreshToken(refreshToken);
 
+            var now = DateTime.UtcNow;
+
             var storedToken = await _context.RefreshTokens
+                .AsNoTracking()
                 .Include(rt => rt.User)
                 .ThenInclude(u => u.Role)
                 .FirstOrDefaultAsync(
@@ -258,18 +291,27 @@ namespace TAUPortal.Services
                     "Invalid refresh token.",
                     _httpContextAccessor.GetIpAddress(),
                     cancellationToken);
-            return Fail<LoginResponseDto>(ErrorType.Unauthorized, "Invalid refresh token.");
+                return Fail<LoginResponseDto>(ErrorType.Unauthorized, "Invalid refresh token.");
             }
             if (storedToken.RevokedAt != null)
             {
                 await _auditLogService.LogAsync(
                     AuditEventType.RefreshTokenReuseDetected,
                     storedToken.UserID,
-                    "A revoked refresh token was reused. All refresh tokens were revoked.",
+                    "A previously rotated refresh token was reused.",
                     _httpContextAccessor.GetIpAddress(),
                     cancellationToken);
 
-                await RevokeAllRefreshTokensAsync(storedToken.UserID, cancellationToken);
+                // Only escalate to revoking the lineage when we know this
+                // token was already rotated forward — that's the reliable
+                // signal for actual theft/replay. A token revoked for an
+                // unrelated reason (logout, password change) still gets
+                // logged above, but isn't treated as an attack.
+                if (storedToken.ReplacedByTokenID != null)
+                {
+                    await RevokeRefreshTokenFamilyAsync(storedToken.ID, cancellationToken);
+                }
+
                 return Fail<LoginResponseDto>(ErrorType.Unauthorized, "Refresh token has been revoked.");
             }
 
@@ -298,61 +340,166 @@ namespace TAUPortal.Services
                 return Fail<LoginResponseDto>(ErrorType.Unauthorized, "User account is inactive.");
             }
 
-            var user = storedToken.User;
+            await using var transaction =
+                    await _context.Database.BeginTransactionAsync(cancellationToken);
 
-            var claims = new List<Claim>
+            // This try/catch governs ONLY the refresh-token transaction itself.
+            // Audit logging is deliberately kept out of it: a log call is an
+            // unrelated DB write, and if one were to throw from in here, the
+            // catch below would attempt an invalid RollbackAsync on a
+            // transaction that had already been committed (success path) or
+            // already rolled back (race-loser path). Outcome data is captured
+            // in these locals and everything log/response related happens
+            // after the try/catch instead.
+            bool raceLost;
+            User? user = null;
+            string? accessTokenString = null;
+            DateTime expiresAt = default;
+            string? newRefreshToken = null;
+
+            try
             {
-                new Claim(ClaimTypes.NameIdentifier, user.ID.ToString()),
-                new Claim(JwtRegisteredClaimNames.Name, user.Username),
-                new Claim(ClaimTypes.Role, user.Role.RoleName.ToString()),
-                new Claim("PersonID", user.PersonID.ToString())
-            };
+                var affectedRows = await _context.RefreshTokens
+                    .Where(rt =>
+                        rt.ID == storedToken.ID &&
+                        rt.RevokedAt == null &&
+                        rt.ExpiresAt > now)
+                    .ExecuteUpdateAsync(
+                        setters => setters
+                            .SetProperty(rt => rt.RevokedAt, now)
+                            .SetProperty(rt => rt.LastUsedAt, now),
+                        cancellationToken);
 
-            var key = new SymmetricSecurityKey(
-                Encoding.UTF8.GetBytes(_jwtSettings.Key));
+                raceLost = affectedRows != 1;
 
-            var credentials = new SigningCredentials(
-                key,
-                SecurityAlgorithms.HmacSha256);
+                if (raceLost)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                }
+                else
+                {
+                    user = storedToken.User;
+                    var claims = new List<Claim>
+                        {
+                        new Claim(
+                            ClaimTypes.NameIdentifier,
+                            user.ID.ToString()),
+                        new Claim(
+                            JwtRegisteredClaimNames.Name,
+                            user.Username),
+                        new Claim(
+                            ClaimTypes.Role,
+                            user.Role.RoleName.ToString()),
+                        new Claim(
+                            "PersonID",
+                            user.PersonID.ToString())
+                        };
 
-            var expiresAt = DateTime.UtcNow.AddMinutes(
-                _jwtSettings.ExpirationMinutes);
+                    var key = new SymmetricSecurityKey(
+                        Encoding.UTF8.GetBytes(_jwtSettings.Key));
 
-            var accessToken = new JwtSecurityToken(
-                issuer: _jwtSettings.Issuer,
-                audience: _jwtSettings.Audience,
-                claims: claims,
-                expires: expiresAt,
-                signingCredentials: credentials);
+                    var credentials = new SigningCredentials(
+                        key,
+                        SecurityAlgorithms.HmacSha256);
 
-            var accessTokenString =
-                new JwtSecurityTokenHandler().WriteToken(accessToken);
+                    expiresAt = DateTime.UtcNow.AddMinutes(
+                        _jwtSettings.ExpirationMinutes);
 
-            //Rotate refresh token
+                    var accessToken = new JwtSecurityToken(
+                        issuer: _jwtSettings.Issuer,
+                        audience: _jwtSettings.Audience,
+                        claims: claims,
+                        expires: expiresAt,
+                        signingCredentials: credentials);
 
-            var newRefreshToken = GenerateRefreshToken();
-            var newRefreshTokenHash = HashRefreshToken(newRefreshToken);
+                    accessTokenString =
+                        new JwtSecurityTokenHandler()
+                            .WriteToken(accessToken);
 
-            var newStoredToken = new RefreshToken
+                    // -------------------------------
+                    // Generate replacement refresh token
+                    // -------------------------------
+
+                    newRefreshToken = GenerateRefreshToken();
+                    var newRefreshTokenHash =
+                        HashRefreshToken(newRefreshToken);
+
+                    var newStoredToken = new RefreshToken
+                    {
+                        UserID = user.ID,
+                        TokenHash = newRefreshTokenHash,
+                        CreatedAt = now,
+                        ExpiresAt = now.AddDays(1),
+                        LastUsedAt = now
+                    };
+
+                    _context.RefreshTokens.Add(newStoredToken);
+
+                    // Gives newStoredToken.ID its database-generated value.
+                    await _context.SaveChangesAsync(cancellationToken);
+
+                    // Link old token -> new token.
+                    var linkedRows = await _context.RefreshTokens
+                        .Where(rt => rt.ID == storedToken.ID)
+                        .ExecuteUpdateAsync(
+                            setters => setters
+                                .SetProperty(
+                                    rt => rt.ReplacedByTokenID,
+                                    newStoredToken.ID),
+                            cancellationToken);
+
+                    if (linkedRows != 1)
+                    {
+                        throw new InvalidOperationException(
+                            "Failed to link replacement refresh token.");
+                    }
+
+                    await transaction.CommitAsync(cancellationToken);
+                }
+            }
+            catch
             {
-                UserID = user.ID,
-                TokenHash = newRefreshTokenHash,
-                CreatedAt = DateTime.UtcNow,
-                ExpiresAt = DateTime.UtcNow.AddDays(1),
-                LastUsedAt = DateTime.UtcNow
-            };
+                await transaction.RollbackAsync(cancellationToken);
+                throw;
+            }
 
-            storedToken.RevokedAt = DateTime.UtcNow;
-            storedToken.LastUsedAt = DateTime.UtcNow;
-            storedToken.ReplacedByToken = newStoredToken;
+            // ---- Everything below runs outside the transaction's try/catch ----
 
-            _context.RefreshTokens.Add(newStoredToken);
+            if (raceLost)
+            {
+                // The CAS lost the race. Find out what actually happened to
+                // the row so a genuine rotation-reuse (this token already
+                // rotated forward — by us or by a concurrent request that
+                // beat us to it) is told apart from an unrelated revoke
+                // (logout/password change landing at the same moment) or the
+                // token simply expiring between our initial read and this
+                // update. Deliberately audit-only here, no family revoke:
+                // whichever request wins this race is a coin flip, so
+                // treating the loser as proof of an attack and killing the
+                // winner's brand-new token would also punish an ordinary
+                // duplicate/double-submit.
+                var currentState = await _context.RefreshTokens
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(rt => rt.ID == storedToken.ID, cancellationToken);
 
-            await _context.SaveChangesAsync(cancellationToken);
+                if (currentState?.RevokedAt != null)
+                {
+                    await _auditLogService.LogAsync(
+                        AuditEventType.RefreshTokenReuseDetected,
+                        storedToken.UserID,
+                        "A refresh token was reused concurrently with another request.",
+                        _httpContextAccessor.GetIpAddress(),
+                        cancellationToken);
+                }
+
+                return Fail<LoginResponseDto>(
+                    ErrorType.Unauthorized,
+                    "Refresh token has already been used or revoked.");
+            }
 
             await _auditLogService.LogAsync(
                 AuditEventType.RefreshTokenRevoked,
-                user.ID,
+                user!.ID,
                 "Previous refresh token revoked during rotation.",
                 _httpContextAccessor.GetIpAddress(),
                 cancellationToken);
@@ -368,10 +515,10 @@ namespace TAUPortal.Services
             {
                 Success = true,
                 Data = new LoginResponseDto(
-                    accessTokenString,
+                    accessTokenString!,
                     expiresAt,
                     user.Role.RoleName.ToString(),
-                    newRefreshToken)
+                    newRefreshToken!)
             };
         }
 

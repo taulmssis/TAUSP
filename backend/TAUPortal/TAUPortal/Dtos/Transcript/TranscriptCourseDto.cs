@@ -6,6 +6,6 @@ namespace TAUPortal.Dtos.Transcript
         decimal TAUCredits,
         decimal ECTSCredits,
         string LetterGrade,
-        decimal GradePoint
+        decimal? GradePoint
     );
 }

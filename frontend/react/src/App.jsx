@@ -113,7 +113,7 @@ export default function App() {
     localStorage.setItem('userRole', normalizedRole);
   };
 
-  const handleSetActivePage = (pageName) => {
+  const handleSetActivePage = (pageName, params = {}) => {
     switch (pageName) {
       case 'login': navigate('/login'); break;
       case 'ForgotPass': navigate('/forgot-password'); break;
@@ -128,7 +128,15 @@ export default function App() {
       case 'Notifications': navigate('/notifications'); break;
       case 'Calendar': navigate('/calendar'); break;
       case 'example1': navigate('/example1'); break;
-      case 'assignment-details': navigate('/assignment-details'); break;
+      
+      // Dynamic Assignment Details route handling
+      case 'assignment-details':
+        if (params.enrollmentId && params.assignmentId) {
+          navigate(`/courses/${params.enrollmentId}/assignments/${params.assignmentId}`);
+        } else {
+          navigate('/my-courses');
+        }
+        break;
       
       // Teacher Pages
       case 'MyCoursesT': navigate('/teacher/my-courses'); break;
@@ -346,12 +354,13 @@ export default function App() {
                       </ProtectedRoute>
                     }
                   />
+
+                  {/* Dynamic Frontend Route for Assignment Details */}
                   <Route
-                    path="assignment-details"
+                    path="courses/:enrollmentId/assignments/:assignmentId"
                     element={
                       <ProtectedRoute allowedRoles={['student']} userRole={userRole}>
                         <AssignmentDetailsPage
-                          assignment={selectedAssignment}
                           setActivePage={handleSetActivePage}
                         />
                       </ProtectedRoute>
