@@ -27,50 +27,76 @@ namespace TAUPortal.Services
             _fileStorageService = fileStorageService;
         }
 
-        private static readonly System.Linq.Expressions.Expression<Func<Assignment, AssignmentDetailsDto>> ProjectToDto =
-            a => new AssignmentDetailsDto(
-                a.ID,
-                a.ID,
-                a.Assessment.SectionID,
-                a.Assessment.Title,
-                a.Description,
-                a.CreatedAt,
-                a.Deadline,
-                a.AllowLateSubmission,
-                a.AllowResubmission,
-                a.Materials
-                    .Select(m => new AssignmentMaterialDto(m.ID, m.Title, m.FileURL, m.UploadedAt))
-                    .ToList()
-            );
+        private static AssignmentDetailsDto ToDto(Assignment a) => new(
+            a.ID,
+            a.ID,
+            a.Assessment.SectionID,
+            a.Assessment.Title,
+            a.Description,
+            a.CreatedAt,
+            a.Deadline,
+            a.AllowLateSubmission,
+            a.AllowResubmission,
+            a.Materials
+                .Select(m => new AssignmentMaterialDto(
+                    m.ID,
+                    m.Title,
+                    $"/api/assignments/{a.ID}/materials/{m.ID}/file",
+                    m.UploadedAt))
+                .ToList()
+        );
 
         public async Task<List<AssignmentDetailsDto>> GetAssignmentsAsync(CancellationToken cancellationToken = default)
         {
-            return await _context.Assignments
+            var assignments = await _context.Assignments
                 .AsNoTracking()
-                .Select(ProjectToDto)
+                .Include(a => a.Assessment)
+                .Include(a => a.Materials)
                 .ToListAsync(cancellationToken);
+
+            return assignments.Select(ToDto).ToList();
         }
 
-        public async Task<ServiceResult<AssignmentDetailsDto>> GetAssignmentByIdAsync(int assignmentId, CancellationToken cancellationToken = default)
+        public async Task<ServiceResult<AssignmentDetailsDto>> GetAssignmentByIdAsync(
+            int assignmentId,
+            CallerContext caller,
+            CancellationToken cancellationToken = default)
         {
             var assignment = await _context.Assignments
                 .AsNoTracking()
-                .Where(a => a.ID == assignmentId)
-                .Select(ProjectToDto)
-                .FirstOrDefaultAsync(cancellationToken);
+                .Include(a => a.Assessment)
+                .Include(a => a.Materials)
+                .FirstOrDefaultAsync(a => a.ID == assignmentId, cancellationToken);
 
             if (assignment == null)
                 return Fail(ErrorType.NotFound, "Assignment not found.");
 
-            return new ServiceResult<AssignmentDetailsDto> { Success = true, Data = assignment };
+            // Admin, section staff, or a student enrolled in this assignment's section.
+            var authorized = caller.IsAdmin ||
+                await AccessGuard.IsSectionStaffAsync(_context, caller.PersonId, assignment.Assessment.SectionID, cancellationToken) ||
+                await AccessGuard.IsEnrolledInSectionAsync(_context, caller.PersonId, assignment.Assessment.SectionID, cancellationToken);
+
+            if (!authorized)
+                return Fail(ErrorType.Forbidden, "You do not have access to this assignment.");
+
+            return new ServiceResult<AssignmentDetailsDto> { Success = true, Data = ToDto(assignment) };
         }
 
-        public async Task<ServiceResult<AssignmentDetailsDto>> CreateAssignmentAsync(AssignmentCreateDto request, CancellationToken cancellationToken = default)
+        public async Task<ServiceResult<AssignmentDetailsDto>> CreateAssignmentAsync(
+            AssignmentCreateDto request,
+            CallerContext caller,
+            CancellationToken cancellationToken = default)
         {
             var assessment = await _context.Assessments
                 .FirstOrDefaultAsync(a => a.ID == request.AssessmentId, cancellationToken);
             if (assessment == null)
                 return Fail(ErrorType.NotFound, "Assessment not found.");
+
+            var authorized = caller.IsAdmin ||
+                await AccessGuard.IsSectionStaffAsync(_context, caller.PersonId, assessment.SectionID, cancellationToken);
+
+            if (!authorized)
+                return Fail(ErrorType.Forbidden, "You are not assigned to the section this assessment belongs to.");
 
             var existingAssignment = await _context.Assignments
                 .FirstOrDefaultAsync(a => a.ID == request.AssessmentId, cancellationToken);
@@ -107,14 +133,26 @@ namespace TAUPortal.Services
                 _httpContextAccessor.GetIpAddress(),
                 cancellationToken);
 
-            return await GetAssignmentByIdAsync(assignment.ID, cancellationToken);
+            return await GetAssignmentByIdAsync(assignment.ID, caller, cancellationToken);
         }
 
-        public async Task<ServiceResult<AssignmentDetailsDto>> UpdateAssignmentAsync(int assignmentId, AssignmentUpdateDto request, CancellationToken cancellationToken = default)
+        public async Task<ServiceResult<AssignmentDetailsDto>> UpdateAssignmentAsync(
+            int assignmentId,
+            AssignmentUpdateDto request,
+            CallerContext caller,
+            CancellationToken cancellationToken = default)
         {
-            var assignment = await _context.Assignments.FirstOrDefaultAsync(a => a.ID == assignmentId, cancellationToken);
+            var assignment = await _context.Assignments
+                .Include(a => a.Assessment)
+                .FirstOrDefaultAsync(a => a.ID == assignmentId, cancellationToken);
             if (assignment == null)
                 return Fail(ErrorType.NotFound, "Assignment not found.");
+
+            var authorized = caller.IsAdmin ||
+                await AccessGuard.IsSectionStaffAsync(_context, caller.PersonId, assignment.Assessment.SectionID, cancellationToken);
+
+            if (!authorized)
+                return Fail(ErrorType.Forbidden, "You are not assigned to the section this assignment belongs to.");
 
             if (request.Description != null)
                 assignment.Description = request.Description;
@@ -148,22 +186,30 @@ namespace TAUPortal.Services
                 _httpContextAccessor.GetIpAddress(),
                 cancellationToken);
 
-            return await GetAssignmentByIdAsync(assignment.ID, cancellationToken);
+            return await GetAssignmentByIdAsync(assignment.ID, caller, cancellationToken);
         }
 
-        public async Task<ServiceResult<AssignmentDetailsDto>> DeleteAssignmentAsync(int assignmentId, CancellationToken cancellationToken = default)
+        public async Task<ServiceResult<AssignmentDetailsDto>> DeleteAssignmentAsync(
+            int assignmentId,
+            CallerContext caller,
+            CancellationToken cancellationToken = default)
         {
             var assignment = await _context.Assignments
-                .AsNoTracking()
-                .Where(a => a.ID == assignmentId)
-                .Select(ProjectToDto)
-                .FirstOrDefaultAsync(cancellationToken);
+                .Include(a => a.Assessment)
+                .Include(a => a.Materials)
+                .FirstOrDefaultAsync(a => a.ID == assignmentId, cancellationToken);
 
             if (assignment == null)
                 return Fail(ErrorType.NotFound, "Assignment not found.");
 
-            var entity = await _context.Assignments.FirstAsync(a => a.ID == assignmentId, cancellationToken);
-            _context.Assignments.Remove(entity);
+            var authorized = caller.IsAdmin ||
+                await AccessGuard.IsSectionStaffAsync(_context, caller.PersonId, assignment.Assessment.SectionID, cancellationToken);
+
+            if (!authorized)
+                return Fail(ErrorType.Forbidden, "You are not assigned to the section this assignment belongs to.");
+
+            var dto = ToDto(assignment);
+            _context.Assignments.Remove(assignment);
 
             try
             {
@@ -181,7 +227,7 @@ namespace TAUPortal.Services
                 _httpContextAccessor.GetIpAddress(),
                 cancellationToken);
 
-            return new ServiceResult<AssignmentDetailsDto> { Success = true, Data = assignment };
+            return new ServiceResult<AssignmentDetailsDto> { Success = true, Data = dto };
         }
 
         public async Task<ServiceResult<AssignmentMaterialDto>> UploadMaterialAsync(
@@ -210,13 +256,17 @@ namespace TAUPortal.Services
             }
 
             var folder = $"materials/{assignmentId}";
-            var fileUrl = await _fileStorageService.SaveFileAsync(request.File, folder);
+            var saveResult = await _fileStorageService.SaveFileAsync(request.File, folder);
+            if (!saveResult.Success)
+            {
+                return Fail<AssignmentMaterialDto>(saveResult.ErrorType, saveResult.ErrorMessage!);
+            }
 
             var material = new AssignmentMaterial
             {
                 AssignmentID = assignmentId,
                 Title = request.Title ?? request.File.FileName,
-                FileURL = fileUrl,
+                FileURL = saveResult.Data!,
                 UploadedAt = DateTime.UtcNow
             };
 
@@ -241,7 +291,7 @@ namespace TAUPortal.Services
             return new ServiceResult<AssignmentMaterialDto>
             {
                 Success = true,
-                Data = new AssignmentMaterialDto(material.ID, material.Title, material.FileURL, material.UploadedAt)
+                Data = new AssignmentMaterialDto(material.ID, material.Title, $"/api/assignments/{assignmentId}/materials/{material.ID}/file", material.UploadedAt)
             };
         }
 
@@ -275,7 +325,7 @@ namespace TAUPortal.Services
                 return Fail<AssignmentMaterialDto>(ErrorType.NotFound, "Material not found.");
             }
 
-            var dto = new AssignmentMaterialDto(material.ID, material.Title, material.FileURL, material.UploadedAt);
+            var dto = new AssignmentMaterialDto(material.ID, material.Title, $"/api/assignments/{assignmentId}/materials/{material.ID}/file", material.UploadedAt);
 
             _context.AssignmentMaterials.Remove(material);
 
@@ -296,6 +346,49 @@ namespace TAUPortal.Services
                 cancellationToken);
 
             return new ServiceResult<AssignmentMaterialDto> { Success = true, Data = dto };
+        }
+
+        public async Task<ServiceResult<FileDownloadResult>> GetMaterialFileAsync(
+            int assignmentId,
+            int materialId,
+            CallerContext caller,
+            CancellationToken cancellationToken = default)
+        {
+            var sectionId = await AccessGuard.GetAssignmentSectionIdAsync(_context, assignmentId, cancellationToken);
+            if (sectionId is null)
+            {
+                return Fail<FileDownloadResult>(ErrorType.NotFound, "Assignment not found.");
+            }
+
+            var authorized = caller.IsAdmin ||
+                await AccessGuard.IsSectionStaffAsync(_context, caller.PersonId, sectionId.Value, cancellationToken) ||
+                await AccessGuard.IsEnrolledInSectionAsync(_context, caller.PersonId, sectionId.Value, cancellationToken);
+
+            if (!authorized)
+            {
+                return Fail<FileDownloadResult>(ErrorType.Forbidden, "You do not have access to this assignment's materials.");
+            }
+
+            var material = await _context.AssignmentMaterials
+                .AsNoTracking()
+                .FirstOrDefaultAsync(m => m.ID == materialId && m.AssignmentID == assignmentId, cancellationToken);
+
+            if (material is null)
+            {
+                return Fail<FileDownloadResult>(ErrorType.NotFound, "Material not found.");
+            }
+
+            var physicalPath = _fileStorageService.ResolvePhysicalPath(material.FileURL);
+            if (!File.Exists(physicalPath))
+            {
+                return Fail<FileDownloadResult>(ErrorType.NotFound, "The stored file could not be found.");
+            }
+
+            return new ServiceResult<FileDownloadResult>
+            {
+                Success = true,
+                Data = new FileDownloadResult(physicalPath, material.Title ?? Path.GetFileName(physicalPath))
+            };
         }
 
         private static ServiceResult<AssignmentDetailsDto> Fail(ErrorType errorType, string message)

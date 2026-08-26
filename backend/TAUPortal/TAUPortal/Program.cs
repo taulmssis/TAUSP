@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using System.Security.Claims;
 using System.Text;
@@ -236,14 +235,9 @@ app.UseHttpsRedirection();
 
 app.UseCors("Frontend");
 
-Console.WriteLine($"[DEBUG] BasePath = '{app.Configuration["FileStorage:BasePath"]}'");
-
-app.UseStaticFiles(new StaticFileOptions
-{
-    FileProvider = new PhysicalFileProvider(
-        app.Configuration["FileStorage:BasePath"]!),
-    RequestPath = app.Configuration["FileStorage:BaseUrl"]
-});
+// Submission/material files are no longer served through this unauthenticated static
+// route - see the authenticated download endpoints on AssignmentsController and
+// SubmissionsController, which check per-resource ownership before streaming a file.
 
 app.UseAuthentication();
 

@@ -71,5 +71,15 @@ namespace TAUPortal.Services
                 .Where(a => a.ID == assignmentId)
                 .Select(a => (int?)a.Assessment.SectionID)
                 .FirstOrDefaultAsync(cancellationToken);
+
+        public static Task<bool> IsDepartmentHeadAsync(
+            TAUPortalDbContext db,
+            int personId,
+            int departmentId,
+            CancellationToken cancellationToken = default)
+            => db.Departments
+                .AnyAsync(d => d.ID == departmentId &&
+                               d.DepartmentHead != null &&
+                               d.DepartmentHead.PersonID == personId, cancellationToken);
     }
 }

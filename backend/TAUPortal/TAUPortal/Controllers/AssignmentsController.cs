@@ -24,7 +24,11 @@ namespace TAUPortal.Controllers
         [HttpGet("{id}")]
         public async Task<IActionResult> GetAssignmentById(int id, CancellationToken cancellationToken)
         {
-            var result = await _assignmentService.GetAssignmentByIdAsync(id, cancellationToken);
+            var caller = this.GetCaller();
+            if (caller == null)
+                return Unauthorized();
+
+            var result = await _assignmentService.GetAssignmentByIdAsync(id, caller, cancellationToken);
             if (!result.Success)
                 return this.ToActionResult(result);
 
@@ -36,7 +40,11 @@ namespace TAUPortal.Controllers
         [HttpPost]
         public async Task<IActionResult> CreateAssignment(AssignmentCreateDto request, CancellationToken cancellationToken)
         {
-            var result = await _assignmentService.CreateAssignmentAsync(request, cancellationToken);
+            var caller = this.GetCaller();
+            if (caller == null)
+                return Unauthorized();
+
+            var result = await _assignmentService.CreateAssignmentAsync(request, caller, cancellationToken);
             if (!result.Success)
                 return this.ToActionResult(result);
 
@@ -48,7 +56,11 @@ namespace TAUPortal.Controllers
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateAssignment(int id, AssignmentUpdateDto request, CancellationToken cancellationToken)
         {
-            var result = await _assignmentService.UpdateAssignmentAsync(id, request, cancellationToken);
+            var caller = this.GetCaller();
+            if (caller == null)
+                return Unauthorized();
+
+            var result = await _assignmentService.UpdateAssignmentAsync(id, request, caller, cancellationToken);
             if (!result.Success)
                 return this.ToActionResult(result);
 
@@ -60,7 +72,11 @@ namespace TAUPortal.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteAssignment(int id, CancellationToken cancellationToken)
         {
-            var result = await _assignmentService.DeleteAssignmentAsync(id, cancellationToken);
+            var caller = this.GetCaller();
+            if (caller == null)
+                return Unauthorized();
+
+            var result = await _assignmentService.DeleteAssignmentAsync(id, caller, cancellationToken);
             if (!result.Success)
                 return this.ToActionResult(result);
 
@@ -97,6 +113,22 @@ namespace TAUPortal.Controllers
                 return this.ToActionResult(result);
 
             return Ok(result.Data);
+        }
+
+        // GET: api/assignments/{id}/materials/{materialId}/file
+        [Authorize(Roles = "Student, Instructor, DepartmentHead, Admin")]
+        [HttpGet("{id}/materials/{materialId}/file")]
+        public async Task<IActionResult> DownloadMaterial(int id, int materialId, CancellationToken cancellationToken)
+        {
+            var caller = this.GetCaller();
+            if (caller == null)
+                return Unauthorized();
+
+            var result = await _assignmentService.GetMaterialFileAsync(id, materialId, caller, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return PhysicalFile(result.Data!.PhysicalPath, "application/octet-stream", result.Data.DownloadName, enableRangeProcessing: true);
         }
     }
 }
