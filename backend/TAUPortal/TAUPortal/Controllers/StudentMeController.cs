@@ -79,10 +79,6 @@ namespace TAUPortal.Controllers
             return Ok(result.Data);
         }
 
-        // "enrollment" and "dashboard/courses" intentionally return the same data: the first
-        // name matches how the enrollment/registration UI thinks of this list, the second
-        // matches the dashboard UI. Both stay as routes so neither caller has to change, but
-        // they now share one implementation instead of two copies of the same code.
         [HttpGet("enrollment")]
         public Task<IActionResult> GetMyEnrollment(CancellationToken ct) => GetMyEnrollmentsAsync(ct);
 

@@ -592,9 +592,6 @@ namespace TAUPortal.Migrations
                     b.Property<int>("CourseID")
                         .HasColumnType("integer");
 
-                    b.Property<int?>("InstructorID")
-                        .HasColumnType("integer");
-
                     b.Property<string>("SectionCode")
                         .IsRequired()
                         .HasMaxLength(10)
@@ -604,8 +601,6 @@ namespace TAUPortal.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("ID");
-
-                    b.HasIndex("InstructorID");
 
                     b.HasIndex("SemesterID");
 
@@ -1188,10 +1183,6 @@ namespace TAUPortal.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("TAUPortal.Models.Tables.Instructor", null)
-                        .WithMany("Sections")
-                        .HasForeignKey("InstructorID");
-
                     b.HasOne("TAUPortal.Models.Tables.Semester", "Semester")
                         .WithMany("Sections")
                         .HasForeignKey("SemesterID")
@@ -1369,11 +1360,6 @@ namespace TAUPortal.Migrations
             modelBuilder.Entity("TAUPortal.Models.Tables.Faculty", b =>
                 {
                     b.Navigation("Departments");
-                });
-
-            modelBuilder.Entity("TAUPortal.Models.Tables.Instructor", b =>
-                {
-                    b.Navigation("Sections");
                 });
 
             modelBuilder.Entity("TAUPortal.Models.Tables.Person", b =>

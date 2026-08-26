@@ -29,11 +29,14 @@ export default function DashboardPage({ setActivePage, setSelectedCourse }) {
 
     const fetchCourses = async () => {
       try {
-        const res = await apiFetch('/api/courses', { method: 'GET' });
+        // Updated to student-specific enrollment endpoint
+        const res = await apiFetch('/api/students/me/dashboard/courses', { method: 'GET' });
         if (!res.ok) throw new Error(`Status: ${res.status}`);
         const data = await res.json();
+        
         if (!cancelled) {
-          setCourses(data);
+          const courseList = Array.isArray(data) ? data : data.courses || [];
+          setCourses(courseList);
         }
       } catch (err) {
         if (!cancelled) {
@@ -66,27 +69,33 @@ export default function DashboardPage({ setActivePage, setSelectedCourse }) {
             {courses.length === 0 ? (
               <p className="muted-text">No courses found.</p>
             ) : (
-              courses.map((course, index) => (
-                <CourseCard
-                  key={course.enrollmentId || index}
-                  title={course.courseName}
-                  code={course.sectionCode}
-                  color={index % 2 === 0 ? 'gray' : 'purple'}
-                  onClick={() => {
-                    if (setSelectedCourse) {
-                      setSelectedCourse({
-                        enrollmentId: course.enrollmentId,
-                        sectionId: course.sectionID,
-                        courseName: course.courseName,
-                        sectionCode: course.sectionCode,
-                      });
-                    }
-                    if (setActivePage) {
-                      setActivePage('example1');
-                    }
-                  }}
-                />
-              ))
+              courses.map((course, index) => {
+                const sectionIdVal = course.sectionId || course.sectionID;
+                const courseNameVal = course.courseName || course.title;
+                const sectionCodeVal = course.sectionCode || course.code;
+
+                return (
+                  <CourseCard
+                    key={course.enrollmentId || index}
+                    title={courseNameVal}
+                    code={sectionCodeVal}
+                    color={index % 2 === 0 ? 'gray' : 'purple'}
+                    onClick={() => {
+                      if (setSelectedCourse) {
+                        setSelectedCourse({
+                          enrollmentId: course.enrollmentId,
+                          sectionId: sectionIdVal,
+                          courseName: courseNameVal,
+                          sectionCode: sectionCodeVal,
+                        });
+                      }
+                      if (setActivePage) {
+                        setActivePage('example1');
+                      }
+                    }}
+                  />
+                );
+              })
             )}
           </div>
         )}

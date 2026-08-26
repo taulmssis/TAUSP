@@ -1,125 +1,75 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { apiFetch } from '../../utils/api';
 
-export default function SubmissionsView() {
-  const [submissions, setSubmissions] = useState([
-    {
-      id: 101,
-      studentName: 'Joshgun Gasimli',
-      submissionDate: 'Nov 19, 2026',
-      fileName: 'frontend.pdf',
-      grade: '',
-      feedback: '',
-      isSaved: false
-    },
-    {
-      id: 102,
-      studentName: 'Humay Harunova',
-      submissionDate: 'Nov 20, 2026',
-      fileName: 'frontend.zip',
-      grade: '95',
-      feedback: '',
-      isSaved: true
-    }
-  ]);
+export default function SubmissionsView({ sectionId }) {
+  const [assignments, setAssignments] = useState([]);
+  const [assignmentId, setAssignmentId] = useState(null);
+  const [submissions, setSubmissions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  const handleSubmissionChange = (subId, field, value) => {
-    setSubmissions(submissions.map(sub => {
-      if (sub.id === subId) {
-        return { ...sub, [field]: value, isSaved: false };
+  useEffect(() => {
+    async function loadAssignments() {
+      try {
+        const res = await apiFetch(`/api/assessments/section/${sectionId}`, { method: 'GET' });
+        if (!res.ok) throw new Error(`Status: ${res.status}`);
+        const all = await res.json();
+        const onlyAssignments = all.filter((a) => a.type === 'Assignment');
+        setAssignments(onlyAssignments);
+        if (onlyAssignments.length > 0) setAssignmentId(onlyAssignments[0].assessmentId);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
       }
-      return sub;
-    }));
-  };
-
-  const handleSaveAssignmentGrade = (subId) => {
-    const subToSave = submissions.find(s => s.id === subId);
-    const numericGrade = Number(subToSave.grade);
-
-    if (subToSave.grade !== '' && (numericGrade < 0 || numericGrade > 100)) {
-      alert('Grade must be between 0 and 100.');
-      return;
     }
+    loadAssignments();
+  }, [sectionId]);
 
-    setSubmissions(submissions.map(sub => {
-      if (sub.id === subId) {
-        return { ...sub, isSaved: true };
-      }
-      return sub;
-    }));
+  useEffect(() => {
+    if (!assignmentId) return;
+    apiFetch(`/api/assignments/${assignmentId}/submissions`, { method: 'GET' })
+      .then((res) => res.json())
+      .then(setSubmissions)
+      .catch((err) => setError(err.message));
+  }, [assignmentId]);
 
-    alert(`Grade (${subToSave.grade || 'N/A'}) saved for ${subToSave.studentName}!`);
-  };
+  if (loading) return <p>Loading...</p>;
+  if (error) return <p style={{ color: 'red' }}>Couldn't load: {error}</p>;
+  if (assignments.length === 0) return <p>No assignments for this section yet.</p>;
 
   return (
     <section>
       <div style={{ marginBottom: '16px' }}>
         <h3 style={{ margin: 0 }}>Assignment Submissions</h3>
-        <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: '#666' }}>
-          Enter student grades (0–100), write feedback, and click <strong>Save</strong>.
-        </p>
+        <select value={assignmentId ?? ''} onChange={(e) => setAssignmentId(Number(e.target.value))} style={{ marginTop: '8px' }}>
+          {assignments.map((a) => (
+            <option key={a.assessmentId} value={a.assessmentId}>{a.title}</option>
+          ))}
+        </select>
       </div>
 
       <table className="enroll-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
         <thead>
           <tr style={{ background: '#f4f4f4', textAlign: 'left' }}>
-            <th style={{ padding: '10px' }}>Student Name</th>
-            <th style={{ padding: '10px' }}>Date</th>
             <th style={{ padding: '10px' }}>File</th>
-            <th style={{ padding: '10px', width: '120px' }}>Grade (0-100)</th>
-            <th style={{ padding: '10px' }}>Feedback</th>
-            <th style={{ padding: '10px', width: '110px', textAlign: 'center' }}>Action</th>
+            <th style={{ padding: '10px' }}>Submitted</th>
+            <th style={{ padding: '10px' }}>Late</th>
           </tr>
         </thead>
         <tbody>
           {submissions.map((sub) => (
             <tr key={sub.id} style={{ borderBottom: '1px solid #eee' }}>
-              <td style={{ padding: '10px' }}><strong>{sub.studentName}</strong></td>
-              <td style={{ padding: '10px', fontSize: '0.85rem' }}>{sub.submissionDate}</td>
               <td style={{ padding: '10px' }}>
-                <a href="#file" onClick={(e) => e.preventDefault()} style={{ color: '#0066cc', textDecoration: 'underline', fontSize: '0.85rem' }}>
-                  📄 {sub.fileName}
-                </a>
+                <a href={sub.fileURL} target="_blank" rel="noreferrer">📄 {sub.fileTitle}</a>
               </td>
-              <td style={{ padding: '10px' }}>
-                <input 
-                  type="number" 
-                  min="0"
-                  max="100"
-                  step="1"
-                  value={sub.grade}
-                  onChange={(e) => handleSubmissionChange(sub.id, 'grade', e.target.value)}
-                  placeholder="0-100"
-                  style={{ width: '85px', padding: '6px', fontSize: '0.85rem', borderRadius: '4px', border: '1px solid #ccc' }}
-                />
-              </td>
-              <td style={{ padding: '10px' }}>
-                <input 
-                  type="text" 
-                  value={sub.feedback}
-                  onChange={(e) => handleSubmissionChange(sub.id, 'feedback', e.target.value)}
-                  placeholder="Add feedback..." 
-                  style={{ width: '100%', padding: '6px', fontSize: '0.85rem', borderRadius: '4px', border: '1px solid #ccc' }}
-                />
-              </td>
-              <td style={{ padding: '10px', textAlign: 'center' }}>
-                <button
-                  onClick={() => handleSaveAssignmentGrade(sub.id)}
-                  style={{
-                    padding: '6px 14px',
-                    fontSize: '0.8rem',
-                    cursor: 'pointer',
-                    border: 'none',
-                    borderRadius: '4px',
-                    background: sub.isSaved ? '#28a745' : '#645067',
-                    color: '#fff',
-                    fontWeight: '600'
-                  }}
-                >
-                  {sub.isSaved ? 'Saved ✓' : 'Save'}
-                </button>
-              </td>
+              <td style={{ padding: '10px' }}>{new Date(sub.submittedAt).toLocaleString()}</td>
+              <td style={{ padding: '10px' }}>{sub.isLate ? 'Yes' : 'No'}</td>
             </tr>
           ))}
+          {submissions.length === 0 && (
+            <tr><td colSpan="3" style={{ padding: '10px', textAlign: 'center' }}>No submissions yet.</td></tr>
+          )}
         </tbody>
       </table>
     </section>

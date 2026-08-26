@@ -62,5 +62,23 @@ namespace TAUPortal.Controllers
             var result = await _submissionService.GetAllForAssignmentAsync(assignmentId, caller, cancellationToken);
             return this.ToActionResult(result);
         }
+
+        [Authorize(Roles = "Student, Instructor, DepartmentHead, Admin")]
+        [HttpGet("{enrollmentId}/file")]
+        public async Task<IActionResult> DownloadFile(
+            int assignmentId,
+            int enrollmentId,
+            CancellationToken cancellationToken)
+        {
+            var caller = this.GetCaller();
+            if (caller == null)
+                return Unauthorized();
+
+            var result = await _submissionService.GetSubmissionFileAsync(assignmentId, enrollmentId, caller, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return PhysicalFile(result.Data!.PhysicalPath, "application/octet-stream", result.Data.DownloadName, enableRangeProcessing: true);
+        }
     }
 }

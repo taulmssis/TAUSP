@@ -1,4 +1,3 @@
-// src/pages/Login.jsx
 import React, { useState } from 'react';
 import { saveTokens } from '../utils/auth';
 
@@ -17,11 +16,12 @@ export default function Login({ setActivePage, setUserRole }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           username: username.trim(),
+          email: username.trim(), // Supports backends expecting either key
           password: password,
         }),
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
         setErrorMsg(data.message || 'Invalid username or password.');
@@ -31,17 +31,21 @@ export default function Login({ setActivePage, setUserRole }) {
       // Save tokens using uniform keys
       saveTokens(data);
 
-      const role = String(data.roleName).trim().toLowerCase();
+      // Extract role with fallback for 'role' or 'roleName'
+      const role = String(data.roleName || data.role || '').trim().toLowerCase();
 
       // Normalize role state and perform dynamic routing
       if (role === 'instructor' || role === 'teacher') {
-        setUserRole('teacher');
+        if (setUserRole) setUserRole('teacher');
         setActivePage('MyCoursesT');
-      } else if (role === 'coordinator') {
-        setUserRole('coordinator');
+      } else if (role === 'coordinator' || role === 'departmenthead') {
+        if (setUserRole) setUserRole('coordinator');
         setActivePage('MyCoursesC');
+      } else if (role === 'admin') {
+        if (setUserRole) setUserRole('admin');
+        setActivePage('UserManagementA');
       } else {
-        setUserRole(role);
+        if (setUserRole) setUserRole('student');
         setActivePage('home');
       }
     } catch (error) {
@@ -80,7 +84,7 @@ export default function Login({ setActivePage, setUserRole }) {
           <form onSubmit={handleSubmit}>
             <input
               type="text"
-              placeholder="Username"
+              placeholder="Username or Email"
               value={username}
               onChange={(e) => {
                 setUsername(e.target.value);

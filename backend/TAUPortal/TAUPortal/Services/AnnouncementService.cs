@@ -1,4 +1,4 @@
-﻿using System.Linq.Expressions;
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using TAUPortal.Data;
 using TAUPortal.Dtos.Announcement;
@@ -98,8 +98,9 @@ namespace TAUPortal.Services
             var announcements = await _context.Announcements
                 .AsNoTracking()
                 .Where(a =>
-                    (a.DepartmentID != null && a.DepartmentID == student.DepartmentID) ||
-                    (a.SectionID != null && enrolledSectionIds.Contains(a.SectionID.Value)))
+                    a.AudienceScope == AnnouncementScope.All ||
+                    (a.AudienceScope == AnnouncementScope.Department && a.DepartmentID == student.DepartmentID) ||
+                    (a.AudienceScope == AnnouncementScope.Section && a.SectionID != null && enrolledSectionIds.Contains(a.SectionID.Value)))
                 .OrderByDescending(a => a.CreatedAt)
                 .Select(ProjectToDto)
                 .ToListAsync(cancellationToken);
@@ -112,9 +113,14 @@ namespace TAUPortal.Services
         }
         public async Task<ServiceResult<AnnouncementDetailsDto>> CreateAnnouncementAsync(
             int userId,
+            CallerContext caller,
             AnnouncementCreateDto request,
             CancellationToken cancellationToken = default)
         {
+            var scopeError = await ValidateScopeAsync(request.AudienceScope, request.SectionID, request.DepartmentID, caller, cancellationToken);
+            if (scopeError is not null)
+                return Fail<AnnouncementDetailsDto>(scopeError.Value.ErrorType, scopeError.Value.Message);
+
             var announcement = new Announcement
             {
                 UserID = userId,
@@ -153,6 +159,7 @@ namespace TAUPortal.Services
         public async Task<ServiceResult<AnnouncementDetailsDto>> UpdateAnnouncementAsync(
             int id,
             int userId,
+            CallerContext caller,
             AnnouncementUpdateDto request,
             CancellationToken cancellationToken = default)
         {
@@ -164,10 +171,14 @@ namespace TAUPortal.Services
                 return Fail<AnnouncementDetailsDto>(ErrorType.NotFound, "Announcement not found.");
             }
 
-            if (announcement.UserID != userId)
+            if (announcement.UserID != userId && !caller.IsAdmin)
             {
                 return Fail<AnnouncementDetailsDto>(ErrorType.Forbidden, "You are not the creator of this announcement.");
             }
+
+            var scopeError = await ValidateScopeAsync(request.AudienceScope, request.SectionID, request.DepartmentID, caller, cancellationToken);
+            if (scopeError is not null)
+                return Fail<AnnouncementDetailsDto>(scopeError.Value.ErrorType, scopeError.Value.Message);
 
             announcement.Title = request.Title;
             announcement.Content = request.Content;
@@ -245,6 +256,44 @@ namespace TAUPortal.Services
                 Success = true,
                 Data = announcementDetails
             };
+        }
+
+        // Confirms the caller actually has authority over the scope they're posting/editing
+        // into: a section-scoped announcement requires staffing that section, a
+        // department-scoped one requires heading that department, and a university-wide
+        // "All" broadcast is restricted to admins since no section/department ownership
+        // check applies to it.
+        private async Task<(ErrorType ErrorType, string Message)?> ValidateScopeAsync(
+            AnnouncementScope scope,
+            int? sectionId,
+            int? departmentId,
+            CallerContext caller,
+            CancellationToken cancellationToken)
+        {
+            switch (scope)
+            {
+                case AnnouncementScope.All:
+                    if (!caller.IsAdmin)
+                        return (ErrorType.Forbidden, "Only an administrator may post a university-wide announcement.");
+                    return null;
+
+                case AnnouncementScope.Department:
+                    if (departmentId is null)
+                        return (ErrorType.Validation, "DepartmentID is required for a department-scoped announcement.");
+                    if (!caller.IsAdmin && !await AccessGuard.IsDepartmentHeadAsync(_context, caller.PersonId, departmentId.Value, cancellationToken))
+                        return (ErrorType.Forbidden, "You do not manage this department.");
+                    return null;
+
+                case AnnouncementScope.Section:
+                    if (sectionId is null)
+                        return (ErrorType.Validation, "SectionID is required for a section-scoped announcement.");
+                    if (!caller.IsAdmin && !await AccessGuard.IsSectionStaffAsync(_context, caller.PersonId, sectionId.Value, cancellationToken))
+                        return (ErrorType.Forbidden, "You are not assigned to this section.");
+                    return null;
+
+                default:
+                    return (ErrorType.Validation, "Unknown audience scope.");
+            }
         }
 
         private static ServiceResult<T> Fail<T>(ErrorType errorType, string? message)
