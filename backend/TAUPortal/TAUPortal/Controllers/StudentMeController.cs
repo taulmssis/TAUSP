@@ -74,7 +74,7 @@ namespace TAUPortal.Controllers
             var student = await ResolveMyStudentIdAsync(caller, ct);
             if (!student.Success) return this.ToActionResult(student);
 
-            var result = await _calendarService.GetStudentCalendarAsync(student.Data, caller, ct);
+            var result = await _calendarService.GetStudentCalendarAsync(student.Data, caller, null, null, ct);
             if (!result.Success) return this.ToActionResult(result);
             return Ok(result.Data);
         }

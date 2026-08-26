@@ -31,6 +31,7 @@ namespace TAUPortal.Controllers
 
         // GET: api/announcements/{id}
         [HttpGet("{id}")]
+        
         public async Task<IActionResult> GetAnnouncementById(int id, CancellationToken cancellationToken)
         {
             var result = await _announcementService.GetAnnouncementByIdAsync(id, cancellationToken);

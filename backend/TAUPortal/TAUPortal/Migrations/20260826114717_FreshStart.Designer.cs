@@ -12,8 +12,8 @@ using TAUPortal.Data;
 namespace TAUPortal.Migrations
 {
     [DbContext(typeof(TAUPortalDbContext))]
-    [Migration("20260820175809_RefreshTokensUpdated")]
-    partial class RefreshTokensUpdated
+    [Migration("20260826114717_FreshStart")]
+    partial class FreshStart
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -24,6 +24,22 @@ namespace TAUPortal.Migrations
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("TAUPortal.Models.StudentNumberSequence", b =>
+                {
+                    b.Property<int>("Year")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Year"));
+
+                    b.Property<int>("LastValue")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Year");
+
+                    b.ToTable("StudentNumberSequences");
+                });
 
             modelBuilder.Entity("TAUPortal.Models.Tables.Announcement", b =>
                 {
@@ -191,6 +207,41 @@ namespace TAUPortal.Migrations
                     b.ToTable("AssignmentMaterials");
                 });
 
+            modelBuilder.Entity("TAUPortal.Models.Tables.AuditLog", b =>
+                {
+                    b.Property<long>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("ID"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Details")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("IPAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)");
+
+                    b.Property<int?>("UserID")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ID");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("UserID", "CreatedAt");
+
+                    b.ToTable("AuditLogs");
+                });
+
             modelBuilder.Entity("TAUPortal.Models.Tables.Course", b =>
                 {
                     b.Property<int>("ID")
@@ -300,6 +351,9 @@ namespace TAUPortal.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int>("UniversityID")
+                        .HasColumnType("integer");
+
                     b.HasKey("ID");
 
                     b.HasIndex("DepartmentHeadID")
@@ -309,6 +363,8 @@ namespace TAUPortal.Migrations
                         .IsUnique();
 
                     b.HasIndex("FacultyID");
+
+                    b.HasIndex("UniversityID");
 
                     b.ToTable("Departments");
                 });
@@ -701,11 +757,20 @@ namespace TAUPortal.Migrations
                     b.Property<int>("PersonID")
                         .HasColumnType("integer");
 
+                    b.Property<string>("StudentNumber")
+                        .IsRequired()
+                        .HasMaxLength(9)
+                        .HasColumnType("character(9)")
+                        .IsFixedLength();
+
                     b.HasKey("ID");
 
                     b.HasIndex("DepartmentID");
 
                     b.HasIndex("PersonID")
+                        .IsUnique();
+
+                    b.HasIndex("StudentNumber")
                         .IsUnique();
 
                     b.ToTable("Students");
@@ -755,11 +820,76 @@ namespace TAUPortal.Migrations
                     b.Property<int>("SubmissionID")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Title")
+                        .HasColumnType("text");
+
                     b.HasKey("ID");
 
                     b.HasIndex("SubmissionID");
 
                     b.ToTable("SubmissionFiles");
+                });
+
+            modelBuilder.Entity("TAUPortal.Models.Tables.University", b =>
+                {
+                    b.Property<int>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("ID"));
+
+                    b.Property<decimal>("MaxCreditsPerSemester")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<int>("MaxRetakes")
+                        .HasPrecision(3, 2)
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MaxRetakesPerSemester")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.HasKey("ID");
+
+                    b.ToTable("Universities");
+                });
+
+            modelBuilder.Entity("TAUPortal.Models.Tables.UniversityGpaPolicy", b =>
+                {
+                    b.Property<int>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("ID"));
+
+                    b.Property<decimal>("MaxCGPA")
+                        .HasPrecision(3, 2)
+                        .HasColumnType("numeric(3,2)");
+
+                    b.Property<decimal>("MaxCreditsPerSemester")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<int>("MaxRetakesPerSemester")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("MinCGPA")
+                        .HasPrecision(3, 2)
+                        .HasColumnType("numeric(3,2)");
+
+                    b.Property<int>("UniversityID")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ID");
+
+                    b.HasIndex("UniversityID");
+
+                    b.ToTable("UniversityGpaPolicies");
                 });
 
             modelBuilder.Entity("TAUPortal.Models.Tables.User", b =>
@@ -773,8 +903,17 @@ namespace TAUPortal.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("FailedLoginAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("FirstFailedLoginAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
@@ -892,6 +1031,16 @@ namespace TAUPortal.Migrations
                     b.Navigation("Assignment");
                 });
 
+            modelBuilder.Entity("TAUPortal.Models.Tables.AuditLog", b =>
+                {
+                    b.HasOne("TAUPortal.Models.Tables.User", "User")
+                        .WithMany("AuditLogs")
+                        .HasForeignKey("UserID")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("TAUPortal.Models.Tables.Course", b =>
                 {
                     b.HasOne("TAUPortal.Models.Tables.Department", "Department")
@@ -946,9 +1095,17 @@ namespace TAUPortal.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("TAUPortal.Models.Tables.University", "University")
+                        .WithMany("Departments")
+                        .HasForeignKey("UniversityID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("DepartmentHead");
 
                     b.Navigation("Faculty");
+
+                    b.Navigation("University");
                 });
 
             modelBuilder.Entity("TAUPortal.Models.Tables.Enrollment", b =>
@@ -1139,6 +1296,17 @@ namespace TAUPortal.Migrations
                     b.Navigation("StudentSubmission");
                 });
 
+            modelBuilder.Entity("TAUPortal.Models.Tables.UniversityGpaPolicy", b =>
+                {
+                    b.HasOne("TAUPortal.Models.Tables.University", "University")
+                        .WithMany("GpaPolicies")
+                        .HasForeignKey("UniversityID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("University");
+                });
+
             modelBuilder.Entity("TAUPortal.Models.Tables.User", b =>
                 {
                     b.HasOne("TAUPortal.Models.Tables.Person", "Person")
@@ -1261,9 +1429,18 @@ namespace TAUPortal.Migrations
                     b.Navigation("SubmissionFiles");
                 });
 
+            modelBuilder.Entity("TAUPortal.Models.Tables.University", b =>
+                {
+                    b.Navigation("Departments");
+
+                    b.Navigation("GpaPolicies");
+                });
+
             modelBuilder.Entity("TAUPortal.Models.Tables.User", b =>
                 {
                     b.Navigation("Announcements");
+
+                    b.Navigation("AuditLogs");
                 });
 #pragma warning restore 612, 618
         }
