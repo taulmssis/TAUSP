@@ -9,11 +9,11 @@ const AuthContext = createContext(null);
 
 // "me" endpoint differs per role - no self-service endpoint exists for Admin.
 const ME_ENDPOINT_BY_ROLE = {
-  student: '/api/students/me',
-  teacher: '/api/instructors/me',
-  instructor: '/api/instructors/me',
-  coordinator: '/api/instructors/me',
-  departmenthead: '/api/instructors/me',
+  student: '/api/students/me/profile',
+  teacher: '/api/instructors/me/profile',
+  instructor: '/api/instructors/me/profile',
+  coordinator: '/api/instructors/me/profile',
+  departmenthead: '/api/instructors/me/profile',
 };
 
 export function AuthProvider({ children }) {

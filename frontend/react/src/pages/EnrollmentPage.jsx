@@ -13,14 +13,12 @@ export default function EnrollmentPage() {
   const [busy, setBusy] = useState(false);
 
   async function loadStudentAndEnrollments() {
-    const meRes = await apiFetch('/api/students/me', { method: 'GET' });
+    const meRes = await apiFetch('/api/students/me/profile', { method: 'GET' });
     if (!meRes.ok) throw new Error(`Status: ${meRes.status}`);
     const meData = await meRes.json();
     setMe(meData);
 
-    const enrollRes = await apiFetch(`/api/enrollments/by-student/${meData.studentId}`, {
-      method: 'GET',
-    });
+    const enrollRes = await apiFetch('/api/students/me/enrollment', { method: 'GET' });
     if (!enrollRes.ok) throw new Error(`Status: ${enrollRes.status}`);
     const enrollData = await enrollRes.json();
     setEnrollments(enrollData.filter((e) => e.status === 'Enrolled'));
@@ -123,7 +121,7 @@ export default function EnrollmentPage() {
     <main className="content enrollment-content">
       <section className="widget-box enroll-student-info">
         <dl className="profile-meta">
-          <div><dt>Id Number:</dt><dd>{me.studentId}</dd></div>
+          <div><dt>Id Number:</dt><dd>{me.studentNumber}</dd></div>
           <div><dt>Name:</dt><dd>{me.firstName} {me.lastName}</dd></div>
           <div><dt>Department:</dt><dd>{me.departmentName}</dd></div>
           <div><dt>CumGpa:</dt><dd>{me.currentCGPA ?? '—'}</dd></div>
