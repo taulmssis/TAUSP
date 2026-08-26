@@ -1,0 +1,61 @@
+import { useNavigate } from 'react-router-dom';
+
+export function useAppNavigation() {
+  const navigate = useNavigate();
+
+  const handleSetActivePage = (pageName, params = {}) => {
+    switch (pageName) {
+      case 'login': navigate('/login'); break;
+      case 'ForgotPass': navigate('/forgot-password'); break;
+      case 'home': navigate('/home'); break;
+      case 'dashboard': navigate('/dashboard'); break;
+      case 'my-courses': navigate('/my-courses'); break;
+      case 'profile': navigate('/profile'); break;
+      case 'PersonalInfo': navigate('/personal-info'); break;
+      case 'ChangePassword': navigate('/change-password'); break;
+      case 'advisor': navigate('/advisor'); break;
+      case 'AcademicRecord': navigate('/academic-record'); break;
+      case 'Notifications': navigate('/notifications'); break;
+      case 'Calendar': navigate('/calendar'); break;
+      case 'example1': navigate('/example1'); break;
+      
+      case 'assignment-details':
+        if (params.enrollmentId && params.assignmentId) {
+          navigate(`/courses/${params.enrollmentId}/assignments/${params.assignmentId}`);
+        } else {
+          navigate('/my-courses');
+        }
+        break;
+      
+      // Teacher Pages
+      case 'MyCoursesT': navigate('/teacher/my-courses'); break;
+      case 'ProfilePageT': navigate('/teacher/profile'); break;
+      case 'CourseDetailsT': navigate('/teacher/course-details'); break;
+      case 'ChangePasswordT': navigate('/teacher/change-password'); break;
+
+      // Coordinator Pages
+      case 'ChangePasswordPageC': navigate('/coordinator/change-password'); break;
+      case 'CourseDetailsC': navigate('/coordinator/course-details'); break;
+      case 'MyCoursesC': navigate('/coordinator/my-courses'); break;
+      case 'NotificationsPageC': navigate('/coordinator/notifications'); break;
+      case 'ProfilePageC': navigate('/coordinator/profile'); break;
+      case 'SectionManagementC': navigate('/coordinator/section-management'); break;
+      case 'StudentManagementC': navigate('/coordinator/student-management'); break;
+
+      // Admin Pages
+      case 'UserManagementA': navigate('/admin/users'); break;
+      case 'ProfilePageA': navigate('/admin/profile'); break;
+      case 'ChangePasswordPageA': navigate('/admin/change-password'); break;
+      case 'FacultyManagementA': navigate('/admin/faculties'); break;
+      case 'DepartmentManagementA': navigate('/admin/departments'); break;
+      case 'CourseManagementA': navigate('/admin/courses'); break;
+      case 'SectionManagementA': navigate('/admin/sections'); break;
+      case 'InstructorManagementA': navigate('/admin/instructors'); break;
+      case 'StudentManagementA': navigate('/admin/students'); break;
+
+      default: navigate('/dashboard'); break;
+    }
+  };
+
+  return handleSetActivePage;
+}
