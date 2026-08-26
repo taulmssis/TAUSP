@@ -11,3 +11,7 @@ export function clearTokens() {
   localStorage.removeItem('expiresAt');
   localStorage.removeItem('userRole');
 }
+
+export function getAccessToken() {
+  return localStorage.getItem('accessToken');
+}
