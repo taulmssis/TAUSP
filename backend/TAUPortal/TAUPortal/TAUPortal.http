@@ -6,8 +6,8 @@ POST {{host}}/api/auth/login
 Content-Type: application/json
 
 {
-    "username": "admin2",
-    "password": "YaL0OnuYwqHd"
+    "username": "u240100016",
+    "password": "H5gWCk$^kv^O"
 }
 
 ### Get all announcements — no token needed right now
@@ -168,12 +168,12 @@ POST {{baseUrl}}/api/auth/login
 Content-Type: application/json
 
 {
-  "Username": "u240100016",
-  "Password": "BFc$Yv*lpYUF"
+  "Username": "admin1",
+  "Password": "YL7jyAjQH57N"
 }
 
 ### -> copy the returned "token" (the JWT access token, not the refresh token) below.
-@adminToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjEiLCJuYW1lIjoiYWRtaW4xIiwiaHR0cDovL3NjaGVtYXMubWljcm9zb2Z0LmNvbS93cy8yMDA4LzA2L2lkZW50aXR5L2NsYWltcy9yb2xlIjoiQWRtaW4iLCJQZXJzb25JRCI6IjEiLCJleHAiOjE3ODc2NjQyMDUsImlzcyI6IlRBVVBvcnRhbCIsImF1ZCI6IlRBVVBvcnRhbCJ9.MMQZr-mRE6HarD9K7yFcTYgFcpZj_uUvsGPFDgl_L3k
+@adminToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjEiLCJuYW1lIjoiYWRtaW4xIiwiaHR0cDovL3NjaGVtYXMubWljcm9zb2Z0LmNvbS93cy8yMDA4LzA2L2lkZW50aXR5L2NsYWltcy9yb2xlIjoiQWRtaW4iLCJQZXJzb25JRCI6IjEiLCJleHAiOjE3ODc3NDk3NDMsImlzcyI6IlRBVVBvcnRhbCIsImF1ZCI6IlRBVVBvcnRhbCJ9.eOlHM1A7OnrScj4x3uwN4rR99mijvu5uwc9GwMx5Usg
 
 ### 4. Create a Faculty (Admin-gated)
 POST {{baseUrl}}/api/faculties
@@ -193,11 +193,12 @@ Content-Type: application/json
 Authorization: Bearer {{adminToken}}
 
 {
-  "DepartmentName": "Computer Engineering",
-  "BelongedUni": "TAU",
-  "DepartmentHeadId": null,
-  "FacultyId": {{facultyId}},
-  "GradeSystem": "METUSystem"
+  "departmentName": "Computer Engineering",
+  "belongedUni": "METU",
+  "departmentHeadId": null,
+  "universityID": 1,
+  "facultyId": 1,
+  "gradeSystem": "METUSystem"
 }
 
 ### -> copy the returned "departmentId" below
@@ -222,7 +223,7 @@ Content-Type: application/json
 }
 
 ### -> copy the returned "personId" below
-@instructorPersonId = 4
+@instructorPersonId = 2
 
 ### 7. Create the Instructor record (Admin-gated) — links the Person to the Department
 POST {{baseUrl}}/api/instructors
