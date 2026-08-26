@@ -40,11 +40,6 @@ namespace TAUPortal.Controllers
             return Ok(result.Data);
         }
 
-        // NOTE: "me" used to live here and duplicated StudentMeController
-        // (api/students/me/...) one-for-one, so it was removed from this controller - it is
-        // now Admin/DepartmentHead-only student management, and StudentMeController is the
-        // single home for "my own data" endpoints.
-
         // POST: api/students
         [Authorize(Roles = "Admin")]
         [HttpPost]
