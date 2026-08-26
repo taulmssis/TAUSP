@@ -38,7 +38,7 @@ export default function UserManagementA() {
         body: JSON.stringify({ isActive: !user.isActive }),
       });
       if (!res.ok) throw new Error(`Status: ${res.status}`);
-      await loadUsers();
+      setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, isActive: !u.isActive } : u)));
     } catch (err) {
       alert(`Could not update user: ${err.message}`);
     }
@@ -48,9 +48,30 @@ export default function UserManagementA() {
     try {
       const res = await apiFetch(`/api/users/${id}/unlock`, { method: 'PUT' });
       if (!res.ok) throw new Error(`Status: ${res.status}`);
-      await loadUsers();
+      setLockedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
     } catch (err) {
       alert(`Could not unlock user: ${err.message}`);
+    }
+  };
+
+  const handleResetPassword = async (id) => {
+    if (!window.confirm("Reset this user's password?")) return;
+    try {
+      const res = await apiFetch(`/api/users/${id}/reset-password`, { method: 'PUT' });
+      if (!res.ok) throw new Error(`Status: ${res.status}`);
+      const data = await res.json();
+      alert(`Password reset for ${data.username}. Temporary password: ${data.temporaryPassword}`);
+      setLockedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    } catch (err) {
+      alert(`Could not reset password: ${err.message}`);
     }
   };
 
@@ -59,7 +80,7 @@ export default function UserManagementA() {
     try {
       const res = await apiFetch(`/api/users/${id}`, { method: 'DELETE' });
       if (!res.ok) throw new Error(`Status: ${res.status}`);
-      await loadUsers();
+      setUsers((prev) => prev.filter((u) => u.id !== id));
     } catch (err) {
       alert(`Could not delete user: ${err.message}`);
     }
@@ -145,6 +166,9 @@ export default function UserManagementA() {
                         {u.isActive ? 'Deactivate' : 'Activate'}
                       </button>
                     )}
+                    <button className="db-btn" style={{ background: '#0275d8', color: '#fff' }} onClick={() => handleResetPassword(u.id)}>
+                      Reset Password
+                    </button>
                     <button className="db-btn" style={{ background: '#d9534f', color: '#fff' }} onClick={() => handleDelete(u.id)}>
                       Delete
                     </button>
