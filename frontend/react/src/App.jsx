@@ -59,7 +59,7 @@ import StudentManagementA from './adminPages/StudentManagementA';
 function getHomeRouteForRole(role) {
   const normalized = (role || 'student').toLowerCase();
   if (normalized === 'teacher' || normalized === 'instructor') return '/teacher/my-courses';
-  if (normalized === 'coordinator') return '/coordinator/my-courses';
+  if (normalized === 'coordinator' || normalized === 'departmenthead') return '/coordinator/my-courses';
   if (normalized === 'admin') return '/admin/users';
   return '/dashboard';
 }
@@ -71,7 +71,6 @@ function ProtectedRoute({ allowedRoles, userRole, children }) {
   if (!token) {
     return <Navigate to="/login" replace />;
   }
-  
 
   // Fall back to userRole prop or localStorage if JWT parsing returns null
   const decodedRole = getUserRoleFromToken();
@@ -79,10 +78,13 @@ function ProtectedRoute({ allowedRoles, userRole, children }) {
   const activeRole = (decodedRole || userRole || savedRole || 'student').toLowerCase();
   
   const isTeacherRole = activeRole === 'teacher' || activeRole === 'instructor';
+  const isCoordinatorRole = activeRole === 'coordinator' || activeRole === 'departmenthead';
 
   const hasAccess = allowedRoles.some((role) => {
-    if (role === 'teacher' && isTeacherRole) return true;
-    return role.toLowerCase() === activeRole;
+    const targetRole = role.toLowerCase();
+    if (targetRole === 'teacher' && isTeacherRole) return true;
+    if (targetRole === 'coordinator' && isCoordinatorRole) return true;
+    return targetRole === activeRole;
   });
 
   if (!hasAccess) {
@@ -159,7 +161,7 @@ export default function App() {
   };
 
   const isTeacher = userRole === 'teacher' || userRole === 'instructor';
-  const isCoordinator = userRole === 'coordinator';
+  const isCoordinator = userRole === 'coordinator' || userRole === 'departmenthead';
   const isAdmin = userRole === 'admin';
   const isCourseDetailC = location.pathname === '/coordinator/course-details';
   const isCourseDetailT = location.pathname === '/teacher/course-details';
@@ -240,18 +242,17 @@ export default function App() {
                 <Sidebar setActivePage={handleSetActivePage} />
               )}
 
-
                 <Routes>
-                {/* Fallback Redirect inside Layout */}
-                <Route
-                  path="/"
-                  element={
-                    <Navigate
-                      to={getHomeRouteForRole(localStorage.getItem('userRole') || userRole)}
-                      replace
-                    />
-                  }
-                />
+                  {/* Fallback Redirect inside Layout */}
+                  <Route
+                    path="/"
+                    element={
+                      <Navigate
+                        to={getHomeRouteForRole(localStorage.getItem('userRole') || userRole)}
+                        replace
+                      />
+                    }
+                  />
 
                   {/* Protected Student Routes */}
                   <Route
@@ -463,78 +464,78 @@ export default function App() {
                   />
 
                   {/* Protected Admin Routes */}
-                <Route
-                  path="admin/users"
-                  element={
-                    <ProtectedRoute allowedRoles={['admin']} userRole={userRole}>
-                      <UserManagementA />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="admin/profile"
-                  element={
-                    <ProtectedRoute allowedRoles={['admin']} userRole={userRole}>
-                      <ProfilePageA setActivePage={handleSetActivePage} />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="admin/change-password"
-                  element={
-                    <ProtectedRoute allowedRoles={['admin']} userRole={userRole}>
-                      <ChangePasswordPageA setActivePage={handleSetActivePage} />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="admin/faculties"
-                  element={
-                    <ProtectedRoute allowedRoles={['admin']} userRole={userRole}>
-                      <FacultyManagementA />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="admin/departments"
-                  element={
-                    <ProtectedRoute allowedRoles={['admin']} userRole={userRole}>
-                      <DepartmentManagementA />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="admin/courses"
-                  element={
-                    <ProtectedRoute allowedRoles={['admin']} userRole={userRole}>
-                      <CourseManagementA />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="admin/sections"
-                  element={
-                    <ProtectedRoute allowedRoles={['admin']} userRole={userRole}>
-                      <SectionManagementA />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="admin/instructors"
-                  element={
-                    <ProtectedRoute allowedRoles={['admin']} userRole={userRole}>
-                      <InstructorManagementA />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="admin/students"
-                  element={
-                    <ProtectedRoute allowedRoles={['admin']} userRole={userRole}>
-                      <StudentManagementA />
-                    </ProtectedRoute>
-                  }
-                />
+                  <Route
+                    path="admin/users"
+                    element={
+                      <ProtectedRoute allowedRoles={['admin']} userRole={userRole}>
+                        <UserManagementA />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="admin/profile"
+                    element={
+                      <ProtectedRoute allowedRoles={['admin']} userRole={userRole}>
+                        <ProfilePageA setActivePage={handleSetActivePage} />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="admin/change-password"
+                    element={
+                      <ProtectedRoute allowedRoles={['admin']} userRole={userRole}>
+                        <ChangePasswordPageA setActivePage={handleSetActivePage} />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="admin/faculties"
+                    element={
+                      <ProtectedRoute allowedRoles={['admin']} userRole={userRole}>
+                        <FacultyManagementA />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="admin/departments"
+                    element={
+                      <ProtectedRoute allowedRoles={['admin']} userRole={userRole}>
+                        <DepartmentManagementA />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="admin/courses"
+                    element={
+                      <ProtectedRoute allowedRoles={['admin']} userRole={userRole}>
+                        <CourseManagementA />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="admin/sections"
+                    element={
+                      <ProtectedRoute allowedRoles={['admin']} userRole={userRole}>
+                        <SectionManagementA />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="admin/instructors"
+                    element={
+                      <ProtectedRoute allowedRoles={['admin']} userRole={userRole}>
+                        <InstructorManagementA />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="admin/students"
+                    element={
+                      <ProtectedRoute allowedRoles={['admin']} userRole={userRole}>
+                        <StudentManagementA />
+                      </ProtectedRoute>
+                    }
+                  />
 
                   {/* Wildcard Fallback */}
                   <Route path="*" element={<Navigate to="/login" replace />} />
