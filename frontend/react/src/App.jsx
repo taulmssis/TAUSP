@@ -55,6 +55,15 @@ import SectionManagementA from './adminPages/SectionManagementA';
 import InstructorManagementA from './adminPages/InstructorManagementA';
 import StudentManagementA from './adminPages/StudentManagementA';
 
+// Returns the default landing route for a given role
+function getHomeRouteForRole(role) {
+  const normalized = (role || 'student').toLowerCase();
+  if (normalized === 'teacher' || normalized === 'instructor') return '/teacher/my-courses';
+  if (normalized === 'coordinator') return '/coordinator/my-courses';
+  if (normalized === 'admin') return '/admin/users';
+  return '/dashboard';
+}
+
 // Route Guard Component
 function ProtectedRoute({ allowedRoles, userRole, children }) {
   const token = localStorage.getItem('accessToken') || localStorage.getItem('token');
@@ -74,7 +83,7 @@ function ProtectedRoute({ allowedRoles, userRole, children }) {
 
   if (!hasAccess) {
     // Redirect unauthorized navigation attempt to their respective home screen
-    return <Navigate to={isTeacherRole ? '/teacher/my-courses' : '/dashboard'} replace />;
+    return <Navigate to={getHomeRouteForRole(activeRole)} replace />;
   }
 
   return children;
@@ -196,6 +205,9 @@ export default function App() {
       <Route
         path="/*"
         element={
+          !(localStorage.getItem('accessToken') || localStorage.getItem('token')) ? (
+            <Navigate to="/login" replace />
+          ) : (
           <div className="app-container">
             {isTeacher ? (
               <TopbarT setActivePage={handleSetActivePage} userRole={userRole} />
@@ -228,7 +240,7 @@ export default function App() {
                   path="/"
                   element={
                     <Navigate
-                      to={isTeacher ? '/teacher/my-courses' : '/dashboard'}
+                      to={getHomeRouteForRole(userRole)}
                       replace
                     />
                   }
@@ -523,6 +535,7 @@ export default function App() {
               </Routes>
             </div>
           </div>
+          )
         }
       />
     </Routes>

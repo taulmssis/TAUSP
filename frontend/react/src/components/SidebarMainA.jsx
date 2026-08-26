@@ -2,13 +2,11 @@ import React from 'react';
 
 const NAV_ITEMS = [
   { page: 'UserManagementA', label: 'Users' },
-  { page: 'FacultyManagementA', label: 'Faculties' },
   { page: 'DepartmentManagementA', label: 'Departments' },
   { page: 'CourseManagementA', label: 'Courses' },
   { page: 'SectionManagementA', label: 'Sections' },
   { page: 'InstructorManagementA', label: 'Instructors' },
   { page: 'StudentManagementA', label: 'Students' },
-  { page: 'ProfilePageA', label: 'Profile' },
 ];
 
 export default function SidebarMainA({ activePage, setActivePage }) {

@@ -26,9 +26,6 @@ export default function TopbarA({ setActivePage }) {
         >
           <img src="/assets/tau-logo.png" alt="TAU Logo" className="logo" />
         </a>
-        <span style={{ marginLeft: '12px', fontWeight: 600, color: '#495057' }}>
-          Admin Panel
-        </span>
       </div>
 
       <div className="topbar-right">

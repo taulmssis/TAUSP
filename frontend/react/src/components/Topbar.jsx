@@ -19,7 +19,7 @@ export default function Topbar({ setActivePage }) {
   }, []);
 
   return (
-    <header className="topbar" ref={topbarRef}>
+    <header className="topbar" ref={topbarRef} style={{ position: 'relative', zIndex: 1000 }}>
       {/* LEFT SIDE: Logo redirects to Home */}
       <div className="topbar-left">
         <a 
@@ -36,7 +36,7 @@ export default function Topbar({ setActivePage }) {
       {/* RIGHT SIDE: Notifications and Profile Dropdowns */}
       <div className="topbar-right">
         {/* Notification Dropdown */}
-        <div className="dropdown notification-dropdown">
+        <div className="dropdown notification-dropdown" style={{ position: 'relative' }}>
           <i 
             className="fa-solid fa-bell not" 
             role="button"
@@ -48,7 +48,7 @@ export default function Topbar({ setActivePage }) {
           <span className="notification-badge">2</span>
 
           {isNotifOpen && (
-            <div className="custom-dropdown-menu notification-menu">
+            <div className="custom-dropdown-menu notification-menu" style={{ zIndex: 1050 }}>
               <div className="dropdown-header">Notifications</div>
               <div className="dropdown-divider" />
               
@@ -108,7 +108,7 @@ export default function Topbar({ setActivePage }) {
         <div className="profile-circle">NS</div>
 
         {/* Profile / Account Dropdown */}
-        <div className="dropdown">
+        <div className="dropdown" style={{ position: 'relative' }}>
           <button 
             className="dropdown-toggle-btn" 
             type="button" 
@@ -121,7 +121,7 @@ export default function Topbar({ setActivePage }) {
           </button>
           
           {isProfileOpen && (
-            <div className="custom-dropdown-menu profile-menu">
+            <div className="custom-dropdown-menu profile-menu" style={{ zIndex: 1050 }}>
               <a 
                 className="dropdown-item" 
                 href="#" 
