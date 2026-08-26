@@ -12,6 +12,6 @@ export function clearTokens() {
   localStorage.removeItem('userRole');
 }
 
-export function getAccessToken() {
-  return localStorage.getItem('accessToken');
-}
+export const getAccessToken = () => {
+  return localStorage.getItem('accessToken') || localStorage.getItem('token');
+};
