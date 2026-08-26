@@ -71,19 +71,22 @@ function ProtectedRoute({ allowedRoles, userRole, children }) {
   if (!token) {
     return <Navigate to="/login" replace />;
   }
-
-  // Derive role from JWT token claim as primary source of truth
-  const activeRole = (getUserRoleFromToken() || userRole || 'student').toLowerCase();
-  const isTeacherRole = activeRole === 'teacher' || activeRole === 'instructor';
   
+
+  // Fall back to userRole prop or localStorage if JWT parsing returns null
+  const decodedRole = getUserRoleFromToken();
+  const savedRole = localStorage.getItem('userRole');
+  const activeRole = (decodedRole || userRole || savedRole || 'student').toLowerCase();
+  
+  const isTeacherRole = activeRole === 'teacher' || activeRole === 'instructor';
+
   const hasAccess = allowedRoles.some((role) => {
     if (role === 'teacher' && isTeacherRole) return true;
     return role.toLowerCase() === activeRole;
   });
 
   if (!hasAccess) {
-    // Redirect unauthorized navigation attempt to their respective home screen
-    return <Navigate to={isTeacherRole ? '/teacher/my-courses' : '/dashboard'} replace />;
+    return <Navigate to={getHomeRouteForRole(activeRole)} replace />;
   }
 
   return children;
@@ -239,12 +242,12 @@ export default function App() {
 
 
                 <Routes>
-                {/* Fallback Redirect */}
+                {/* Fallback Redirect inside Layout */}
                 <Route
                   path="/"
                   element={
                     <Navigate
-                      to={getHomeRouteForRole(userRole)}
+                      to={getHomeRouteForRole(localStorage.getItem('userRole') || userRole)}
                       replace
                     />
                   }
