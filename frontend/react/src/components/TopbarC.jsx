@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { clearTokens } from '../utils/auth';
+import { logoutUser } from '../utils/auth';
 import { useAuth } from '../context/AuthContext';
 import { useAnnouncements } from '../utils/useAnnouncements';
 import { isRecent, formatRelativeTime } from '../utils/time';
@@ -142,19 +142,10 @@ export default function TopbarC({ setActivePage }) {
               <a
                 className="dropdown-item"
                 href="#"
-                onClick={async (e) => {
+                onClick={(e) => {
                   e.preventDefault();
                   setIsProfileOpen(false);
-                  const refreshToken = localStorage.getItem('refreshToken');
-                  try {
-                    await fetch('/api/auth/logout', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ refreshToken }),
-                    });
-                  } catch {}
-                  clearTokens();
-                  setActivePage('login');
+                  logoutUser();
                 }}
               >
                 Log Out
