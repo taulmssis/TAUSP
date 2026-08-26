@@ -11,7 +11,12 @@ namespace TAUPortal.Controllers
     public class SectionController : ControllerBase
     {
         private readonly ISectionService _sectionService;
-        public SectionController(ISectionService sectionService) => _sectionService = sectionService;
+        private readonly IEnrollmentService _enrollmentService;
+        public SectionController(ISectionService sectionService, IEnrollmentService enrollmentService)
+        {
+            _sectionService = sectionService;
+            _enrollmentService = enrollmentService;
+        }
 
         // GET: api/Sections
         [Authorize(Roles = "Admin")]
@@ -58,6 +63,21 @@ namespace TAUPortal.Controllers
             if (!result.Success)
                 return this.ToActionResult(result);
 
+            return Ok(result.Data);
+        }
+
+        // GET: api/Sections/{id}/enrollments
+        // Alias for GET api/enrollments/by-section/{id} - the gradebook views call this
+        // path specifically, and the underlying data/authorization is identical.
+        [Authorize(Roles = "Admin,Instructor,DepartmentHead")]
+        [HttpGet("{id}/enrollments")]
+        public async Task<IActionResult> GetEnrollments(int id, CancellationToken cancellationToken)
+        {
+            var caller = this.GetCaller();
+            if (caller == null) return Unauthorized();
+
+            var result = await _enrollmentService.GetEnrollmentsBySectionAsync(id, caller, cancellationToken);
+            if (!result.Success) return this.ToActionResult(result);
             return Ok(result.Data);
         }
 
