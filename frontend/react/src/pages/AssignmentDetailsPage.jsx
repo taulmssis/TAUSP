@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { apiFetch } from '../utils/api';
 
-const MAX_FILE_SIZE_BYTES = 100 * 1024 * 1024; // 100MB Limit
+const MAX_FILE_SIZE_BYTES = 100 * 1024 * 1024; // 100MB limit
 
 const getFileIconClass = (fileName = '') => {
   const ext = fileName.split('.').pop().toLowerCase();
@@ -34,16 +34,19 @@ export default function AssignmentDetailsPage() {
       setLoading(true);
       setError(null);
       try {
+        // GET /api/assignments/{id} (unmodified backend endpoint)
         const detailsRes = await apiFetch(`/api/assignments/${assignmentId}`, { method: 'GET' });
         if (!detailsRes.ok) throw new Error(`Status: ${detailsRes.status}`);
         const detailsData = await detailsRes.json();
         if (cancelled) return;
         setDetails(detailsData);
 
+        // GET /api/assignments/{assignmentId}/submissions/{enrollmentId}
         const subRes = await apiFetch(
           `/api/assignments/${assignmentId}/submissions/${enrollmentId}`,
           { method: 'GET' }
         );
+
         if (subRes.status === 404) {
           if (!cancelled) setSubmission(null);
         } else if (subRes.ok) {
@@ -71,7 +74,7 @@ export default function AssignmentDetailsPage() {
   const handleFileChange = (e) => {
     const file = e.target.files[0];
     if (file && file.size > MAX_FILE_SIZE_BYTES) {
-      setSubmitError('File size exceeds the maximum limit of 100MB.');
+      setSubmitError('File size exceeds the 100MB limit.');
       setPendingFile(null);
       return;
     }
@@ -86,8 +89,9 @@ export default function AssignmentDetailsPage() {
       return;
     }
 
+    // Client-side guard for 100MB limit
     if (pendingFile.size > MAX_FILE_SIZE_BYTES) {
-      setSubmitError('File size exceeds the maximum limit of 100MB.');
+      setSubmitError('File size exceeds the 100MB limit.');
       return;
     }
 
@@ -297,9 +301,9 @@ export default function AssignmentDetailsPage() {
       <button
         className="btn-moodle-sec"
         style={{ marginTop: '20px' }}
-        onClick={() => navigate('/my-courses')}
+        onClick={() => navigate(-1)}
       >
-        ← Back to Courses
+        ← Back
       </button>
     </main>
   );
