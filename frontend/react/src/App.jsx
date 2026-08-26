@@ -55,7 +55,6 @@ import SectionManagementA from './adminPages/SectionManagementA';
 import InstructorManagementA from './adminPages/InstructorManagementA';
 import StudentManagementA from './adminPages/StudentManagementA';
 
-// Returns the default landing route for a given role
 function getHomeRouteForRole(role) {
   const normalized = (role || 'student').toLowerCase();
   if (normalized === 'teacher' || normalized === 'instructor') return '/teacher/my-courses';
@@ -64,7 +63,6 @@ function getHomeRouteForRole(role) {
   return '/dashboard';
 }
 
-// Route Guard Component
 function ProtectedRoute({ allowedRoles, userRole, children }) {
   const token = localStorage.getItem('accessToken') || localStorage.getItem('token');
 
@@ -72,7 +70,6 @@ function ProtectedRoute({ allowedRoles, userRole, children }) {
     return <Navigate to="/login" replace />;
   }
 
-  // Fall back to userRole prop or localStorage if JWT parsing returns null
   const decodedRole = getUserRoleFromToken();
   const savedRole = localStorage.getItem('userRole');
   const activeRole = (decodedRole || userRole || savedRole || 'student').toLowerCase();
@@ -98,12 +95,10 @@ export default function App() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Initialize role from verified JWT claim (fallback to localStorage)
   const [userRole, setUserRole] = useState(
     () => (getUserRoleFromToken() || localStorage.getItem('userRole') || 'student').toLowerCase()
   );
 
-  const [selectedAssignment, setSelectedAssignment] = useState(null);
   const [selectedCourse, setSelectedCourse] = useState(null);
   const [courseSection, setCourseSection] = useState('submissionsC');
 
@@ -128,7 +123,6 @@ export default function App() {
       case 'Notifications': navigate('/notifications'); break;
       case 'Calendar': navigate('/calendar'); break;
       case 'example1': navigate('/example1'); break;
-      case 'assignment-details': navigate('/assignment-details'); break;
       
       // Teacher Pages
       case 'MyCoursesT': navigate('/teacher/my-courses'); break;
@@ -194,7 +188,6 @@ export default function App() {
 
   return (
     <Routes>
-      {/* Standalone Unprotected Pages */}
       <Route
         path="/login"
         element={
@@ -209,7 +202,6 @@ export default function App() {
         element={<ForgotPass setActivePage={handleSetActivePage} />}
       />
 
-      {/* Main Portal App Layout */}
       <Route
         path="/*"
         element={
@@ -228,22 +220,21 @@ export default function App() {
               )}
 
               <div className="layout">
-              {isTeacher ? (
-                isCourseDetailT && <SidebarT setActivePage={handleSetActivePage} />
-              ) : isCoordinator ? (
-                isCourseDetailC ? (
-                  <SidebarC activeSection={courseSection} setActiveSection={setCourseSection} />
+                {isTeacher ? (
+                  isCourseDetailT && <SidebarT setActivePage={handleSetActivePage} />
+                ) : isCoordinator ? (
+                  isCourseDetailC ? (
+                    <SidebarC activeSection={courseSection} setActiveSection={setCourseSection} />
+                  ) : (
+                    <SidebarMainC activePage={coordinatorActivePage} setActivePage={handleSetActivePage} />
+                  )
+                ) : isAdmin ? (
+                  <SidebarMainA activePage={adminActivePage} setActivePage={handleSetActivePage} />
                 ) : (
-                  <SidebarMainC activePage={coordinatorActivePage} setActivePage={handleSetActivePage} />
-                )
-              ) : isAdmin ? (
-                <SidebarMainA activePage={adminActivePage} setActivePage={handleSetActivePage} />
-              ) : (
-                <Sidebar setActivePage={handleSetActivePage} />
-              )}
+                  <Sidebar setActivePage={handleSetActivePage} />
+                )}
 
                 <Routes>
-                  {/* Fallback Redirect inside Layout */}
                   <Route
                     path="/"
                     element={
@@ -339,21 +330,17 @@ export default function App() {
                     path="example1"
                     element={
                       <ProtectedRoute allowedRoles={['student']} userRole={userRole}>
-                        <Example1Page
-                          setActivePage={handleSetActivePage}
-                          setSelectedAssignment={setSelectedAssignment}
-                        />
+                        <Example1Page setActivePage={handleSetActivePage} />
                       </ProtectedRoute>
                     }
                   />
+
+                  {/* RESTful assignment route with URL parameters */}
                   <Route
-                    path="assignment-details"
+                    path="courses/:enrollmentId/assignments/:assignmentId"
                     element={
                       <ProtectedRoute allowedRoles={['student']} userRole={userRole}>
-                        <AssignmentDetailsPage
-                          assignment={selectedAssignment}
-                          setActivePage={handleSetActivePage}
-                        />
+                        <AssignmentDetailsPage />
                       </ProtectedRoute>
                     }
                   />
@@ -537,7 +524,6 @@ export default function App() {
                     }
                   />
 
-                  {/* Wildcard Fallback */}
                   <Route path="*" element={<Navigate to="/login" replace />} />
                 </Routes>
               </div>
