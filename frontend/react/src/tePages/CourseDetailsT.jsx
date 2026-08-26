@@ -88,12 +88,6 @@ export default function CourseDetailsT({ courseData, onBack }) {
         }}
       >
 
-        {/* Sidebar */}
-        <SidebarT
-          activeSection={activeSection}
-          setActiveSection={setActiveSection}
-        />
-
         {/* Main View Area */}
         <main
           style={{
