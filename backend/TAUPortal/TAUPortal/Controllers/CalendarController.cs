@@ -22,13 +22,15 @@ namespace TAUPortal.Controllers
         [HttpGet]
         public async Task<IActionResult> Get(
             int studentId,
+            [FromQuery] DateOnly? from,
+            [FromQuery] DateOnly? to,
             CancellationToken cancellationToken)
         {
             var caller = this.GetCaller();
             if (caller == null)
                 return Unauthorized();
 
-            var result = await _calendarService.GetStudentCalendarAsync(studentId, caller, cancellationToken);
+            var result = await _calendarService.GetStudentCalendarAsync(studentId, caller, from, to, cancellationToken);
             return this.ToActionResult(result);
         }
     }
