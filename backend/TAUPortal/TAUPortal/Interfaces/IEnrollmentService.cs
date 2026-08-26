@@ -17,6 +17,9 @@ namespace TAUPortal.Interfaces
         Task<ServiceResult<EnrollmentDto>> GetEnrollmentByIdAsync(
             int id, CallerContext caller, CancellationToken cancellationToken = default);
 
+        Task<ServiceResult<List<SectionAvailabilityDto>>> GetAvailableSectionsForSelfAsync(
+            CallerContext caller, int semesterId, CancellationToken cancellationToken = default);
+
         Task<ServiceResult<EnrollmentDto>> CreateEnrollmentForSelfAsync(
             CallerContext caller, EnrollmentCreateDto request, CancellationToken cancellationToken = default);
 

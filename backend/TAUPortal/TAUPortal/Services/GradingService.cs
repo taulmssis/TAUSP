@@ -183,6 +183,52 @@ namespace TAUPortal.Services
             };
         }
 
+        public async Task<ServiceResult<SectionGradeDetailsDto>> GetSectionGradeAsync(
+            int enrollmentId,
+            CallerContext caller,
+            CancellationToken cancellationToken = default)
+        {
+            var sectionId = await AccessGuard.GetEnrollmentSectionIdAsync(_db, enrollmentId, cancellationToken);
+            if (sectionId is null)
+            {
+                return Fail<SectionGradeDetailsDto>(ErrorType.NotFound, "Enrollment not found.");
+            }
+
+            // Unlike AuthorizeSectionAsync (used by writes), reads also allow the student who
+            // owns the enrollment - they need to be able to see their own recorded grade.
+            var authorized = caller.IsAdmin
+                || await AccessGuard.IsSectionStaffAsync(_db, caller.PersonId, sectionId.Value, cancellationToken)
+                || await AccessGuard.OwnsEnrollmentAsync(_db, caller.PersonId, enrollmentId, cancellationToken);
+
+            if (!authorized)
+            {
+                return Fail<SectionGradeDetailsDto>(
+                    ErrorType.Forbidden,
+                    "You are not authorized to view this grade.");
+            }
+
+            var sectionGrade = await _db.SectionGrades
+                .AsNoTracking()
+                .FirstOrDefaultAsync(g => g.EnrollmentID == enrollmentId, cancellationToken);
+
+            if (sectionGrade is null)
+            {
+                return Fail<SectionGradeDetailsDto>(
+                    ErrorType.NotFound,
+                    "No final grade has been recorded for this enrollment yet.");
+            }
+
+            return new ServiceResult<SectionGradeDetailsDto>
+            {
+                Success = true,
+                Data = new SectionGradeDetailsDto(
+                    sectionGrade.EnrollmentID,
+                    sectionGrade.LetterGrade,
+                    sectionGrade.RecordedAt,
+                    sectionGrade.UpdatedAt)
+            };
+        }
+
         /// <summary>Admins may grade anywhere; everyone else must staff the section.</summary>
         private Task<bool> AuthorizeSectionAsync(
             CallerContext caller,

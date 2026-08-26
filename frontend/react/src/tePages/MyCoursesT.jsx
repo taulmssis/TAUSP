@@ -47,7 +47,7 @@ export default function MyCoursesT({
     const fetchMySections = async () => {
       try {
         const response = await 
-        apiFetch('/api/instructors/me/sections');
+        apiFetch('/api/instructors/me/my-courses');
 
         if (response.status === 401) {
           setError('Your session has expired. Please log in again.');
@@ -175,7 +175,7 @@ export default function MyCoursesT({
                       <span>{course.semesterName}</span>
 
                       <span>
-                        <strong>{course.enrollmentCount}</strong> Students
+                        <strong>{course.enrolledStudentCount}</strong> Students
                       </span>
                     </div>
                   </div>

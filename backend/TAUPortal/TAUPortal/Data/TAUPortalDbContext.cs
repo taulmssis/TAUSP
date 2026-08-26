@@ -19,6 +19,8 @@ namespace TAUPortal.Data
         public DbSet<Student> Students { get; set; }
         public DbSet<StudentNumberSequence> StudentNumberSequences { get; set; }
         public DbSet<Instructor> Instructors { get; set; }
+        public DbSet<University> Universities { get; set; }
+        public DbSet<UniversityGpaPolicy> UniversityGpaPolicies { get; set; }
         public DbSet<Department> Departments { get; set; }
         public DbSet<Faculty> Faculties { get; set; }
         public DbSet<Course> Courses { get; set; }
@@ -82,8 +84,14 @@ namespace TAUPortal.Data
             modelBuilder.Entity<StudentNumberSequence>()
                 .HasKey(s => s.Year);
 
-            modelBuilder.Entity<CoursePre>().
-                HasKey(cp => new
+            modelBuilder.Entity<University>()
+                .HasKey(u => u.ID);
+
+            modelBuilder.Entity<UniversityGpaPolicy>()
+                .HasKey(p => p.ID);
+
+                modelBuilder.Entity<CoursePre>()
+                .HasKey(cp => new
                 {
                     cp.CourseID,
                     cp.PreCourseID
@@ -140,6 +148,20 @@ namespace TAUPortal.Data
                 .WithMany(d => d.Instructors)
                 .HasForeignKey(i => i.DepartmentID)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<UniversityGpaPolicy>()
+                .HasOne(p => p.University)
+                .WithMany(u => u.GpaPolicies)
+                .HasForeignKey(p => p.UniversityID)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<Department>(entity =>
+            {
+                entity.HasOne(d => d.University)
+                .WithMany(u => u.Departments)
+                .HasForeignKey(d => d.UniversityID)
+                .OnDelete(DeleteBehavior.Restrict);
+            });
 
             modelBuilder.Entity<Department>()
                 .HasOne(d => d.Faculty)
@@ -345,7 +367,12 @@ namespace TAUPortal.Data
                 .IsRequired();
             });
 
-            modelBuilder.Entity<Faculty>(b =>
+            modelBuilder.Entity<University>()
+               .Property(u => u.Name)
+               .IsRequired()
+               .HasMaxLength(150);
+
+                modelBuilder.Entity<Faculty>(b =>
             {
                 b.HasIndex(f => f.Name)
                 .IsUnique();
@@ -463,7 +490,23 @@ namespace TAUPortal.Data
                 .Property(s => s.CurrentCGPA)
                 .HasPrecision(3, 2);
 
-            modelBuilder.Entity<Course>()
+            modelBuilder.Entity<University>(entity =>
+            {
+                entity.Property(u => u.MaxCreditsPerSemester)
+                .HasPrecision(5, 2);
+
+                entity.Property(u => u.MaxRetakes)
+                .HasPrecision(3, 2);
+            });
+
+            modelBuilder.Entity<UniversityGpaPolicy>(entity =>
+            {
+                entity.Property(p => p.MinCGPA).HasPrecision(3, 2);
+                entity.Property(p => p.MaxCGPA).HasPrecision(3, 2);
+                entity.Property(p => p.MaxCreditsPerSemester).HasPrecision(5, 2);
+            });
+
+                modelBuilder.Entity<Course>()
                 .Property(c => c.TAUCredits)
                 .HasPrecision(3, 1);
 
@@ -477,12 +520,8 @@ namespace TAUPortal.Data
             modelBuilder.Entity<Assessment>()
                 .Property(a => a.Weight)
                 .HasPrecision(5, 2);
-            /* (Max Points Modelde commentlenib (men elememisem)) 
-             * 
-            - yalannn.. O gün sən demədin ki commentləyirəm max pointsi hələ?? 
 
-            hesenbeyy: bi de meni incitmiyin haqsiz yere
-
+            /* (Max Points Modelde commentlenib (men elememisem))
             modelBuilder.Entity<Assessment>()
                 .Property(a => a.MaxPoints)
                 .HasPrecision(5, 2); 

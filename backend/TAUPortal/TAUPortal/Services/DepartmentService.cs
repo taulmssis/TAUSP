@@ -46,6 +46,10 @@ namespace TAUPortal.Services
 
         public async Task<ServiceResult<DepartmentDetailsDto>> CreateDepartmentAsync(DepartmentCreateDto request, CancellationToken cancellationToken = default)
         {
+            var university = await _context.Universities.FirstOrDefaultAsync(u => u.ID == request.UniversityID, cancellationToken);
+            if (university == null)
+                return Fail(ErrorType.NotFound, "University not found.");
+
             var faculty = await _context.Faculties.FirstOrDefaultAsync(f => f.ID == request.FacultyId, cancellationToken);
             if (faculty == null)
                 return Fail(ErrorType.NotFound, "Faculty not found.");
@@ -67,6 +71,7 @@ namespace TAUPortal.Services
             {
                 DepartmentName = request.DepartmentName,
                 BelongedUni = request.BelongedUni,
+                UniversityID = request.UniversityID,
                 DepartmentHeadID = request.DepartmentHeadId,
                 FacultyID = request.FacultyId,
                 GradeSystem = request.GradeSystem
@@ -111,6 +116,16 @@ namespace TAUPortal.Services
 
             if (request.BelongedUni != null)
                 department.BelongedUni = request.BelongedUni;
+
+            if (request.UniversityID.HasValue)
+            {
+                var universityExists = await _context.Universities
+                    .AnyAsync(u => u.ID == request.UniversityID.Value, cancellationToken);
+                if (!universityExists)
+                    return Fail(ErrorType.NotFound, "University not found.");
+
+                department.UniversityID = request.UniversityID.Value;
+            }
 
             if (request.DepartmentHeadId.HasValue)
             {

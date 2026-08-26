@@ -94,6 +94,8 @@ builder.Services.AddScoped<ICalendarService, CalendarService>();
 builder.Services.AddScoped<IAuditLogService, AuditLogService>();
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, AuditingAuthorizationMiddlewareResultHandler>();
 builder.Services.AddScoped<StudentNumberSequenceService>();
+builder.Services.AddScoped<IUniversityService, UniversityService>();
+builder.Services.AddScoped<IUniversityGpaPolicyService, UniversityGpaPolicyService>();
 
 builder.Services.AddCors(options =>
 {
@@ -233,6 +235,7 @@ app.UseHttpsRedirection();
 
 app.UseCors("Frontend");
 
+Console.WriteLine($"[DEBUG] BasePath = '{app.Configuration["FileStorage:BasePath"]}'");
 
 app.UseStaticFiles(new StaticFileOptions
 {
