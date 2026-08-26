@@ -1,36 +1,5 @@
-import React, { useState } from 'react';
-
-const INITIAL_SECTIONS = [
-  {
-    id: 1,
-    courseCode: 'CNGB 111',
-    section: '01',
-    room: 'B-201',
-    capacity: 60,
-    assignees: [
-      { id: 'a1', name: 'Prof. Dr. Saul Goodman', role: 'Instructor' },
-      { id: 'a2', name: 'Aytaj Mammadova', role: 'Teaching Assistant' },
-    ],
-    students: [
-      { id: '20230101', name: 'Aytaj Mammadova' },
-      { id: '20230102', name: 'Hasanbey Aliyev' },
-      { id: '20220305', name: 'Elvin Ismayilov' },
-      { id: '20240012', name: 'Leyla Rahimli' },
-    ],
-  },
-  {
-    id: 2,
-    courseCode: 'CNGB 213',
-    section: '01',
-    room: 'A-104',
-    capacity: 40,
-    assignees: [{ id: 'a3', name: 'Dr. Sarah Johnson', role: 'Instructor' }],
-    students: [
-      { id: '20230101', name: 'Aytaj Mammadova' },
-      { id: '20220305', name: 'Elvin Ismayilov' },
-    ],
-  },
-];
+import React, { useState, useEffect } from 'react';
+import { apiFetch } from '../utils/api';
 
 const FACULTY_DIRECTORY = [
   'Prof. Dr. Saul Goodman',
@@ -43,35 +12,46 @@ const FACULTY_DIRECTORY = [
 const SYSTEM_ROLES = ['Instructor', 'Teaching Assistant'];
 
 export default function SectionManagementC() {
-  const [sections, setSections] = useState(INITIAL_SECTIONS);
+  const [sections, setSections] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [activeSection, setActiveSection] = useState(null);
   const [isDirty, setIsDirty] = useState(false); // Tracks unsaved changes
-  const [isSaving, setIsSaving] = useState(false);
 
   // Enrolment Modal State
   const [selectedUser, setSelectedUser] = useState('');
   const [assignedRole, setAssignedRole] = useState('Instructor');
 
-  // Single batch submission to future backend REST API / GraphQL endpoint
-  const handleSaveAllChanges = async () => {
-    setIsSaving(true);
-    try {
-      // Future API Call Example:
-      // await axios.post('/api/sections/batch-update', { sections });
-      console.log('Batch Payload submitting to backend:', sections);
+  useEffect(() => {
+    async function load() {
+      try {
+        const res = await apiFetch('/api/instructors/me/department/sections', { method: 'GET' });
+        if (!res.ok) throw new Error(`Status: ${res.status}`);
+        const data = await res.json();
 
-      // Simulate API latency
-      await new Promise((resolve) => setTimeout(resolve, 800));
-
-      setIsDirty(false);
-      alert('All section modifications and staff assignments saved successfully!');
-    } catch (error) {
-      console.error('Failed to sync changes:', error);
-      alert('Failed to save changes.');
-    } finally {
-      setIsSaving(false);
+        const withRosters = await Promise.all(
+          data.map(async (s) => {
+            const rosterRes = await apiFetch(`/api/enrollments/by-section/${s.id}`, { method: 'GET' });
+            const roster = rosterRes.ok ? await rosterRes.json() : [];
+            return {
+              id: s.id,
+              courseCode: s.courseCode,
+              section: s.sectionCode,
+              capacity: s.capacity,
+              assignees: [],
+              students: roster.map((e) => ({ id: e.studentID, name: `${e.studentFirstName} ${e.studentLastName}` })),
+            };
+          })
+        );
+        setSections(withRosters);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
     }
-  };
+    load();
+  }, []);
 
   // Staff Removal Function
   const handleRemoveStaff = (secId, assigneeId) => {
@@ -178,6 +158,9 @@ export default function SectionManagementC() {
     setSelectedUser('');
   };
 
+  if (loading) return <div style={{ padding: '24px' }}>Loading...</div>;
+  if (error) return <div style={{ padding: '24px', color: 'red' }}>Couldn't load sections: {error}</div>;
+
   return (
     <div style={{ padding: '24px', flex: 1, backgroundColor: '#f8f9fa', minHeight: '100vh' }}>
       <style>{`
@@ -209,13 +192,9 @@ export default function SectionManagementC() {
           </p>
         </div>
 
-        <button
-          className="btn-save"
-          onClick={handleSaveAllChanges}
-          disabled={!isDirty || isSaving}
-        >
-          {isSaving ? 'Syncing...' : isDirty ? 'Save All Changes to Server' : 'All Changes Saved'}
-        </button>
+        <span className="btn-save" style={{ opacity: 0.6, cursor: 'default' }}>
+          {isDirty ? 'Unsaved local changes (not yet connected to backend)' : 'No local changes'}
+        </span>
       </div>
 
       {/* Unsaved Changes Warning */}
@@ -234,7 +213,7 @@ export default function SectionManagementC() {
                   {sec.courseCode} — Section {sec.section}
                 </div>
                 <div style={{ fontSize: '0.82rem', color: '#6c757d', marginTop: '4px' }}>
-                  Room: {sec.room} | Capacity: {sec.students.length}/{sec.capacity} Students Enrolled
+                  Capacity: {sec.students.length}/{sec.capacity} Students Enrolled
                 </div>
               </div>
 

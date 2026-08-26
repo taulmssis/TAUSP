@@ -5,40 +5,33 @@ import { useAnnouncements } from '../utils/useAnnouncements';
 const CARD_COLORS = ['purple', 'teal', 'blue', 'cyan'];
 
 export default function MyCoursesC({ setActivePage, setSelectedCourse }) {
-  const [mySections, setMySections] = useState([]);
-  const [deptCourses, setDeptCourses] = useState([]);
+  const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   const { announcements, loading: announcementsLoading, reload: reloadAnnouncements } = useAnnouncements();
 
   useEffect(() => {
-    async function fetchCoordinatorData() {
+    async function fetchCoordinatorCourses() {
       setLoading(true);
       setError(null);
 
       try {
-        const [sectionsRes, coursesRes] = await Promise.all([
-          apiFetch('/api/instructors/me/sections', { method: 'GET' }),
-          apiFetch('/api/instructors/me/managed-department/courses', { method: 'GET' }),
-        ]);
-
-        if (!sectionsRes.ok) throw new Error(`Failed sections fetch: ${sectionsRes.status}`);
-        if (!coursesRes.ok) throw new Error(`Failed courses fetch: ${coursesRes.status}`);
-
-        const sectionsData = await sectionsRes.json();
-        const coursesData = await coursesRes.json();
-
-        setMySections(sectionsData);
-        setDeptCourses(coursesData);
+        const res = await apiFetch('/api/instructors/me/my-courses');
+        if (!res.ok) {
+          throw new Error(`Failed to fetch courses (${res.status})`);
+        }
+        const data = await res.json();
+        setCourses(Array.isArray(data) ? data : []);
       } catch (err) {
-        setError(err.message);
+        console.error('Error fetching coordinator courses:', err);
+        setError(err.message || 'Error loading courses.');
       } finally {
         setLoading(false);
       }
     }
 
-    fetchCoordinatorData();
+    fetchCoordinatorCourses();
   }, []);
 
   const latestAnnouncement = announcements?.[0];
@@ -59,17 +52,20 @@ export default function MyCoursesC({ setActivePage, setSelectedCourse }) {
           {error && <p style={{ color: 'red' }}>Error loading data: {error}</p>}
 
           {!loading && !error && (
-            <>
-              {/* MY COURSES / SECTIONS */}
-              <div className="course-grid coordinator-course-grid">
-                {mySections.map((section, idx) => {
+            <div className="course-grid coordinator-course-grid">
+              {courses.length === 0 ? (
+                <p style={{ color: '#666' }}>No courses assigned.</p>
+              ) : (
+                courses.map((course, idx) => {
                   const cardColor = CARD_COLORS[idx % CARD_COLORS.length];
+                  const courseId = course.id || course.ID || course.sectionId || course.courseId;
+
                   return (
                     <div
-                      key={section.id || section.ID}
+                      key={courseId || idx}
                       className="course-card"
                       onClick={() => {
-                        setSelectedCourse(section);
+                        setSelectedCourse(course);
                         setActivePage('CourseDetailsC');
                       }}
                       style={{
@@ -95,11 +91,12 @@ export default function MyCoursesC({ setActivePage, setSelectedCourse }) {
                             fontSize: '0.9rem',
                           }}
                         >
-                          {section.courseCode || section.CourseCode}: {section.courseName || section.CourseName} ({section.sectionCode || section.SectionCode})
+                          {course.courseCode || course.CourseCode}: {course.courseName || course.CourseName} 
+                          {course.sectionCode || course.SectionCode ? ` (${course.sectionCode || course.SectionCode})` : ''}
                         </span>
 
                         <span className="course-dept">
-                          Section Capacity: {section.capacity || section.Capacity}
+                          {course.departmentName || course.DepartmentName || `Capacity: ${course.capacity || course.Capacity || 'N/A'}`}
                         </span>
 
                         <div
@@ -107,87 +104,22 @@ export default function MyCoursesC({ setActivePage, setSelectedCourse }) {
                             marginTop: 'auto',
                             paddingTop: '12px',
                             display: 'flex',
-                            justify: 'space-between',
+                            justifyContent: 'space-between',
                             fontSize: '0.75rem',
                             color: '#666',
                           }}
                         >
-                          <span>{section.semesterName || section.SemesterName}</span>
+                          <span>{course.semesterName || course.SemesterName || 'Current Semester'}</span>
                           <span>
-                            <strong>{section.enrolledStudentCount ?? section.EnrolledStudentCount ?? 0}</strong> Students
+                            <strong>{course.enrolledStudentCount ?? course.EnrolledStudentCount ?? 0}</strong> Students
                           </span>
                         </div>
                       </div>
                     </div>
                   );
-                })}
-              </div>
-
-              {/* SECTION DIVIDER */}
-              <div className="course-divider">
-                <span>Department Courses</span>
-              </div>
-
-              {/* DEPARTMENT COURSES */}
-              <div className="course-grid coordinator-course-grid">
-                {deptCourses.map((course, idx) => {
-                  const cardColor = CARD_COLORS[idx % CARD_COLORS.length];
-                  return (
-                    <div
-                      key={course.id || course.ID}
-                      className="course-card"
-                      onClick={() => {
-                        setSelectedCourse(course);
-                        setActivePage('SectionManagementC');
-                      }}
-                      style={{
-                        cursor: 'pointer',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        height: '100%',
-                      }}
-                    >
-                      <div className={`card-banner banner-${cardColor}`}></div>
-                      <div
-                        className="card-body"
-                        style={{
-                          display: 'flex',
-                          flexDirection: 'column',
-                          flex: 1,
-                        }}
-                      >
-                        <span
-                          className="course-title"
-                          style={{
-                            fontWeight: '700',
-                            fontSize: '0.9rem',
-                          }}
-                        >
-                          {course.courseCode || course.CourseCode}: {course.courseName || course.CourseName}
-                        </span>
-
-                        <span className="course-dept">
-                          {course.departmentName || course.DepartmentName}
-                        </span>
-
-                        <div
-                          style={{
-                            marginTop: 'auto',
-                            paddingTop: '12px',
-                            display: 'flex',
-                            justify: 'space-between',
-                            fontSize: '0.75rem',
-                            color: '#666',
-                          }}
-                        >
-                          <span>TAU: {course.tauCredits || course.TAUCredits} | ECTS: {course.ectsCredits || course.ECTSCredits}</span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </>
+                })
+              )}
+            </div>
           )}
         </section>
       </main>

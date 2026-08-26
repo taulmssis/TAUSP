@@ -32,16 +32,15 @@ export default function CalendarPage() {
 
     async function loadCalendar() {
       try {
-        const meRes = await apiFetch('/api/students/me', { method: 'GET' });
-        if (!meRes.ok) throw new Error(`Status: ${meRes.status}`);
-        const me = await meRes.json();
-
-        const calRes = await apiFetch(`/api/students/${me.studentId}/calendar`, {
-          method: 'GET',
-        });
+        // Direct fetch via the authenticated self endpoint
+        const calRes = await apiFetch('/api/students/me/profile/calendar', { method: 'GET' });
         if (!calRes.ok) throw new Error(`Status: ${calRes.status}`);
+        
         const data = await calRes.json();
-        if (!cancelled) setEvents(data);
+        if (!cancelled) {
+          const eventsList = Array.isArray(data) ? data : data.events || [];
+          setEvents(eventsList);
+        }
       } catch (err) {
         if (!cancelled) setError(err.message);
       } finally {

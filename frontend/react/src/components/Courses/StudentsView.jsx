@@ -15,7 +15,7 @@ export default function StudentsView({ sectionId }) {
 
     const load = async () => {
       try {
-        const res = await apiFetch(`/api/instructors/me/sections/${sectionId}/students`, { method: 'GET' });
+        const res = await apiFetch(`/api/instructors/me/my-courses/${sectionId}/students`, { method: 'GET' });
         if (!res.ok) throw new Error(`Status: ${res.status}`);
         const data = await res.json();
         if (!cancelled) setStudents(data);
