@@ -1,41 +1,39 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { apiFetch } from '../utils/api';
 
 export default function AcademicRecordPage() {
-  // Total Credit Targets
-  const targetMetuCredits = 138.0;
+  const [transcript, setTranscript] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  // Total Earned Credits
-  const earnedMetuCredits = 102.0;
-  const earnedEctsCredits = 180.0;
+  useEffect(() => {
+    async function load() {
+      try {
+        const meRes = await apiFetch('/api/students/me/profile', { method: 'GET' });
+        if (!meRes.ok) throw new Error(`Status: ${meRes.status}`);
+        const me = await meRes.json();
 
-  // Single Overall Progress Percentage based on METU degree progress
-  const progressPercent = Math.min(
-    100,
-    Math.round((earnedMetuCredits / targetMetuCredits) * 100)
-  );
-
-  const semesters = [
-    {
-      term: 'Fall 2024 - 2025',
-      gpa: '3.60',
-      cgpa: '3.45',
-      courses: [
-        { code: 'PHYS105', name: 'General Physics I', metuCredit: '4.00', ects: '6.00', grade: 'AA' },
-        { code: 'MATH119', name: 'Calculus I', metuCredit: '5.00', ects: '7.00', grade: 'BA' },
-        { code: 'ENG101', name: 'English for Academic Purposes', metuCredit: '4.00', ects: '6.00', grade: 'AA' },
-      ]
-    },
-    {
-      term: 'Spring 2024 - 2025',
-      gpa: '3.55',
-      cgpa: '3.50',
-      courses: [
-        { code: 'PHYS106', name: 'General Physics II', metuCredit: '4.00', ects: '6.00', grade: 'BA' },
-        { code: 'MATH120', name: 'Calculus II', metuCredit: '5.00', ects: '7.00', grade: 'AA' },
-        { code: 'CENG230', name: 'Introduction to C Programming', metuCredit: '3.00', ects: '5.00', grade: 'AA' },
-      ]
+        const trRes = await apiFetch(`/api/students/${me.id}/transcript`, { method: 'GET' });
+        if (!trRes.ok) throw new Error(`Status: ${trRes.status}`);
+        setTranscript(await trRes.json());
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
     }
-  ];
+    load();
+  }, []);
+
+  if (loading) return <main className="content academic-record-content"><p>Loading...</p></main>;
+  if (error) return <main className="content academic-record-content"><p style={{ color: 'red' }}>Couldn't load transcript: {error}</p></main>;
+
+  const semesters = transcript.semesters;
+  const cgpa = transcript.cumulativeGpa;
+  const earnedMetuCredits = semesters.flatMap((s) => s.courses).reduce((sum, c) => sum + c.tauCredits, 0);
+  const earnedEctsCredits = semesters.flatMap((s) => s.courses).reduce((sum, c) => sum + c.ectsCredits, 0);
+  const targetMetuCredits = 138.0;
+  const progressPercent = Math.min(100, Math.round((earnedMetuCredits / targetMetuCredits) * 100));
 
   return (
     <main className="content academic-record-content">
@@ -74,8 +72,7 @@ export default function AcademicRecordPage() {
 
         {/* SUMMARY META METRICS */}
         <dl className="profile-meta record-meta">
-          <div><dt>Cumulative GPA:</dt><dd>3.50</dd></div>
-          <div><dt>Academic Standing:</dt><dd>HONOR</dd></div>
+          <div><dt>Cumulative GPA:</dt><dd>{cgpa != null ? cgpa.toFixed(2) : '—'}</dd></div>
           <div><dt>Completed METU Credits:</dt><dd>{earnedMetuCredits.toFixed(2)} Cr</dd></div>
           <div><dt>Completed ECTS Credits:</dt><dd>{earnedEctsCredits.toFixed(2)} ECTS</dd></div>
         </dl>
@@ -85,13 +82,12 @@ export default function AcademicRecordPage() {
       <section className="widget-box">
         <h4 className="block-title">Transcript History</h4>
 
-        {semesters.map((sem, idx) => (
-          <div key={idx} className="semester-block">
+        {semesters.map((sem) => (
+          <div key={sem.semesterId} className="semester-block">
             <div className="semester-header">
-              <h5>{sem.term}</h5>
+              <h5>{sem.semesterName}</h5>
               <div className="semester-stats">
-                <span><strong>GPA:</strong> {sem.gpa}</span>
-                <span><strong>CGPA:</strong> {sem.cgpa}</span>
+                <span><strong>GPA:</strong> {sem.semesterGPA.toFixed(2)}</span>
               </div>
             </div>
 
@@ -107,13 +103,13 @@ export default function AcademicRecordPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {sem.courses.map((course, cIdx) => (
-                    <tr key={cIdx}>
-                      <td>{course.code}</td>
-                      <td>{course.name}</td>
-                      <td>{course.metuCredit}</td>
-                      <td>{course.ects}</td>
-                      <td><strong>{course.grade}</strong></td>
+                  {sem.courses.map((course) => (
+                    <tr key={course.courseCode}>
+                      <td>{course.courseCode}</td>
+                      <td>{course.courseName}</td>
+                      <td>{course.tauCredits}</td>
+                      <td>{course.ectsCredits}</td>
+                      <td><strong>{course.letterGrade}</strong></td>
                     </tr>
                   ))}
                 </tbody>

@@ -44,6 +44,7 @@ export default function ChangePasswordPageC({ setActivePage }) {
     try {
       const response = await apiFetch('/api/auth/change-password', {
         method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           currentPassword,
           newPassword,

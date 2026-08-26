@@ -19,8 +19,8 @@ export default function MyCoursesC({ setActivePage, setSelectedCourse }) {
 
       try {
         const [sectionsRes, coursesRes] = await Promise.all([
-          apiFetch('/api/instructors/me/sections', { method: 'GET' }),
-          apiFetch('/api/instructors/me/managed-department/courses', { method: 'GET' }),
+          apiFetch('/api/instructors/me/department/sections', { method: 'GET' }),
+          apiFetch('/api/instructors/me/department/courses', { method: 'GET' }),
         ]);
 
         if (!sectionsRes.ok) throw new Error(`Failed sections fetch: ${sectionsRes.status}`);

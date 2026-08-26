@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from './api';
+import { getUserRoleFromToken } from './jwt';
 
 // Shared announcements fetch, newest first. Used by all topbars + notification pages.
 export function useAnnouncements() {
@@ -10,9 +11,11 @@ export function useAnnouncements() {
   useEffect(() => {
     let cancelled = false;
 
-    async function load() {
-      try {
-        const res = await apiFetch('/api/announcements', { method: 'GET' });
+        async function load() {
+        try {
+          const role = (getUserRoleFromToken() || '').toLowerCase();
+          const endpoint = role === 'student' ? '/api/students/me/announcements' : '/api/announcements';
+          const res = await apiFetch(endpoint, { method: 'GET' });
         if (!res.ok) throw new Error(`Status: ${res.status}`);
         const data = await res.json();
         if (cancelled) return;

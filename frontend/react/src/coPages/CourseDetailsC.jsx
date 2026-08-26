@@ -88,7 +88,7 @@ export default function CourseDetailsC({ courseData, onBack, activeSection }) {
             border: '1px solid #e0e0e0'
           }}
         >
-          {activeSection === 'submissionsC' && <SubmissionsViewC />}
+          {activeSection === 'submissionsC' && <SubmissionsViewC sectionId={course.id} />}
 
           {activeSection === 'gradesC' && <GradebookViewC courseData={course}/>}
 
