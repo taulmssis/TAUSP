@@ -1,21 +1,29 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { clearTokens } from '../utils/auth';
 import { useAuth } from '../context/AuthContext';
 import { useAnnouncements } from '../utils/useAnnouncements';
 import { isRecent, formatRelativeTime } from '../utils/time';
 
 export default function TopbarT({ setActivePage }) {
+  const { currentUser: instructor, loading } = useAuth();
+  const { announcements, error: announcementsError } = useAnnouncements();
+
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   const topbarRef = useRef(null);
-  const { currentUser } = useAuth();
-  const { announcements, error: announcementsError } = useAnnouncements();
 
   const recentCount = announcements.filter((a) => isRecent(a.createdAt)).length;
-  const fullName = currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : 'Instructor';
-  const initials = currentUser
-    ? `${(currentUser.firstName || '')[0] || ''}${(currentUser.lastName || '')[0] || ''}`.toUpperCase()
-    : '';
+
+  const displayName = loading
+    ? 'Loading...'
+    : instructor
+      ? `${instructor.firstName} ${instructor.lastName}`
+      : 'Instructor';
+
+  const initials = instructor
+    ? `${(instructor.firstName || '')[0] || ''}${(instructor.lastName || '')[0] || ''}`.toUpperCase()
+    : '--';
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -59,24 +67,49 @@ export default function TopbarT({ setActivePage }) {
               <div className="dropdown-header">Faculty Notifications</div>
               <div className="dropdown-divider" />
               {announcementsError && (
-                <p style={{ padding: '10px', fontSize: '0.8rem' }}>Couldn't load announcements.</p>
+                <p style={{ padding: '10px', fontSize: '0.8rem', color: 'red' }}>
+                  Couldn't load announcements.
+                </p>
               )}
               {!announcementsError && announcements.length === 0 && (
                 <p style={{ padding: '10px', fontSize: '0.8rem' }}>No announcements yet.</p>
               )}
               {!announcementsError &&
                 announcements.slice(0, 5).map((a) => (
-                  <a key={a.id} className="notification-item" href="#" onClick={(e) => e.preventDefault()}>
-                    <div className="notification-title">{a.title}</div>
-                    <div className="notification-text">{a.content}</div>
-                    <span className="notification-time">{formatRelativeTime(a.createdAt)}</span>
-                  </a>
+                  <React.Fragment key={a.id}>
+                    <a
+                      className="notification-item"
+                      href="#"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setIsNotifOpen(false);
+                        setActivePage('NotificationsT');
+                      }}
+                    >
+                      <div className="notification-title">{a.title}</div>
+                      <div className="notification-text">{a.content}</div>
+                      <span className="notification-time">{formatRelativeTime(a.createdAt)}</span>
+                    </a>
+                    <div className="dropdown-divider" />
+                  </React.Fragment>
                 ))}
+              <a
+                className="notification-item view-all"
+                href="#"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setIsNotifOpen(false);
+                  setActivePage('NotificationsT');
+                }}
+                style={{ textAlign: 'center', fontWeight: 'bold', color: '#645067' }}
+              >
+                View All Notifications
+              </a>
             </div>
           )}
         </div>
 
-        <span className="user-name">{fullName}</span>
+        <span className="user-name">{displayName}</span>
         <div className="profile-circle">{initials}</div>
 
         <div className="dropdown">
@@ -109,9 +142,18 @@ export default function TopbarT({ setActivePage }) {
               <a
                 className="dropdown-item"
                 href="#"
-                onClick={(e) => {
+                onClick={async (e) => {
                   e.preventDefault();
                   setIsProfileOpen(false);
+                  const refreshToken = localStorage.getItem('refreshToken');
+                  try {
+                    await fetch('/api/auth/logout', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ refreshToken }),
+                    });
+                  } catch {}
+                  clearTokens();
                   setActivePage('login');
                 }}
               >
