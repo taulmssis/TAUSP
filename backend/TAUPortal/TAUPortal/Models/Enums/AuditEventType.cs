@@ -34,6 +34,15 @@ namespace TAUPortal.Models.Enums
         UserDeactivated,
 
         // Academic Structure
+
+        UniversityCreated,
+        UniversityUpdated,
+        UniversityDeleted,
+
+        GpaPolicyCreated,
+        GpaPolicyUpdated,
+        GpaPolicyDeleted,
+
         DepartmentCreated,
         DepartmentUpdated,
         DepartmentDeleted,

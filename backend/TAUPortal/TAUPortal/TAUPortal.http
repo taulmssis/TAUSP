@@ -162,16 +162,14 @@ Content-Type: application/json
 
 ### -> the response includes a generated temporary password (UserCreatedDto.TemporaryPassword).
 ### Copy it into adminPassword below, and the generated Username into adminUsername.
-@adminUsername = admin1
-@adminPassword = !hZRxI8EyAvT
 
 ### 3. Log in as the new admin to get a real Bearer token for everything Admin-gated below.
 POST {{baseUrl}}/api/auth/login
 Content-Type: application/json
 
 {
-  "Username": "admin1",
-  "Password": "!hZRxI8EyAvT"
+  "Username": "u240100016",
+  "Password": "BFc$Yv*lpYUF"
 }
 
 ### -> copy the returned "token" (the JWT access token, not the refresh token) below.

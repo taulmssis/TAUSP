@@ -77,6 +77,39 @@ namespace TAUPortal.Services
             };
         }
 
+        public async Task<ServiceResult<List<AnnouncementDetailsDto>>> GetAnnouncementsForStudentAsync(
+    int studentId,
+    CancellationToken cancellationToken = default)
+        {
+            var student = await _context.Students
+                .AsNoTracking()
+                .Where(s => s.ID == studentId)
+                .Select(s => new { s.DepartmentID })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (student == null)
+                return Fail<List<AnnouncementDetailsDto>>(ErrorType.NotFound, "Student not found.");
+
+            var enrolledSectionIds = await _context.Enrollments
+                .Where(e => e.StudentID == studentId && e.Status == EnrollmentStatus.Enrolled)
+                .Select(e => e.SectionID)
+                .ToListAsync(cancellationToken);
+
+            var announcements = await _context.Announcements
+                .AsNoTracking()
+                .Where(a =>
+                    (a.DepartmentID != null && a.DepartmentID == student.DepartmentID) ||
+                    (a.SectionID != null && enrolledSectionIds.Contains(a.SectionID.Value)))
+                .OrderByDescending(a => a.CreatedAt)
+                .Select(ProjectToDto)
+                .ToListAsync(cancellationToken);
+
+            return new ServiceResult<List<AnnouncementDetailsDto>>
+            {
+                Success = true,
+                Data = announcements
+            };
+        }
         public async Task<ServiceResult<AnnouncementDetailsDto>> CreateAnnouncementAsync(
             int userId,
             AnnouncementCreateDto request,

@@ -58,9 +58,11 @@ export async function apiFetch(url, options = {}) {
       });
     } catch (err) {
       clearTokens();
-      window.location.href = '/login';
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login';
     }
   }
 
   return res;
+    }
 }

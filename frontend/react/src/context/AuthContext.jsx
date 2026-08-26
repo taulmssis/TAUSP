@@ -1,3 +1,4 @@
+// src/context/AuthContext.jsx
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiFetch } from '../utils/api';
@@ -9,7 +10,9 @@ const AuthContext = createContext(null);
 // "me" endpoint differs per role - no self-service endpoint exists for Admin.
 const ME_ENDPOINT_BY_ROLE = {
   student: '/api/students/me',
+  teacher: '/api/instructors/me',
   instructor: '/api/instructors/me',
+  coordinator: '/api/instructors/me',
   departmenthead: '/api/instructors/me',
 };
 
@@ -19,13 +22,16 @@ export function AuthProvider({ children }) {
   const navigate = useNavigate();
 
   async function loadUser() {
+    const hasToken = !!localStorage.getItem('accessToken');
+    if (!hasToken) {
+      setLoading(false);
+      return; // Not logged in — stop execution early.
+    }
+
     const role = (getUserRoleFromToken() || '').toLowerCase();
     const endpoint = ME_ENDPOINT_BY_ROLE[role];
 
-    // No token, or no matching "me" endpoint for this role (e.g. Admin) -
-    // nothing to load, not an error. Returning here without calling apiFetch
-    // is also what stops the login page from looping: apiFetch's 401 handling
-    // is what forces a redirect to /login.
+    // No matching "me" endpoint for this role (e.g. Admin) - skip API call to avoid 401 loops.
     if (!endpoint) {
       setCurrentUser(null);
       setLoading(false);
@@ -47,11 +53,9 @@ export function AuthProvider({ children }) {
       const data = await response.json();
       setCurrentUser(data);
     } catch (error) {
-      console.error('Failed to load user:', error);
+      console.error('Failed to load current user:', error);
 
-      // Only a real auth failure should force logout - a non-401 error here
-      // shouldn't kick the user out just because this fetch had trouble.
-      if (error.message === 'UNAUTHORIZED') {
+      if (error.message === 'UNAUTHORIZED' || error.message.includes('401')) {
         clearTokens();
         setCurrentUser(null);
         navigate('/login');

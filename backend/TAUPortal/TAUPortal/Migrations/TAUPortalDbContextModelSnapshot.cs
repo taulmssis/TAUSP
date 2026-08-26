@@ -348,6 +348,9 @@ namespace TAUPortal.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int>("UniversityID")
+                        .HasColumnType("integer");
+
                     b.HasKey("ID");
 
                     b.HasIndex("DepartmentHeadID")
@@ -357,6 +360,8 @@ namespace TAUPortal.Migrations
                         .IsUnique();
 
                     b.HasIndex("FacultyID");
+
+                    b.HasIndex("UniversityID");
 
                     b.ToTable("Departments");
                 });
@@ -822,6 +827,68 @@ namespace TAUPortal.Migrations
                     b.ToTable("SubmissionFiles");
                 });
 
+            modelBuilder.Entity("TAUPortal.Models.Tables.University", b =>
+                {
+                    b.Property<int>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("ID"));
+
+                    b.Property<decimal>("MaxCreditsPerSemester")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<int>("MaxRetakes")
+                        .HasPrecision(3, 2)
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MaxRetakesPerSemester")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.HasKey("ID");
+
+                    b.ToTable("Universities");
+                });
+
+            modelBuilder.Entity("TAUPortal.Models.Tables.UniversityGpaPolicy", b =>
+                {
+                    b.Property<int>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("ID"));
+
+                    b.Property<decimal>("MaxCGPA")
+                        .HasPrecision(3, 2)
+                        .HasColumnType("numeric(3,2)");
+
+                    b.Property<decimal>("MaxCreditsPerSemester")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<int>("MaxRetakesPerSemester")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("MinCGPA")
+                        .HasPrecision(3, 2)
+                        .HasColumnType("numeric(3,2)");
+
+                    b.Property<int>("UniversityID")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ID");
+
+                    b.HasIndex("UniversityID");
+
+                    b.ToTable("UniversityGpaPolicies");
+                });
+
             modelBuilder.Entity("TAUPortal.Models.Tables.User", b =>
                 {
                     b.Property<int>("ID")
@@ -1025,9 +1092,17 @@ namespace TAUPortal.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("TAUPortal.Models.Tables.University", "University")
+                        .WithMany("Departments")
+                        .HasForeignKey("UniversityID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("DepartmentHead");
 
                     b.Navigation("Faculty");
+
+                    b.Navigation("University");
                 });
 
             modelBuilder.Entity("TAUPortal.Models.Tables.Enrollment", b =>
@@ -1218,6 +1293,17 @@ namespace TAUPortal.Migrations
                     b.Navigation("StudentSubmission");
                 });
 
+            modelBuilder.Entity("TAUPortal.Models.Tables.UniversityGpaPolicy", b =>
+                {
+                    b.HasOne("TAUPortal.Models.Tables.University", "University")
+                        .WithMany("GpaPolicies")
+                        .HasForeignKey("UniversityID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("University");
+                });
+
             modelBuilder.Entity("TAUPortal.Models.Tables.User", b =>
                 {
                     b.HasOne("TAUPortal.Models.Tables.Person", "Person")
@@ -1338,6 +1424,13 @@ namespace TAUPortal.Migrations
             modelBuilder.Entity("TAUPortal.Models.Tables.StudentSubmission", b =>
                 {
                     b.Navigation("SubmissionFiles");
+                });
+
+            modelBuilder.Entity("TAUPortal.Models.Tables.University", b =>
+                {
+                    b.Navigation("Departments");
+
+                    b.Navigation("GpaPolicies");
                 });
 
             modelBuilder.Entity("TAUPortal.Models.Tables.User", b =>

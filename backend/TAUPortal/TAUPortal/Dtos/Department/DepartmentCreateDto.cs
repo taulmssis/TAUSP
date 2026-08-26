@@ -7,6 +7,7 @@ namespace TAUPortal.Dtos.Department
         [Required][StringLength(100, MinimumLength = 2)]  string DepartmentName,
         [Required][StringLength(100, MinimumLength = 2)] string BelongedUni,
         int? DepartmentHeadId,
+        int UniversityID,
         [Required] int FacultyId,
         [Required] GradeSystem GradeSystem
         );

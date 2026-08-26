@@ -8,7 +8,7 @@ namespace TAUPortal.Controllers
 {
     [Route("api/people")]
     [ApiController]
-    //[Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin")]
     public class PeopleController : ControllerBase
     {
         private readonly IPersonService _personService;

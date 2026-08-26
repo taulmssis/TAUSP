@@ -11,6 +11,9 @@ namespace TAUPortal.Interfaces
         Task<ServiceResult<AnnouncementDetailsDto>> GetAnnouncementByIdAsync(
             int id,
             CancellationToken cancellationToken = default);
+        Task<ServiceResult<List<AnnouncementDetailsDto>>> GetAnnouncementsForStudentAsync(
+            int studentId,
+            CancellationToken cancellationToken = default);
 
         Task<ServiceResult<AnnouncementDetailsDto>> CreateAnnouncementAsync(
             int userId,

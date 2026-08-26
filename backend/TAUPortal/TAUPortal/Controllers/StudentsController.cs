@@ -40,23 +40,10 @@ namespace TAUPortal.Controllers
             return Ok(result.Data);
         }
 
-        // GET: api/students/me
-        [Authorize(Roles = "Student")]
-        [HttpGet("me")]
-        public async Task<IActionResult> GetMyStudentInfo(CancellationToken cancellationToken)
-        {
-            var personIdClaim = User.FindFirst("PersonID")?.Value;
-
-            if (personIdClaim == null || !int.TryParse(personIdClaim, out var personId))
-                return Unauthorized();
-
-            var result = await _studentService.GetStudentByPersonIdAsync(personId, cancellationToken);
-
-            if (!result.Success)
-                return this.ToActionResult(result);
-
-            return Ok(result.Data);
-        }
+        // NOTE: "me" used to live here and duplicated StudentMeController
+        // (api/students/me/...) one-for-one, so it was removed from this controller - it is
+        // now Admin/DepartmentHead-only student management, and StudentMeController is the
+        // single home for "my own data" endpoints.
 
         // POST: api/students
         [Authorize(Roles = "Admin")]

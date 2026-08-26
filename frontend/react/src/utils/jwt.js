@@ -18,6 +18,14 @@ export function getUserRoleFromToken() {
   const token = localStorage.getItem('accessToken');
   if (!token) return null;
   const decoded = parseJwt(token);
-  // Returns role claims from JWT payload (e.g. decoded.role or decoded.roleName)
-  return decoded?.role || decoded?.roleName || localStorage.getItem('userRole');
+  if (!decoded) return localStorage.getItem('userRole');
+
+  // Full .NET claim URI or standard 'role' key
+  const roleUri = 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/role';
+  return (
+    decoded[roleUri] ||
+    decoded.role ||
+    decoded.roleName ||
+    localStorage.getItem('userRole')
+  );
 }

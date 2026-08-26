@@ -152,6 +152,120 @@ namespace TAUPortal.Services
             };
         }
 
+        public async Task<ServiceResult<List<SectionAvailabilityDto>>> GetAvailableSectionsForSelfAsync(
+    CallerContext caller,
+    int semesterId,
+    CancellationToken cancellationToken = default)
+        {
+            var student = await _context.Students
+                .FirstOrDefaultAsync(s => s.PersonID == caller.PersonId, cancellationToken);
+
+            if (student == null)
+                return Fail<List<SectionAvailabilityDto>>(ErrorType.Forbidden, "No student record is associated with this account.");
+
+            var sections = await _context.Sections
+                .Where(s => s.SemesterID == semesterId)
+                .Include(s => s.Course).ThenInclude(c => c.Prerequisites)
+                .Include(s => s.Course).ThenInclude(c => c.Department).ThenInclude(d => d.University)
+                .Include(s => s.Enrollments)
+                .ToListAsync(cancellationToken);
+
+            if (sections.Count == 0)
+            {
+                return new ServiceResult<List<SectionAvailabilityDto>>
+                {
+                    Success = true,
+                    Data = new List<SectionAvailabilityDto>()
+                };
+            }
+
+            // Same "completed prerequisites" lookup CreateEnrollmentForSelfAsync uses, computed
+            // once here instead of once per candidate section.
+            var completedCourseIds = await _context.Enrollments
+                .Where(e => e.StudentID == student.ID && e.Status == EnrollmentStatus.Complete)
+                .Select(e => e.Section.CourseID)
+                .ToListAsync(cancellationToken);
+
+            // Same "how many times have I taken this course" lookup, keyed by course this time
+            // since we're checking many candidate sections instead of one.
+            var attemptCountsByCourse = await _context.Enrollments
+                .Where(e => e.StudentID == student.ID)
+                .GroupBy(e => e.Section.CourseID)
+                .Select(g => new { CourseID = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(g => g.CourseID, g => g.Count, cancellationToken);
+
+            // Same "current semester load" CreateEnrollmentForSelfAsync computes, plus which
+            // sections the student is already enrolled in this semester.
+            var activeEnrollments = await _context.Enrollments
+                .Where(e => e.StudentID == student.ID
+                    && e.Status == EnrollmentStatus.Enrolled
+                    && e.Section.SemesterID == semesterId)
+                .Include(e => e.Section).ThenInclude(s => s.Course)
+                .ToListAsync(cancellationToken);
+
+            var currentLoad = activeEnrollments.Sum(e => e.Section.Course.TAUCredits);
+            var activeRetakesThisSemester = activeEnrollments.Count(e => e.AttemptNo > 1);
+            var alreadyEnrolledSectionIds = activeEnrollments.Select(e => e.SectionID).ToHashSet();
+
+            // Same GPA-banded policy lookup, batched per distinct university instead of per section.
+            var universityIds = sections.Select(s => s.Course.Department.University.ID).Distinct().ToList();
+            var policies = await _context.UniversityGpaPolicies
+                .Where(p => universityIds.Contains(p.UniversityID))
+                .ToListAsync(cancellationToken);
+
+            var result = new List<SectionAvailabilityDto>();
+
+            foreach (var section in sections)
+            {
+                var university = section.Course.Department.University;
+                var policy = policies.FirstOrDefault(p =>
+                    p.UniversityID == university.ID &&
+                    p.MinCGPA <= (student.CurrentCGPA ?? 0) &&
+                    p.MaxCGPA >= (student.CurrentCGPA ?? 0));
+
+                var maxCredits = policy?.MaxCreditsPerSemester ?? university.MaxCreditsPerSemester;
+                var maxRetakes = policy?.MaxRetakesPerSemester ?? university.MaxRetakesPerSemester;
+
+                var enrolledCount = section.Enrollments.Count(e => e.Status == EnrollmentStatus.Enrolled);
+                var previousAttempts = attemptCountsByCourse.TryGetValue(section.CourseID, out var attempts) ? attempts : 0;
+
+                string? reason = null;
+
+                if (alreadyEnrolledSectionIds.Contains(section.ID))
+                {
+                    reason = "You are already enrolled in this section.";
+                }
+                else if (enrolledCount >= section.Capacity)
+                {
+                    reason = "This section is full.";
+                }
+                else
+                {
+                    var requiredCourseIds = section.Course.Prerequisites.Select(cp => cp.PreCourseID).ToList();
+                    var missingPrereqs = requiredCourseIds.Except(completedCourseIds).ToList();
+
+                    if (missingPrereqs.Count > 0)
+                        reason = "You have not completed all prerequisite courses.";
+                    else if (currentLoad + section.Course.TAUCredits > maxCredits)
+                        reason = $"Enrolling would exceed your {maxCredits}-credit limit for this semester.";
+                    else if (previousAttempts > 0 && activeRetakesThisSemester >= maxRetakes)
+                        reason = $"You may only retake {maxRetakes} course(s) per semester.";
+                }
+
+                result.Add(new SectionAvailabilityDto(
+                    section.ID,
+                    section.Course.CourseCode,
+                    section.Course.CourseName,
+                    section.SectionCode,
+                    section.Capacity,
+                    enrolledCount,
+                    reason == null,
+                    reason
+                ));
+            }
+
+            return new ServiceResult<List<SectionAvailabilityDto>> { Success = true, Data = result };
+        }
         public async Task<ServiceResult<EnrollmentDto>> CreateEnrollmentForSelfAsync(
             CallerContext caller,
             EnrollmentCreateDto request,
@@ -198,6 +312,43 @@ namespace TAUPortal.Services
 
             int previousAttempts = await _context.Enrollments
                 .CountAsync(e => e.StudentID == student.ID && e.SectionID == request.SectionID, cancellationToken);
+
+            var university = await _context.Departments
+                .Where(d => d.ID == section.Course.DepartmentID)
+                .Select(d => d.University)
+                .FirstAsync(cancellationToken);
+
+            var policy = await _context.UniversityGpaPolicies
+                .Where(p => p.UniversityID == university.ID
+                    && p.MinCGPA <= (student.CurrentCGPA ?? 0)
+                    && p.MaxCGPA >= (student.CurrentCGPA ?? 0))
+                .FirstOrDefaultAsync(cancellationToken);
+
+            var maxCredits = policy?.MaxCreditsPerSemester ?? university.MaxCreditsPerSemester;
+            var maxRetakes = policy?.MaxRetakesPerSemester ?? university.MaxRetakesPerSemester;
+
+            var currentLoad = await _context.Enrollments
+                .Where(e => e.StudentID == student.ID
+                    && e.Status == EnrollmentStatus.Enrolled
+                    && e.Section.SemesterID == section.SemesterID)
+                .SumAsync(e => (decimal?)e.Section.Course.TAUCredits, cancellationToken) ?? 0;
+
+            if (currentLoad + section.Course.TAUCredits > maxCredits)
+                return Fail<EnrollmentDto>(ErrorType.Conflict,
+                    $"Enrolling would exceed your {maxCredits}-credit limit for this semester.");
+
+            if (previousAttempts > 0)
+            {
+                var activeRetakesThisSemester = await _context.Enrollments
+                    .CountAsync(e => e.StudentID == student.ID
+                        && e.AttemptNo > 1
+                        && e.Status == EnrollmentStatus.Enrolled
+                        && e.Section.SemesterID == section.SemesterID, cancellationToken);
+
+                if (activeRetakesThisSemester >= maxRetakes)
+                    return Fail<EnrollmentDto>(ErrorType.Conflict,
+                        $"You may only retake {maxRetakes} course(s) per semester.");
+            }
 
             var enrollment = new Enrollment
             {

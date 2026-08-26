@@ -9,7 +9,7 @@ export default function PersonalInfo() {
   useEffect(() => {
     async function loadStudent() {
       try {
-        const response = await apiFetch("/api/students/me", 
+        const response = await apiFetch("/api/students/me/profile", 
         {
           method: "GET"
         });
@@ -96,7 +96,7 @@ export default function PersonalInfo() {
           <h2>{fullName || "—"}</h2>
 
           <p className="student-id">
-            Student ID: {student.studentId ?? "—"}
+            Student ID: {student.studentNumber ?? "—"}
           </p>
 
           <div className="badges">

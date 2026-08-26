@@ -161,6 +161,43 @@ namespace TAUPortal.Services
                 ? Task.FromResult(true)
                 : AccessGuard.IsSectionStaffAsync(_db, caller.PersonId, sectionId, cancellationToken);
 
+        public async Task<ServiceResult<List<AssessmentResultDetailsDto>>> GetForEnrollmentAsync(
+            int enrollmentId,
+            CallerContext caller,
+            CancellationToken cancellationToken = default)
+        {
+            var sectionId = await AccessGuard.GetEnrollmentSectionIdAsync(_db, enrollmentId, cancellationToken);
+            if (sectionId is null)
+            {
+                return Fail<List<AssessmentResultDetailsDto>>(ErrorType.NotFound, "Enrollment not found.");
+            }
+
+            // Section staff/Admin may look up any enrollment in a section they teach; a
+            // Student may only ever look up their own enrollment.
+            var authorized = caller.IsAdmin
+                || await AccessGuard.IsSectionStaffAsync(_db, caller.PersonId, sectionId.Value, cancellationToken)
+                || await AccessGuard.OwnsEnrollmentAsync(_db, caller.PersonId, enrollmentId, cancellationToken);
+
+            if (!authorized)
+            {
+                return Fail<List<AssessmentResultDetailsDto>>(
+                    ErrorType.Forbidden,
+                    "You are not authorized to view results for this enrollment.");
+            }
+
+            var dtos = await _db.AssessmentResults
+                .AsNoTracking()
+                .Where(r => r.EnrollmentID == enrollmentId)
+                .Select(r => new AssessmentResultDetailsDto(r.ID, r.AssessmentID, r.EnrollmentID, r.Score))
+                .ToListAsync(cancellationToken);
+
+            return new ServiceResult<List<AssessmentResultDetailsDto>>
+            {
+                Success = true,
+                Data = dtos
+            };
+        }
+
         private static ServiceResult<T> Fail<T>(ErrorType errorType, string? message)
             => new() { Success = false, ErrorType = errorType, ErrorMessage = message };
     }
