@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { getAccessToken } from '../utils/auth';
+import { apiFetch } from '../utils/api';
 
 export default function ChangePasswordPageC({ setActivePage }) {
   const [currentPassword, setCurrentPassword] = useState('');
@@ -42,22 +42,16 @@ export default function ChangePasswordPageC({ setActivePage }) {
     setLoading(true);
 
     try {
-      const token = getAccessToken();
-      const response = await fetch('/api/auth/change-password', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
+      const response = await apiFetch('/api/auth/change-password', {
+        method: 'PUT',
         body: JSON.stringify({
           currentPassword,
           newPassword,
         }),
       });
 
-      const data = await response.json();
-
       if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
         throw new Error(data.message || 'Failed to update password.');
       }
 

@@ -61,7 +61,7 @@ builder.Services.AddOpenApi();
 
 builder.Services.AddDbContextFactory<TAUPortalDbContext>(options =>
     options.UseNpgsql(
-        builder.Configuration.GetConnectionString("TAUSP")
+        builder.Configuration.GetConnectionString("DefaultConnection")
     ));
 
 builder.Services.AddScoped<TAUPortalDbContext>(sp =>
