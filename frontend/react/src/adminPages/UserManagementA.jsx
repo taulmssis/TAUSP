@@ -3,6 +3,7 @@ import { apiFetch } from '../utils/api';
 
 export default function UserManagementA() {
   const [users, setUsers] = useState([]);
+  const [lockedIds, setLockedIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -10,9 +11,16 @@ export default function UserManagementA() {
 
   async function loadUsers() {
     try {
-      const res = await apiFetch('/api/users', { method: 'GET' });
-      if (!res.ok) throw new Error(`Status: ${res.status}`);
-      setUsers(await res.json());
+      const [usersRes, lockedRes] = await Promise.all([
+        apiFetch('/api/users', { method: 'GET' }),
+        apiFetch('/api/users/locked', { method: 'GET' }),
+      ]);
+      if (!usersRes.ok) throw new Error(`Status: ${usersRes.status}`);
+      if (!lockedRes.ok) throw new Error(`Status: ${lockedRes.status}`);
+      const usersData = await usersRes.json();
+      const lockedData = await lockedRes.json();
+      setUsers(usersData);
+      setLockedIds(new Set(lockedData.map((l) => l.id)));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -33,6 +41,16 @@ export default function UserManagementA() {
       await loadUsers();
     } catch (err) {
       alert(`Could not update user: ${err.message}`);
+    }
+  };
+
+  const handleUnlock = async (id) => {
+    try {
+      const res = await apiFetch(`/api/users/${id}/unlock`, { method: 'PUT' });
+      if (!res.ok) throw new Error(`Status: ${res.status}`);
+      await loadUsers();
+    } catch (err) {
+      alert(`Could not unlock user: ${err.message}`);
     }
   };
 
@@ -101,26 +119,39 @@ export default function UserManagementA() {
             </tr>
           </thead>
           <tbody>
-            {filteredUsers.map((u) => (
-              <tr key={u.id}>
-                <td>{u.username}</td>
-                <td>{u.roleName}</td>
-                <td>{u.universityEmail}</td>
-                <td>
-                  <span style={{ color: u.isActive ? '#2b8a3e' : '#d9534f', fontWeight: 600 }}>
-                    {u.isActive ? 'Active' : 'Inactive'}
-                  </span>
-                </td>
-                <td style={{ display: 'flex', gap: '6px' }}>
-                  <button className="db-btn" style={{ background: '#645067', color: '#fff' }} onClick={() => handleToggleActive(u)}>
-                    {u.isActive ? 'Deactivate' : 'Activate'}
-                  </button>
-                  <button className="db-btn" style={{ background: '#d9534f', color: '#fff' }} onClick={() => handleDelete(u.id)}>
-                    Delete
-                  </button>
-                </td>
-              </tr>
-            ))}
+            {filteredUsers.map((u) => {
+              const isLocked = lockedIds.has(u.id);
+              return (
+                <tr key={u.id}>
+                  <td>{u.username}</td>
+                  <td>{u.roleName}</td>
+                  <td>{u.universityEmail}</td>
+                  <td>
+                    {isLocked ? (
+                      <span style={{ color: '#d9534f', fontWeight: 600 }}>Locked</span>
+                    ) : (
+                      <span style={{ color: u.isActive ? '#2b8a3e' : '#d9534f', fontWeight: 600 }}>
+                        {u.isActive ? 'Active' : 'Inactive'}
+                      </span>
+                    )}
+                  </td>
+                  <td style={{ display: 'flex', gap: '6px' }}>
+                    {isLocked ? (
+                      <button className="db-btn" style={{ background: '#e0a800', color: '#fff' }} onClick={() => handleUnlock(u.id)}>
+                        Unlock
+                      </button>
+                    ) : (
+                      <button className="db-btn" style={{ background: '#645067', color: '#fff' }} onClick={() => handleToggleActive(u)}>
+                        {u.isActive ? 'Deactivate' : 'Activate'}
+                      </button>
+                    )}
+                    <button className="db-btn" style={{ background: '#d9534f', color: '#fff' }} onClick={() => handleDelete(u.id)}>
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
             {filteredUsers.length === 0 && (
               <tr><td colSpan="5" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>No users matched your query.</td></tr>
             )}

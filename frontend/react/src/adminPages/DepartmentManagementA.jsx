@@ -5,7 +5,6 @@ const GRADE_SYSTEMS = ['METUSystem', 'ITUSystem', 'HacettepeSystem'];
 
 export default function DepartmentManagementA() {
   const [departments, setDepartments] = useState([]);
-  const [faculties, setFaculties] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -18,14 +17,9 @@ export default function DepartmentManagementA() {
 
   async function loadAll() {
     try {
-      const [deptRes, facRes] = await Promise.all([
-        apiFetch('/api/departments', { method: 'GET' }),
-        apiFetch('/api/Faculties', { method: 'GET' }),
-      ]);
-      if (!deptRes.ok) throw new Error(`Status: ${deptRes.status}`);
-      if (!facRes.ok) throw new Error(`Status: ${facRes.status}`);
-      setDepartments(await deptRes.json());
-      setFaculties(await facRes.json());
+      const res = await apiFetch('/api/departments', { method: 'GET' });
+      if (!res.ok) throw new Error(`Status: ${res.status}`);
+      setDepartments(await res.json());
     } catch (err) {
       setError(err.message);
     } finally {
@@ -34,9 +28,6 @@ export default function DepartmentManagementA() {
   }
 
   useEffect(() => { loadAll(); }, []);
-
-  const facultyName = (facultyId) =>
-    faculties.find((f) => f.facultyId === facultyId)?.facultyName || `Faculty #${facultyId}`;
 
   const handleAdd = async (e) => {
     e.preventDefault();
@@ -102,12 +93,7 @@ export default function DepartmentManagementA() {
         <form onSubmit={handleAdd} style={{ display: 'flex', gap: '10px', marginBottom: '16px', flexWrap: 'wrap' }}>
           <input type="text" placeholder="Department name" value={newName} onChange={(e) => setNewName(e.target.value)} className="db-input" required style={{ width: '200px' }} />
           <input type="text" placeholder="Belonged university" value={newBelongedUni} onChange={(e) => setNewBelongedUni(e.target.value)} className="db-input" required style={{ width: '180px' }} />
-          <select value={newFacultyId} onChange={(e) => setNewFacultyId(e.target.value)} className="db-input" required>
-            <option value="">Select faculty...</option>
-            {faculties.map((f) => (
-              <option key={f.facultyId} value={f.facultyId}>{f.facultyName}</option>
-            ))}
-          </select>
+          <input type="number" placeholder="Faculty ID" value={newFacultyId} onChange={(e) => setNewFacultyId(e.target.value)} className="db-input" required style={{ width: '110px' }} />
           <select value={newGradeSystem} onChange={(e) => setNewGradeSystem(e.target.value)} className="db-input">
             {GRADE_SYSTEMS.map((g) => (
               <option key={g} value={g}>{g}</option>
@@ -124,7 +110,7 @@ export default function DepartmentManagementA() {
             <tr>
               <th>Department Name</th>
               <th>Belonged University</th>
-              <th>Faculty</th>
+              <th>Faculty ID</th>
               <th>Grade System</th>
               <th></th>
             </tr>
@@ -134,7 +120,7 @@ export default function DepartmentManagementA() {
               <tr key={d.departmentId}>
                 <td>{d.departmentName}</td>
                 <td>{d.belongedUni}</td>
-                <td>{facultyName(d.facultyId)}</td>
+                <td>{d.facultyId}</td>
                 <td>{d.gradeSystem}</td>
                 <td>
                   <button className="db-btn" style={{ background: '#d9534f', color: '#fff' }} onClick={() => handleDelete(d.departmentId)}>
