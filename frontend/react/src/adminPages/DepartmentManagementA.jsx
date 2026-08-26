@@ -1,33 +1,82 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { apiFetch } from '../utils/api';
 
-const INITIAL_DEPARTMENTS = [
-  { id: 1, name: 'Computer Engineering', faculty: 'Faculty of Engineering', head: 'Prof. Dr. Saul Goodman' },
-  { id: 2, name: 'Computer Science', faculty: 'Faculty of Engineering', head: 'Dr. Sarah Johnson' },
-];
+const GRADE_SYSTEMS = ['METUSystem', 'ITUSystem', 'HacettepeSystem'];
 
 export default function DepartmentManagementA() {
-  const [departments, setDepartments] = useState(INITIAL_DEPARTMENTS);
+  const [departments, setDepartments] = useState([]);
+  const [faculties, setFaculties] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
   const [showAdd, setShowAdd] = useState(false);
   const [newName, setNewName] = useState('');
-  const [newFaculty, setNewFaculty] = useState('');
-  const [newHead, setNewHead] = useState('');
+  const [newBelongedUni, setNewBelongedUni] = useState('');
+  const [newFacultyId, setNewFacultyId] = useState('');
+  const [newGradeSystem, setNewGradeSystem] = useState(GRADE_SYSTEMS[0]);
+  const [newUniversityID, setNewUniversityID] = useState('1');
 
-  const handleAdd = (e) => {
+  async function loadAll() {
+    try {
+      const [deptRes, facRes] = await Promise.all([
+        apiFetch('/api/departments', { method: 'GET' }),
+        apiFetch('/api/Faculties', { method: 'GET' }),
+      ]);
+      if (!deptRes.ok) throw new Error(`Status: ${deptRes.status}`);
+      if (!facRes.ok) throw new Error(`Status: ${facRes.status}`);
+      setDepartments(await deptRes.json());
+      setFaculties(await facRes.json());
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { loadAll(); }, []);
+
+  const facultyName = (facultyId) =>
+    faculties.find((f) => f.facultyId === facultyId)?.facultyName || `Faculty #${facultyId}`;
+
+  const handleAdd = async (e) => {
     e.preventDefault();
-    if (!newName.trim()) return;
-    setDepartments([
-      ...departments,
-      { id: Date.now(), name: newName.trim(), faculty: newFaculty.trim(), head: newHead.trim() },
-    ]);
-    setNewName('');
-    setNewFaculty('');
-    setNewHead('');
-    setShowAdd(false);
+    try {
+      const res = await apiFetch('/api/departments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          departmentName: newName.trim(),
+          belongedUni: newBelongedUni.trim(),
+          facultyId: Number(newFacultyId),
+          gradeSystem: newGradeSystem,
+          universityID: Number(newUniversityID),
+          departmentHeadId: null,
+        }),
+      });
+      if (!res.ok) throw new Error(`Status: ${res.status}`);
+      setNewName('');
+      setNewBelongedUni('');
+      setNewFacultyId('');
+      setShowAdd(false);
+      await loadAll();
+    } catch (err) {
+      alert(`Could not create department: ${err.message}`);
+    }
   };
 
-  const handleDelete = (id) => {
-    setDepartments(departments.filter((d) => d.id !== id));
+  const handleDelete = async (id) => {
+    if (!window.confirm('Delete this department?')) return;
+    try {
+      const res = await apiFetch(`/api/departments/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error(`Status: ${res.status}`);
+      await loadAll();
+    } catch (err) {
+      alert(`Could not delete department: ${err.message}`);
+    }
   };
+
+  if (loading) return <div style={{ padding: '24px' }}>Loading...</div>;
+  if (error) return <div style={{ padding: '24px', color: 'red' }}>Couldn't load departments: {error}</div>;
 
   return (
     <div style={{ padding: '24px', flex: 1 }}>
@@ -50,32 +99,21 @@ export default function DepartmentManagementA() {
       </p>
 
       {showAdd && (
-        <form onSubmit={handleAdd} style={{ display: 'flex', gap: '10px', marginBottom: '16px' }}>
-          <input
-            type="text"
-            placeholder="Department name"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            className="db-input"
-            required
-            style={{ flex: 1 }}
-          />
-          <input
-            type="text"
-            placeholder="Faculty"
-            value={newFaculty}
-            onChange={(e) => setNewFaculty(e.target.value)}
-            className="db-input"
-            style={{ flex: 1 }}
-          />
-          <input
-            type="text"
-            placeholder="Department head"
-            value={newHead}
-            onChange={(e) => setNewHead(e.target.value)}
-            className="db-input"
-            style={{ flex: 1 }}
-          />
+        <form onSubmit={handleAdd} style={{ display: 'flex', gap: '10px', marginBottom: '16px', flexWrap: 'wrap' }}>
+          <input type="text" placeholder="Department name" value={newName} onChange={(e) => setNewName(e.target.value)} className="db-input" required style={{ width: '200px' }} />
+          <input type="text" placeholder="Belonged university" value={newBelongedUni} onChange={(e) => setNewBelongedUni(e.target.value)} className="db-input" required style={{ width: '180px' }} />
+          <select value={newFacultyId} onChange={(e) => setNewFacultyId(e.target.value)} className="db-input" required>
+            <option value="">Select faculty...</option>
+            {faculties.map((f) => (
+              <option key={f.facultyId} value={f.facultyId}>{f.facultyName}</option>
+            ))}
+          </select>
+          <select value={newGradeSystem} onChange={(e) => setNewGradeSystem(e.target.value)} className="db-input">
+            {GRADE_SYSTEMS.map((g) => (
+              <option key={g} value={g}>{g}</option>
+            ))}
+          </select>
+          <input type="number" placeholder="University ID" value={newUniversityID} onChange={(e) => setNewUniversityID(e.target.value)} className="db-input" required style={{ width: '110px' }} />
           <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }}>Save</button>
         </form>
       )}
@@ -85,28 +123,28 @@ export default function DepartmentManagementA() {
           <thead>
             <tr>
               <th>Department Name</th>
+              <th>Belonged University</th>
               <th>Faculty</th>
-              <th>Department Head</th>
+              <th>Grade System</th>
               <th></th>
             </tr>
           </thead>
           <tbody>
             {departments.map((d) => (
-              <tr key={d.id}>
-                <td>{d.name}</td>
-                <td>{d.faculty || '—'}</td>
-                <td>{d.head || '—'}</td>
+              <tr key={d.departmentId}>
+                <td>{d.departmentName}</td>
+                <td>{d.belongedUni}</td>
+                <td>{facultyName(d.facultyId)}</td>
+                <td>{d.gradeSystem}</td>
                 <td>
-                  <button className="db-btn" style={{ background: '#d9534f', color: '#fff' }} onClick={() => handleDelete(d.id)}>
+                  <button className="db-btn" style={{ background: '#d9534f', color: '#fff' }} onClick={() => handleDelete(d.departmentId)}>
                     Delete
                   </button>
                 </td>
               </tr>
             ))}
             {departments.length === 0 && (
-              <tr>
-                <td colSpan="4" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>No departments.</td>
-              </tr>
+              <tr><td colSpan="5" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>No departments.</td></tr>
             )}
           </tbody>
         </table>

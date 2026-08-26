@@ -60,9 +60,9 @@ export async function apiFetch(url, options = {}) {
       clearTokens();
       if (window.location.pathname !== '/login') {
         window.location.href = '/login';
+      }
     }
   }
 
   return res;
-    }
 }

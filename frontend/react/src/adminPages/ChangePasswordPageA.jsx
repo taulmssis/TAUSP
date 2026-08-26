@@ -1,4 +1,6 @@
+import { apiFetch } from '../utils/api';
 import React, { useState } from 'react';
+
 
 export default function ChangePasswordPageA({ setActivePage }) {
   const [currentPassword, setCurrentPassword] = useState('');
@@ -7,7 +9,7 @@ export default function ChangePasswordPageA({ setActivePage }) {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setSuccess('');
@@ -30,10 +32,23 @@ export default function ChangePasswordPageA({ setActivePage }) {
       return;
     }
 
-    setSuccess('Password updated successfully!');
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
+    try {
+      const res = await apiFetch('/api/auth/change-password', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ oldPassword: currentPassword, newPassword }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.message || `Status: ${res.status}`);
+      }
+      setSuccess('Password updated successfully!');
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (err) {
+      setError(err.message || 'Failed to update password.');
+    }
   };
 
   return (
