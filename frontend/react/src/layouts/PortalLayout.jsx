@@ -5,19 +5,21 @@ import Topbar from '../components/Topbar';
 import TopbarT from '../components/TopbarT';
 import TopbarC from '../components/TopbarC';
 import TopbarA from '../components/TopbarA';
-
 import Sidebar from '../components/Sidebar';
 import SidebarT from '../components/SidebarT';
 import SidebarC from '../components/SidebarC';
 import SidebarMainC from '../components/SidebarMainC';
 import SidebarMainA from '../components/SidebarMainA';
 
+// Per-role Topbar/Sidebar shell, extracted from App.jsx. Picks which Topbar and
+// Sidebar variant to render based on the current role and, for Coordinator, the
+// current sub-page - then renders whatever route matched inside it via `children`.
 export default function PortalLayout({
   userRole,
   handleSetActivePage,
   courseSection,
   setCourseSection,
-  children
+  children,
 }) {
   const location = useLocation();
 
