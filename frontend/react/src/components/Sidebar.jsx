@@ -1,29 +1,53 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { apiFetch } from '../utils/api';
 
-export default function Sidebar({ activePage, setActivePage, setSelectedCourse }) {
+export default function Sidebar({ activePage, setActivePage }) {
   // All dropdowns default to CLOSED (compressed) when the user logs in
   const [isDashboardOpen, setIsDashboardOpen] = useState(false);
   const [isMyCoursesOpen, setIsMyCoursesOpen] = useState(false);
   const [openCourseId, setOpenCourseId] = useState(null); // Tracks which course submenu is open
   const [isMobileOpen, setIsMobileOpen] = useState(false);
 
-  // Course list
-  const courses = [
-    { id: 'example1', name: 'Example 1' },
-    { id: 'example2', name: 'Example 2' },
-  ];
+  // Real enrolled courses, replacing the old hardcoded "Example 1 / Example 2" list.
+  const [courses, setCourses] = useState([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadCourses() {
+      try {
+        const res = await apiFetch('/api/students/me/dashboard/courses', { method: 'GET' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (cancelled) return;
+        const list = Array.isArray(data) ? data : (data.courses || []);
+        setCourses(
+          list.map((c) => ({
+            id: c.enrollmentId,
+            name: c.courseName || c.title || 'Course',
+          }))
+        );
+      } catch {
+        // Sidebar course list is a convenience nav aid - a failed fetch just leaves it empty.
+      }
+    }
+    loadCourses();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleNavClick = (page) => {
     setActivePage(page);
     setIsMobileOpen(false); // Close mobile drawer on selection
   };
-  
+
   const handleCourseClick = (course) => {
-    if (course.id === 'example1') {
-      setActivePage('example1'); // Navigates to Example 1 page
-    } else {
-      setActivePage('my-courses');
-    }
+    setActivePage('course-detail', { enrollmentId: course.id });
+    setIsMobileOpen(false);
+  };
+
+  const handleGradesClick = (course) => {
+    setActivePage('course-detail-grades', { enrollmentId: course.id });
     setIsMobileOpen(false);
   };
 
@@ -94,49 +118,53 @@ export default function Sidebar({ activePage, setActivePage, setSelectedCourse }
                   {/* COURSES LIST */}
                   {isMyCoursesOpen && (
                     <div style={{ paddingLeft: '12px' }}>
-                      {courses.map((course) => {
-                        const isCourseOpen = openCourseId === course.id;
+                      {courses.length === 0 ? (
+                        <p style={{ fontSize: '0.78rem', color: '#aaa', padding: '4px 0' }}>No enrolled courses.</p>
+                      ) : (
+                        courses.map((course) => {
+                          const isCourseOpen = openCourseId === course.id;
 
-                        return (
-                          <div key={course.id}>
-                            {/* INDIVIDUAL COURSE */}
-                            <a 
-                              href="#" 
-                              className="nav-item sub-item"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                handleCourseClick(course);
-                              }}
-                              style={{ display: 'flex', alignItems: 'center' }}
-                            >
-                              <span 
-                                onClick={(e) => toggleCourseSubmenu(course.id, e)}
-                                style={{ paddingRight: '6px', cursor: 'pointer' }}
+                          return (
+                            <div key={course.id}>
+                              {/* INDIVIDUAL COURSE */}
+                              <a 
+                                href="#" 
+                                className="nav-item sub-item"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  handleCourseClick(course);
+                                }}
+                                style={{ display: 'flex', alignItems: 'center' }}
                               >
-                                <i className={`fa-solid ${isCourseOpen ? 'fa-caret-down' : 'fa-caret-right'}`}></i>
-                              </span>
-                              {course.name}
-                            </a>
-
-                            {/* COURSE SUBMENU: GRADES ONLY */}
-                            {isCourseOpen && (
-                              <div style={{ paddingLeft: '20px' }}>
-                                <a 
-                                  href="#" 
-                                  className="nav-item sub-item"
-                                  onClick={(e) => {
-                                    e.preventDefault();
-                                    handleNavClick('grades');
-                                  }}
+                                <span 
+                                  onClick={(e) => toggleCourseSubmenu(course.id, e)}
+                                  style={{ paddingRight: '6px', cursor: 'pointer' }}
                                 >
-                                  <i className="fa-solid fa-square-check" style={{ marginRight: '6px', fontSize: '0.8rem' }}></i>
-                                  Grades
-                                </a>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
+                                  <i className={`fa-solid ${isCourseOpen ? 'fa-caret-down' : 'fa-caret-right'}`}></i>
+                                </span>
+                                {course.name}
+                              </a>
+
+                              {/* COURSE SUBMENU: GRADES ONLY */}
+                              {isCourseOpen && (
+                                <div style={{ paddingLeft: '20px' }}>
+                                  <a 
+                                    href="#" 
+                                    className="nav-item sub-item"
+                                    onClick={(e) => {
+                                      e.preventDefault();
+                                      handleGradesClick(course);
+                                    }}
+                                  >
+                                    <i className="fa-solid fa-square-check" style={{ marginRight: '6px', fontSize: '0.8rem' }}></i>
+                                    Grades
+                                  </a>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })
+                      )}
                     </div>
                   )}
                 </div>

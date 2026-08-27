@@ -25,6 +25,7 @@ namespace TAUPortal.Services
         private static readonly Expression<Func<Instructor, InstructorDetailsDto>> ProjectToDto =
             i => new InstructorDetailsDto(
                 i.ID,
+                i.PersonID,
                 i.Person.FirstName,
                 i.Person.LastName,
                 i.Person.FatherName,
@@ -233,6 +234,7 @@ namespace TAUPortal.Services
                 Success = true,
                 Data = new InstructorDetailsDto(
                     instructor.ID,
+                    instructor.PersonID,
                     person.FirstName,
                     person.LastName,
                     person.FatherName,

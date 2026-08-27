@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { saveTokens } from '../utils/auth';
+import { useAuth } from '../context/AuthContext';
 
 export default function Login({ setActivePage, setUserRole }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const { refetchUser } = useAuth();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -30,6 +32,12 @@ export default function Login({ setActivePage, setUserRole }) {
 
       // Save tokens using uniform keys
       saveTokens(data);
+
+      // Repopulate AuthContext's currentUser with the freshly issued token before
+      // navigating away - otherwise App.jsx's route guard still sees currentUser
+      // as null (left over from the pre-login check) and immediately bounces the
+      // freshly logged-in user straight back to /login.
+      if (refetchUser) await refetchUser();
 
       // Extract role with fallback for 'role' or 'roleName'
       const role = String(data.roleName || data.role || '').trim().toLowerCase();

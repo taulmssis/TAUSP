@@ -1,49 +1,85 @@
-import React, { useState } from 'react';
-
-const INITIAL_COURSES = [
-  { id: 1, code: 'CNGB 111', name: 'Introduction to Computer Engineering', credits: 4, department: 'Computer Engineering' },
-  { id: 2, code: 'CNGB 213', name: 'Advanced Computer Networks', credits: 3, department: 'Computer Engineering' },
-  { id: 3, code: 'CNGB 310', name: 'Operating Systems', credits: 4, department: 'Computer Science' },
-];
+import React, { useState, useEffect } from 'react';
+import { apiFetch } from '../utils/api';
 
 export default function CourseManagementA() {
-  const [courses, setCourses] = useState(INITIAL_COURSES);
+  const [courses, setCourses] = useState([]);
+  const [departments, setDepartments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+
   const [showAdd, setShowAdd] = useState(false);
   const [newCode, setNewCode] = useState('');
   const [newName, setNewName] = useState('');
   const [newCredits, setNewCredits] = useState('');
-  const [newDepartment, setNewDepartment] = useState('');
+  const [newEcts, setNewEcts] = useState('');
+  const [newDepartmentId, setNewDepartmentId] = useState('');
+
+  async function loadAll() {
+    try {
+      const [courseRes, deptRes] = await Promise.all([
+        apiFetch('/api/courses', { method: 'GET' }),
+        apiFetch('/api/departments', { method: 'GET' }),
+      ]);
+      if (!courseRes.ok) throw new Error(`Status: ${courseRes.status}`);
+      if (!deptRes.ok) throw new Error(`Status: ${deptRes.status}`);
+      setCourses(await courseRes.json());
+      setDepartments(await deptRes.json());
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { loadAll(); }, []);
 
   const filteredCourses = courses.filter(
     (c) =>
-      c.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.name.toLowerCase().includes(searchQuery.toLowerCase())
+      c.courseCode.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      c.courseName.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const handleAdd = (e) => {
+  const handleAdd = async (e) => {
     e.preventDefault();
-    if (!newCode.trim() || !newName.trim()) return;
-    setCourses([
-      ...courses,
-      {
-        id: Date.now(),
-        code: newCode.trim(),
-        name: newName.trim(),
-        credits: Number(newCredits) || 0,
-        department: newDepartment.trim(),
-      },
-    ]);
-    setNewCode('');
-    setNewName('');
-    setNewCredits('');
-    setNewDepartment('');
-    setShowAdd(false);
+    try {
+      const res = await apiFetch('/api/courses', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          courseName: newName.trim(),
+          courseCode: newCode.trim(),
+          departmentID: Number(newDepartmentId),
+          tauCredits: Number(newCredits),
+          ectsCredits: Number(newEcts),
+        }),
+      });
+      if (!res.ok) throw new Error(`Status: ${res.status}`);
+      setNewCode('');
+      setNewName('');
+      setNewCredits('');
+      setNewEcts('');
+      setNewDepartmentId('');
+      setShowAdd(false);
+      await loadAll();
+    } catch (err) {
+      alert(`Could not create course: ${err.message}`);
+    }
   };
 
-  const handleDelete = (id) => {
-    setCourses(courses.filter((c) => c.id !== id));
+  const handleDelete = async (id) => {
+    if (!window.confirm('Delete this course?')) return;
+    try {
+      const res = await apiFetch(`/api/courses/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error(`Status: ${res.status}`);
+      await loadAll();
+    } catch (err) {
+      alert(`Could not delete course: ${err.message}`);
+    }
   };
+
+  if (loading) return <div style={{ padding: '24px' }}>Loading...</div>;
+  if (error) return <div style={{ padding: '24px', color: 'red' }}>Couldn't load courses: {error}</div>;
 
   return (
     <div style={{ padding: '24px', flex: 1 }}>
@@ -69,8 +105,14 @@ export default function CourseManagementA() {
         <form onSubmit={handleAdd} style={{ display: 'flex', gap: '10px', marginBottom: '16px', flexWrap: 'wrap' }}>
           <input type="text" placeholder="Course code" value={newCode} onChange={(e) => setNewCode(e.target.value)} className="db-input" required style={{ width: '120px' }} />
           <input type="text" placeholder="Course name" value={newName} onChange={(e) => setNewName(e.target.value)} className="db-input" required style={{ flex: 1, minWidth: '200px' }} />
-          <input type="number" placeholder="Credits" value={newCredits} onChange={(e) => setNewCredits(e.target.value)} className="db-input" style={{ width: '90px' }} />
-          <input type="text" placeholder="Department" value={newDepartment} onChange={(e) => setNewDepartment(e.target.value)} className="db-input" style={{ width: '180px' }} />
+          <select value={newDepartmentId} onChange={(e) => setNewDepartmentId(e.target.value)} className="db-input" required>
+            <option value="">Select department...</option>
+            {departments.map((d) => (
+              <option key={d.departmentId} value={d.departmentId}>{d.departmentName}</option>
+            ))}
+          </select>
+          <input type="number" step="0.01" placeholder="TAU Credits" value={newCredits} onChange={(e) => setNewCredits(e.target.value)} className="db-input" style={{ width: '110px' }} />
+          <input type="number" step="0.01" placeholder="ECTS Credits" value={newEcts} onChange={(e) => setNewEcts(e.target.value)} className="db-input" style={{ width: '110px' }} />
           <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }}>Save</button>
         </form>
       )}
@@ -98,10 +140,10 @@ export default function CourseManagementA() {
           <tbody>
             {filteredCourses.map((c) => (
               <tr key={c.id}>
-                <td>{c.code}</td>
-                <td>{c.name}</td>
-                <td>{c.credits}</td>
-                <td>{c.department || '—'}</td>
+                <td>{c.courseCode}</td>
+                <td>{c.courseName}</td>
+                <td>{c.tauCredits} TAU / {c.ectsCredits} ECTS</td>
+                <td>{c.departmentName}</td>
                 <td>
                   <button className="db-btn" style={{ background: '#d9534f', color: '#fff' }} onClick={() => handleDelete(c.id)}>
                     Delete
@@ -110,9 +152,7 @@ export default function CourseManagementA() {
               </tr>
             ))}
             {filteredCourses.length === 0 && (
-              <tr>
-                <td colSpan="5" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>No courses matched your query.</td>
-              </tr>
+              <tr><td colSpan="5" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>No courses matched your query.</td></tr>
             )}
           </tbody>
         </table>

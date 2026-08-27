@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { apiFetch } from '../utils/api';
+import { apiFetch } from '../../utils/api';
 
 export default function GradebookView({ courseData }) {
   const [assessments, setAssessments] = useState([]);
@@ -34,7 +34,7 @@ export default function GradebookView({ courseData }) {
       setAssessments(assessData || []);
 
       // 2. Fetch section enrollments / students
-      const enrollRes = await apiFetch(`/api/sections/${sectionId}/enrollments`);
+      const enrollRes = await apiFetch(`/api/enrollments/by-section/${sectionId}`);
       if (enrollRes.ok) {
         const enrollData = await enrollRes.json();
         setEnrollments(Array.isArray(enrollData) ? enrollData : (enrollData?.data || []));
@@ -140,11 +140,15 @@ export default function GradebookView({ courseData }) {
                 required
               >
                 <option value="">-- Choose Student --</option>
-                {enrollments.map((enr) => (
-                  <option key={enr.id || enr.enrollmentId} value={enr.id || enr.enrollmentId}>
-                    {enr.studentName || enr.fullName || `Student ID: ${enr.studentId || enr.id}`}
-                  </option>
-                ))}
+                {enrollments.map((enr) => {
+                  const enrKey = enr.id || enr.enrollmentId;
+                  const studentFullName = [enr.studentFirstName, enr.studentLastName].filter(Boolean).join(' ');
+                  return (
+                    <option key={enrKey} value={enrKey}>
+                      {studentFullName || `Student ID: ${enr.studentID ?? enrKey}`}
+                    </option>
+                  );
+                })}
               </select>
             </div>
 
@@ -221,8 +225,10 @@ export default function GradebookView({ courseData }) {
               const enrId = enr.id || enr.enrollmentId;
               return (
                 <tr key={enrId} style={{ borderBottom: '1px solid #eee' }}>
-                  <td style={{ padding: '10px' }}>{enr.studentId || enrId}</td>
-                  <td style={{ padding: '10px' }}>{enr.studentName || enr.fullName || 'N/A'}</td>
+                  <td style={{ padding: '10px' }}>{enr.studentID ?? enrId}</td>
+                  <td style={{ padding: '10px' }}>
+                    {[enr.studentFirstName, enr.studentLastName].filter(Boolean).join(' ') || 'N/A'}
+                  </td>
                   {assessments.map((a) => {
                     const aId = a.id || a.assessmentId;
                     const score = scoresMap[aId]?.[enrId];

@@ -324,6 +324,57 @@ namespace TAUPortal.Services
             };
         }
 
+        public async Task<ServiceResult<bool>> DeleteSubmissionAsync(
+            int assignmentId,
+            int enrollmentId,
+            CallerContext caller,
+            CancellationToken cancellationToken = default)
+        {
+            var sectionId = await AccessGuard.GetAssignmentSectionIdAsync(_db, assignmentId, cancellationToken);
+            if (sectionId is null)
+            {
+                return Fail<bool>(ErrorType.NotFound, "Assignment not found.");
+            }
+
+            var authorized = await AuthorizeEnrollmentAsync(caller, enrollmentId, sectionId.Value, cancellationToken);
+            if (!authorized)
+            {
+                return Fail<bool>(ErrorType.Forbidden, "You may only remove your own submission.");
+            }
+
+            var submission = await _db.StudentSubmissions
+                .Include(s => s.SubmissionFiles)
+                .FirstOrDefaultAsync(
+                    s => s.AssignmentID == assignmentId && s.EnrollmentID == enrollmentId,
+                    cancellationToken);
+
+            if (submission is null)
+            {
+                return Fail<bool>(ErrorType.NotFound, "Submission not found.");
+            }
+
+            _db.SubmissionFiles.RemoveRange(submission.SubmissionFiles);
+            _db.StudentSubmissions.Remove(submission);
+
+            try
+            {
+                await _db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return Fail<bool>(ErrorType.Conflict, "Could not remove this submission due to a data conflict.");
+            }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.SubmissionDeleted,
+                _httpContextAccessor.GetUserId(),
+                $"Deleted SubmissionID {submission.ID} for AssignmentID {assignmentId}, EnrollmentID {enrollmentId}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
+            return new ServiceResult<bool> { Success = true, Data = true };
+        }
+
         private async Task<bool> AuthorizeEnrollmentAsync(
             CallerContext caller,
             int enrollmentId,

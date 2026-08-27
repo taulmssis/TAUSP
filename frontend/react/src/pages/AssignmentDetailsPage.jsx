@@ -166,7 +166,7 @@ export default function AssignmentDetailsPage() {
   return (
     <main className="main-content moodle-assignment-container">
       <div className="moodle-header">
-        <h2 className="moodle-title">{details?.title || 'Assignment Details'}</h2>
+        <h2 className="moodle-title">{details?.assessmentTitle || 'Assignment Details'}</h2>
         {details && (
           <>
             <p className="moodle-due-banner">

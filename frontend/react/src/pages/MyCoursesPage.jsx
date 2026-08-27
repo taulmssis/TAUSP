@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { apiFetch } from '../utils/api';
 import { useAnnouncements } from '../utils/useAnnouncements';
 import { useUpcomingEvents } from '../utils/useUpcomingEvents';
-import { formatEventWhen } from '../utils/time';
+import { formatEventWhen, formatRelativeTime } from '../utils/time';
 
 function CourseCard({ title, code, dept, color, onClick }) {
   return (
@@ -89,7 +89,7 @@ export default function MyCoursesPage({ setActivePage, setSelectedCourse }) {
                         });
                       }
                       if (setActivePage) {
-                        setActivePage('example1');
+                        setActivePage('course-detail', { enrollmentId: course.enrollmentId });
                       }
                     }}
                   />
@@ -115,7 +115,7 @@ export default function MyCoursesPage({ setActivePage, setSelectedCourse }) {
                 <p key={i} style={{ marginBottom: '6px' }}>
                   <strong>{item.title}</strong>
                   <br />
-                  <span className="muted-text">{item.date}</span>
+                  <span className="muted-text">{formatRelativeTime(item.createdAt)}</span>
                 </p>
               ))}
           </div>
@@ -139,7 +139,14 @@ export default function MyCoursesPage({ setActivePage, setSelectedCourse }) {
                   </span>
                 </p>
               ))}
-            <a href="#" className="link-red" onClick={(e) => e.preventDefault()}>
+            <a
+              href="#"
+              className="link-red"
+              onClick={(e) => {
+                e.preventDefault();
+                if (setActivePage) setActivePage('Calendar');
+              }}
+            >
               Go to calendar...
             </a>
           </div>

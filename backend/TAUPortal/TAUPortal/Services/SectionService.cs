@@ -188,11 +188,14 @@ namespace TAUPortal.Services
             return new ServiceResult<SectionDto> { Success = true, Data = ToDto(section) };
         }
 
-        public async Task<ServiceResult<SectionDto>> AddStaffAsync(int sectionId, SectionAddStaffDto request, CancellationToken cancellationToken = default)
+        public async Task<ServiceResult<SectionDto>> AddStaffAsync(int sectionId, SectionAddStaffDto request, CallerContext caller, CancellationToken cancellationToken = default)
         {
             var section = await BaseQuery().FirstOrDefaultAsync(s => s.ID == sectionId, cancellationToken);
             if (section == null)
                 return Fail(ErrorType.NotFound, "Section not found.");
+
+            if (!caller.IsAdmin && !await AccessGuard.IsDepartmentHeadAsync(_context, caller.PersonId, section.Course.DepartmentID, cancellationToken))
+                return Fail(ErrorType.Forbidden, "You do not head the department that owns this section.");
 
             var person = await _context.People.FindAsync(new object?[] { request.PersonID }, cancellationToken);
             if (person == null)
@@ -239,11 +242,14 @@ namespace TAUPortal.Services
             return new ServiceResult<SectionDto> { Success = true, Data = ToDto(updated) };
         }
 
-        public async Task<ServiceResult<SectionDto>> RemoveStaffAsync(int sectionId, int personId, CancellationToken cancellationToken = default)
+        public async Task<ServiceResult<SectionDto>> RemoveStaffAsync(int sectionId, int personId, CallerContext caller, CancellationToken cancellationToken = default)
         {
             var section = await BaseQuery().FirstOrDefaultAsync(s => s.ID == sectionId, cancellationToken);
             if (section == null)
                 return Fail(ErrorType.NotFound, "Section not found.");
+
+            if (!caller.IsAdmin && !await AccessGuard.IsDepartmentHeadAsync(_context, caller.PersonId, section.Course.DepartmentID, cancellationToken))
+                return Fail(ErrorType.Forbidden, "You do not head the department that owns this section.");
 
             var staffEntry = section.Staff.FirstOrDefault(s => s.PersonID == personId);
             if (staffEntry == null)

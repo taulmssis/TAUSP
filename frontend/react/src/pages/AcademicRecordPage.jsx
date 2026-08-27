@@ -29,7 +29,7 @@ export default function AcademicRecordPage() {
   if (error) return <main className="content academic-record-content"><p style={{ color: 'red' }}>Couldn't load transcript: {error}</p></main>;
 
   const semesters = transcript.semesters;
-  const cgpa = transcript.cumulativeGpa;
+  const cgpa = transcript.cumulativeGPA;
   const earnedMetuCredits = semesters.flatMap((s) => s.courses).reduce((sum, c) => sum + c.tauCredits, 0);
   const earnedEctsCredits = semesters.flatMap((s) => s.courses).reduce((sum, c) => sum + c.ectsCredits, 0);
   const targetMetuCredits = 138.0;

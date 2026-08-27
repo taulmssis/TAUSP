@@ -41,12 +41,14 @@ export function AuthProvider({ children }) {
     try {
       const response = await apiFetch(endpoint, { method: 'GET' });
 
-      if (response.status === 401) {
-        throw new Error('UNAUTHORIZED');
-      }
-
       if (!response.ok) {
-        const text = await response.text();
+        // The server was reachable and definitively could not resolve this
+        // session to a real account (expired/invalid token, or the underlying
+        // person/student/instructor row no longer exists in the database).
+        // Leaving the app "logged in" with a blank Topbar/Profile in that
+        // case is worse than sending the user back to the login page, so
+        // treat every non-OK response here as a sign-out - not just 401.
+        const text = await response.text().catch(() => '');
         throw new Error(`HTTP ${response.status}: ${text}`);
       }
 
@@ -54,12 +56,9 @@ export function AuthProvider({ children }) {
       setCurrentUser(data);
     } catch (error) {
       console.error('Failed to load current user:', error);
-
-      if (error.message === 'UNAUTHORIZED' || error.message.includes('401')) {
-        clearTokens();
-        setCurrentUser(null);
-        navigate('/login');
-      }
+      clearTokens();
+      setCurrentUser(null);
+      navigate('/login');
     } finally {
       setLoading(false);
     }

@@ -10,8 +10,8 @@ namespace TAUPortal.Interfaces
         Task<ServiceResult<SectionDto>> GetSectionByIdAsync(int sectionId, CancellationToken cancellationToken = default);
         Task<ServiceResult<SectionDto>> CreateSectionAsync(SectionCreateDto request, CancellationToken cancellationToken = default);
         Task<ServiceResult<SectionDto>> UpdateSectionAsync(int sectionId, SectionUpdateDto request, CancellationToken cancellationToken = default);
-        Task<ServiceResult<SectionDto>> AddStaffAsync(int sectionID, SectionAddStaffDto request, CancellationToken cancellationToken = default);
-        Task<ServiceResult<SectionDto>> RemoveStaffAsync(int sectionId, int personId, CancellationToken cancellationToken = default);
+        Task<ServiceResult<SectionDto>> AddStaffAsync(int sectionID, SectionAddStaffDto request, CallerContext caller, CancellationToken cancellationToken = default);
+        Task<ServiceResult<SectionDto>> RemoveStaffAsync(int sectionId, int personId, CallerContext caller, CancellationToken cancellationToken = default);
         Task<ServiceResult<SectionDto>> DeleteSectionAsync(int sectionId, CancellationToken cancellationToken = default);
     }
 }

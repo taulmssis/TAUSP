@@ -49,6 +49,21 @@ namespace TAUPortal.Controllers
             return this.ToActionResult(result);
         }
 
+        [Authorize(Roles = "Student, Instructor, DepartmentHead, Admin")]
+        [HttpDelete("{enrollmentId}")]
+        public async Task<IActionResult> Delete(
+            int assignmentId,
+            int enrollmentId,
+            CancellationToken cancellationToken)
+        {
+            var caller = this.GetCaller();
+            if (caller == null)
+                return Unauthorized();
+
+            var result = await _submissionService.DeleteSubmissionAsync(assignmentId, enrollmentId, caller, cancellationToken);
+            return this.ToActionResult(result);
+        }
+
         [Authorize(Roles = "Instructor, DepartmentHead, Admin")]
         [HttpGet]
         public async Task<IActionResult> GetAll(

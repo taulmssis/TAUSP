@@ -83,7 +83,7 @@ export default function TopbarC({ setActivePage }) {
                       onClick={(e) => {
                         e.preventDefault();
                         setIsNotifOpen(false);
-                        setActivePage('NotificationsC');
+                        setActivePage('NotificationsPageC');
                       }}
                     >
                       <div className="notification-title">{a.title}</div>
@@ -99,7 +99,7 @@ export default function TopbarC({ setActivePage }) {
                 onClick={(e) => {
                   e.preventDefault();
                   setIsNotifOpen(false);
-                  setActivePage('NotificationsC');
+                  setActivePage('NotificationsPageC');
                 }}
                 style={{ textAlign: 'center', fontWeight: 'bold', color: '#645067' }}
               >
