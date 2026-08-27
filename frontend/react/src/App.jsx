@@ -1,17 +1,24 @@
 import React, { useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { getUserRoleFromToken } from './utils/jwt';
-import { useAppNavigation } from './hooks/useAppNavigation';
-
-import PortalLayout from './layouts/PortalLayout';
-import AppRoutes from './routes/AppRoutes';
+import { useAuth } from './context/AuthContext';
 
 import Login from './pages/Login';
 import ForgotPass from './pages/ForgotPass';
 
-export default function App() {
-  const handleSetActivePage = useAppNavigation();
+import { getHomeRouteForRole } from './routing/ProtectedRoute';
+import { useHandleSetActivePage } from './routing/useHandleSetActivePage';
+import PortalLayout from './layouts/PortalLayout';
 
+import getStudentRoutes from './routing/studentRoutes';
+import getTeacherRoutes from './routing/teacherRoutes';
+import getCoordinatorRoutes from './routing/coordinatorRoutes';
+import getAdminRoutes from './routing/adminRoutes';
+
+export default function App() {
+  const { loading: authLoading, currentUser } = useAuth();
+
+  // Initialize role from verified JWT claim (fallback to localStorage)
   const [userRole, setUserRole] = useState(
     () => (getUserRoleFromToken() || localStorage.getItem('userRole') || 'student').toLowerCase()
   );
@@ -25,6 +32,8 @@ export default function App() {
     setUserRole(normalizedRole);
     localStorage.setItem('userRole', normalizedRole);
   };
+
+  const handleSetActivePage = useHandleSetActivePage();
 
   return (
     <Routes>
@@ -49,6 +58,19 @@ export default function App() {
         element={
           !(localStorage.getItem('accessToken') || localStorage.getItem('token')) ? (
             <Navigate to="/login" replace />
+          ) : authLoading ? (
+            // Wait for AuthContext's own session check to resolve before rendering
+            // any protected page - otherwise a stale/invalid token in localStorage
+            // renders the dashboard for a moment before this fetch fails and kicks
+            // the user back to /login (the "opens dashboard, then throws to login"
+            // bug).
+            <div style={{ padding: '3rem', textAlign: 'center' }}>Loading...</div>
+          ) : !currentUser && userRole !== 'admin' ? (
+            // Admin has no self-service "/me" endpoint (see ME_ENDPOINT_BY_ROLE in
+            // AuthContext), so currentUser is expected to stay null for that role -
+            // don't treat that as a failed session. For every other role, a null
+            // currentUser after loading means the session couldn't be resolved.
+            <Navigate to="/login" replace />
           ) : (
             <PortalLayout
               userRole={userRole}
@@ -56,14 +78,26 @@ export default function App() {
               courseSection={courseSection}
               setCourseSection={setCourseSection}
             >
-              <AppRoutes
-                userRole={userRole}
-                handleSetActivePage={handleSetActivePage}
-                selectedCourse={selectedCourse}
-                setSelectedCourse={setSelectedCourse}
-                setSelectedAssignment={setSelectedAssignment}
-                courseSection={courseSection}
-              />
+              <Routes>
+                {/* Fallback Redirect inside Layout */}
+                <Route
+                  path="/"
+                  element={
+                    <Navigate
+                      to={getHomeRouteForRole(localStorage.getItem('userRole') || userRole)}
+                      replace
+                    />
+                  }
+                />
+
+                {getStudentRoutes({ userRole, handleSetActivePage })}
+                {getTeacherRoutes({ userRole, handleSetActivePage, selectedCourse, setSelectedCourse })}
+                {getCoordinatorRoutes({ userRole, handleSetActivePage, selectedCourse, setSelectedCourse, courseSection })}
+                {getAdminRoutes({ userRole, handleSetActivePage })}
+
+                {/* Wildcard Fallback */}
+                <Route path="*" element={<Navigate to="/login" replace />} />
+              </Routes>
             </PortalLayout>
           )
         }
