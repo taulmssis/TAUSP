@@ -112,9 +112,7 @@ export default function Login({ setActivePage, setUserRole }) {
               required
             />
 
-            <button type="submit" className="login-btn">
-              Login
-            </button>
+            <input type="submit" value="Login" />
           </form>
 
           <div className="footer-link">
