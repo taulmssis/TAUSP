@@ -6,14 +6,14 @@ import { useAuth } from './context/AuthContext';
 import Login from './pages/Login';
 import ForgotPass from './pages/ForgotPass';
 
-import { getHomeRouteForRole } from './routing/ProtectedRoute';
-import { useHandleSetActivePage } from './routing/useHandleSetActivePage';
+import { getHomeRouteForRole } from './routes/ProtectedRoute';
+import { useHandleSetActivePage } from './routes/useHandleSetActivePage';
 import PortalLayout from './layouts/PortalLayout';
 
-import getStudentRoutes from './routing/studentRoutes';
-import getTeacherRoutes from './routing/teacherRoutes';
-import getCoordinatorRoutes from './routing/coordinatorRoutes';
-import getAdminRoutes from './routing/adminRoutes';
+import getStudentRoutes from './routes/studentRoutes';
+import getTeacherRoutes from './routes/teacherRoutes';
+import getCoordinatorRoutes from './routes/coordinatorRoutes';
+import getAdminRoutes from './routes/adminRoutes';
 
 export default function App() {
   const { loading: authLoading, currentUser } = useAuth();

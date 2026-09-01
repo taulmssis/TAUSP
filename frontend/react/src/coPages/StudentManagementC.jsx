@@ -26,7 +26,7 @@ export default function StudentManagementC() {
         const id = String(st.studentId || st.id || st.ID || idx);
         const name = st.name || st.fullName || st.studentName || `${st.firstName || ''} ${st.lastName || ''}`.trim() || 'N/A';
         const year = st.year || st.academicYear || st.Year || 'N/A';
-        const gpa = st.gpa ?? st.GPA ?? st.cgpa ?? 'N/A';
+        const gpa = st.currentCGPA ?? 'N/A';
         const advisor = st.advisor || st.advisorName || st.Advisor || 'Unassigned';
         
         // Ensure sections array structure is uniform

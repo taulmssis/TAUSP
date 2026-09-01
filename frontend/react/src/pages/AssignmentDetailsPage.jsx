@@ -117,6 +117,29 @@ export default function AssignmentDetailsPage() {
     }
   };
 
+  const handleDownloadSubmission = async () => {
+    if (!submission?.fileURL) return;
+
+    // The download endpoint requires the same bearer token as every other API
+    // call, so a plain <a href> can't be used - fetch it through apiFetch and
+    // hand the browser a blob to save instead.
+    try {
+      const res = await apiFetch(submission.fileURL, { method: 'GET' });
+      if (!res.ok) throw new Error(`Status: ${res.status}`);
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = submission.fileTitle || 'submission';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      alert(`Failed to download file: ${err.message}`);
+    }
+  };
+
   const handleRemove = async () => {
     if (!window.confirm("Are you sure you want to remove your submission?")) return;
 
@@ -212,7 +235,11 @@ export default function AssignmentDetailsPage() {
                 <th>File submissions</th>
                 <td>
                   {submission?.fileURL ? (
-                    <a href={submission.fileURL} target="_blank" rel="noreferrer" className="moodle-file-badge">
+                    <a
+                      href="#"
+                      onClick={(e) => { e.preventDefault(); handleDownloadSubmission(); }}
+                      className="moodle-file-badge"
+                    >
                       <i className={`fa-solid ${fileIconInfo.icon}`} style={{ color: fileIconInfo.color, fontSize: '1.2rem' }}></i>
                       <span>{submission.fileTitle || 'submission'}</span>
                     </a>

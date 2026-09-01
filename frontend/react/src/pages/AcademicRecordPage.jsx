@@ -9,11 +9,7 @@ export default function AcademicRecordPage() {
   useEffect(() => {
     async function load() {
       try {
-        const meRes = await apiFetch('/api/students/me/profile', { method: 'GET' });
-        if (!meRes.ok) throw new Error(`Status: ${meRes.status}`);
-        const me = await meRes.json();
-
-        const trRes = await apiFetch(`/api/students/${me.id}/transcript`, { method: 'GET' });
+        const trRes = await apiFetch('/api/students/me/transcript', { method: 'GET' });
         if (!trRes.ok) throw new Error(`Status: ${trRes.status}`);
         setTranscript(await trRes.json());
       } catch (err) {
@@ -29,7 +25,7 @@ export default function AcademicRecordPage() {
   if (error) return <main className="content academic-record-content"><p style={{ color: 'red' }}>Couldn't load transcript: {error}</p></main>;
 
   const semesters = transcript.semesters;
-  const cgpa = transcript.cumulativeGpa;
+  const cgpa = transcript.cumulativeGPA;
   const earnedMetuCredits = semesters.flatMap((s) => s.courses).reduce((sum, c) => sum + c.tauCredits, 0);
   const earnedEctsCredits = semesters.flatMap((s) => s.courses).reduce((sum, c) => sum + c.ectsCredits, 0);
   const targetMetuCredits = 138.0;
