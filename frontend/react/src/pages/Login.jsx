@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { saveTokens } from '../utils/auth';
+import { useAuth } from '../context/AuthContext';
 
 export default function Login({ setActivePage, setUserRole }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const { refetchUser } = useAuth();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -30,6 +32,14 @@ export default function Login({ setActivePage, setUserRole }) {
 
       // Save tokens using uniform keys
       saveTokens(data);
+
+      // AuthContext only loads the session once, on initial app mount, before
+      // any token exists - it never learns about this login on its own. Without
+      // this, App.jsx's top-level guard still sees currentUser === null right
+      // after navigating and bounces straight back to /login (this is exactly
+      // why Admin worked - it's explicitly exempted from that check - while
+      // every other role appeared to "fail" despite the login succeeding).
+      await refetchUser();
 
       // Extract role with fallback for 'role' or 'roleName'
       const role = String(data.roleName || data.role || '').trim().toLowerCase();
