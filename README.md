@@ -1,3 +1,110 @@
+# TAUSP System Review & Roadmap (2026-09-01)
+
+A working account of what's been hardened, what's still open, and what order to tackle it in — compiled from a full authorization/correctness audit, live verification against real data, and three rounds of hands-on frontend testing. The original audit this project started from follows below, kept for reference.
+
+**Scope:** Backend (ASP.NET Core / EF Core / PostgreSQL) & Frontend (React / Vite)
+**Status:** Admin verified · Student/Instructor in progress
+
+| Fixed this cycle | High-priority open | Medium-priority open | Deferred |
+|---|---|---|---|
+| 15 | 5 | 9 | 4 |
+
+## Where things stand
+
+The backend is in genuinely good shape. What started as a project with several real object-level authorization holes — any instructor could edit another section's assignments, submission files were served through an unauthenticated static route, GPA math had a quiet bug — has gone through a full audit-fix-verify cycle. Every fix in this document was checked against live data, not just read for correctness: seeded accounts, real API calls, real 401/403 checks, cleanup after.
+
+The frontend is catching up in real time. Admin is tested and working. Student and Instructor testing surfaced a login bug serious enough that *no non-admin role could ever complete a login* — not a typo, a structural gap between the login form and the session context that only Admin happened to be exempt from. That's fixed now and verified against a real account through the real UI, not just reasoned about.
+
+What's missing is what's usually missing under a two-week clock: automated tests, a couple of admin-only CRUD surfaces (course materials, section meetings), and some domain edge cases (GPA policy overlap, credit/retake race conditions) that need a deliberate decision rather than a quick patch. None of it blocks a demo. All of it is worth naming plainly rather than discovering later.
+
+## Fixed this cycle
+
+Grouped by what kind of problem it was, not by when it happened. Everything here was verified live — seeded test data, real HTTP calls, cleaned up after.
+
+**Authorization & security**
+
+- **Assignment & Assessment object authorization** — Any Instructor could previously edit or delete *any* section's assignments and assessments — role check passed, ownership was never checked. Every write path now confirms the caller actually staffs that section.
+- **Announcement scope enforcement** — Creating a section- or department-scoped announcement now requires actually staffing that section or heading that department. University-wide (`All`) announcements are Admin-only by design decision. The student feed also stopped silently dropping `AudienceScope.All` announcements.
+- **Private file serving** — Submission and assignment-material files were reachable through an unauthenticated static route — DB-level ownership checks meant nothing once someone had the URL. Replaced with per-resource authenticated download endpoints that reuse the existing ownership logic and force `Content-Disposition: attachment`.
+- **Upload validation** — No size limit, no extension allowlist, no empty-file check. Now rejects zero-byte files, anything over a configurable cap, and disallowed extensions (`.html`, `.svg`, executables) — closing the stored-content-execution angle too.
+- **Refresh-token rotation race** — Contributed by a teammate — rotation is now concurrency-safe, closing the window where two near-simultaneous refreshes could both succeed against the same token.
+
+**Correctness & domain logic**
+
+- **Retake counting used the wrong key** — Attempts were counted per-section instead of per-course, so retaking a course in a different section reset the attempt count to 1. Now keyed by course, matching the available-sections calculation it was already inconsistent with.
+- **Section-staff role vs. entity mismatch** — A Student could be assigned `SectionRole.Instructor` with no check that they were an actual `Instructor` record. Now validated on both the bulk section-create path and the single add-staff path.
+- **Transcript GPA correctness** — Three related issues in one pass: a legacy/unmapped letter grade silently vanished from the transcript instead of showing with no grade point as the code comment claimed; `GET /transcript` recomputed and wrote GPA on every read instead of being read-only; and a grade submission plus its GPA recompute weren't in one transaction, so a failure between them could leave GPA stale against a saved grade.
+- **Enrollment capacity race & lifetime retake limit** — Contributed by a teammate — enrollment creation now takes row locks (`SELECT ... FOR UPDATE`) inside a transaction before checking capacity, and `University.MaxRetakes` (previously dead) is now enforced alongside the per-semester limit.
+- **Stale `Instructor.Sections` model drift** — Contributed by a teammate — the old direct Instructor–Section relationship was fully removed with a real migration, resolving the two-contradictory-relationships state EF was inheriting.
+
+**Missing surfaces & frontend**
+
+- **Course materials had no backend at all** — The frontend shipped a working `CourseMaterials` component calling `/api/sections/{id}/materials` and `/api/materials/{id}` — neither existed server-side, only the EF model did. Built the full CRUD with the same staff/enrolled-student authorization pattern used everywhere else.
+- **Gradebook route mismatch** — Both instructor and coordinator gradebook views called `/api/sections/{id}/enrollments`, which never existed — the same data was only reachable at `/api/enrollments/by-section/{id}`. Added as an alias rather than changing the frontend, since the authorized data path already existed.
+- **Non-admin logins never actually completed** (was blocking) — The session context only checked for a logged-in user once, before the login form was ever submitted, and never learned about a fresh login on its own. Every non-admin role bounced straight back to the login page immediately after a fully successful server-side login — Admin was the only role explicitly exempt from that check, which is why it was the only one that appeared to work. Verified by creating a real instructor account through the real admin API and logging in through the real UI.
+- **Missing `CourseDetailPage` crashed the whole app** — A route pointed at a page component that was never created, which — since every route file is imported eagerly — broke the entire frontend at Vite's import-analysis step, not just the student portal. Built the page; while tracing the same data path, also fixed a dead click handler on My Courses (was silently redirecting to the dashboard instead of opening the course) and a field-name typo that made cumulative GPA always render as an em dash on the Academic Record page.
+- **Submission download broke after the file-serving fix** — A direct, unavoidable consequence of closing the unauthenticated file-serving hole — a plain link can't carry a bearer token. Submission downloads now go through an authenticated fetch that pulls a blob and triggers the save.
+
+## Open items
+
+Nothing here is an emergency, but the top group is worth deliberately deciding on — not discovering during a demo or, worse, after handoff.
+
+**Worth doing before final delivery**
+
+- **No automated tests, backend or frontend** — Every fix in this document was verified by hand — real, but not repeatable. At minimum, the authorization rules (who can touch whose section, whose enrollment, whose submission) deserve integration tests, since that's exactly the class of bug that crept back in silently more than once this cycle.
+- **Authorization is opt-in, not deny-by-default** — Every controller action needs its own `[Authorize]`. A new endpoint added without one is silently public. A global fallback policy requiring authentication, with explicit `[AllowAnonymous]` only on login/refresh, removes that failure mode entirely.
+- **GPA policy band overlap race** — Two concurrent policy-band inserts can pass validation independently and leave overlapping CGPA ranges; enrollment then picks one with a plain `FirstOrDefault`, which is ambiguous once that happens.
+- **Defensive field-casing pattern, broader sweep** — The Academic Record and Student Management bugs fixed this cycle were both the same root cause: a component guessing at a field's casing instead of matching the backend's actual camelCase name. Those two instances are fixed; a few more `a || b ?? c` casing chains remain elsewhere and are worth confirming against real responses rather than trusting the fallback chain to save them.
+- **Section meeting & course prerequisite admin CRUD** — The calendar reads section meetings and enrollment eligibility depends on prerequisites, but neither has an admin-facing API to manage them — that data currently has to be entered directly in the database.
+
+**Worth doing, not urgent**
+
+- **Pagination missing on large list endpoints** — Students, users, courses, sections, instructors — fine at demo scale, not at real enrollment numbers.
+- **API naming inconsistencies** — `UniveristyController` (typo, shapes the public route), and `DELETE /students/{id}/delete` where the verb already says delete. Cosmetic, but part of the public contract.
+- **DepartmentHead / department consistency** — An instructor's own `DepartmentID` isn't required to match the department they've been assigned to head — two sources of "which department" that can quietly disagree.
+- **`Department.BelongedUni` duplicates `UniversityID`** — A free-text field and a foreign key that both claim to say which university a department belongs to, with no guarantee they agree.
+- **Faculty isn't tied to University** — Allows a department's university and its faculty to point at conceptually different institutions if more than one university is ever seeded.
+- **Role seeding & uniqueness** — Roles are inserted by hand rather than seeded through a migration, and nothing stops a duplicate `"Student"` row from being created.
+- **Rate limiting behind a reverse proxy** — Login rate limiting and audit IPs both key off `RemoteIpAddress`, which collapses to the proxy's address in production unless forwarded headers are configured — silently pooling every real user under one rate-limit identity.
+- **Stale `GPARecord` rows** — Found during live verification: if a retake supersedes every counted course in a semester, that semester's `GPARecord` is never removed — just never updated again. The transcript response itself is correct; the underlying table can drift.
+- **Account lockout threshold** — 50 failed attempts in 24 hours before a lockout — worth a deliberate look rather than leaving it at whatever the first pass landed on.
+
+**Deliberately later**
+
+- **Session / device management** — A real `UserSession` entity, a `sid` claim, per-device logout, "log out everywhere." An extension of the current refresh-token design, not a rewrite — genuinely worth doing, just not before the more foundational items above.
+- **Immediate session revocation** — Right now a revoked/deactivated account's already-issued access token stays valid until it expires (~20 minutes). Fine for a student project; a security-version claim checked per-request would close it if it ever needs to be instant.
+- **Refresh token storage** — Currently in `localStorage`, readable by any injected script. An HttpOnly Secure cookie is the more resilient long-term home for it.
+- **Content-signature validation on uploads** — The extension allowlist and forced-download disposition cover the practical risk today; actual magic-byte verification is the next layer if this ever handles files from less-trusted users.
+
+## Architecture, by area
+
+A one-line read on each part of the system as it stands today.
+
+| Area | Status | Note |
+|---|---|---|
+| Backend architecture | Good | Solid foundation — `ServiceResult<T>` pattern, consistent DTO projection, ownership checks now uniform across the services that were audited this cycle. |
+| Authentication | Good | JWT + rotating refresh tokens with reuse detection, account lockout, rate limiting. Genuinely strong for the project's scale. |
+| Authorization | Needs attention | Strong where it's been audited; still opt-in per endpoint rather than deny-by-default, so it depends on nobody forgetting. |
+| Database model | Needs attention | Mostly thoughtful. A handful of soft spots — duplicated university/department fields, unenforced retake caps — rather than structural problems. |
+| Frontend architecture | Needs attention | Mid-migration from state-passed props to route-based navigation. Where the migration is incomplete is exactly where bugs have been surfacing. |
+| Frontend/backend contract | Good | Much better than at the start of this cycle — most integration gaps found in testing have been closed as they're found, live, against real requests. |
+| Automated testing | Missing | Absent. The single biggest gap between "audited and fixed" and "provably correct going forward." |
+
+## Suggested order of work
+
+For whatever time is left. Each step assumes the ones before it are done.
+
+1. **Finish the Student and Instructor test pass.** The login fix should unblock this entirely. Work through every page for both roles the same way Admin was — real accounts, real clicks, not just a code read.
+2. **Sweep for the remaining field-casing mismatches.** Same fifteen minutes of grep-and-verify that found the two already fixed. Cheap insurance against the exact bug class that's bitten twice already.
+3. **Add integration tests for authorization, specifically.** Not full coverage — just the ownership rules: a student can't touch another student's data, an instructor can't touch another section's. That's the one category of bug this project has produced repeatedly.
+4. **Switch to deny-by-default authorization.** One configuration change that removes an entire class of future mistake.
+5. **Decide on Section Meeting & Course Prerequisite admin screens.** Only build these if the frontend actually needs them for what's left to demo — otherwise they're speculative work competing with time that has a harder deadline.
+6. **Everything else in the medium-priority list.** None of it is blocking. Pick off what's cheap (the naming fixes, the pagination) before what's structural (the university/faculty/department hierarchy cleanup).
+
+---
+
+# Original Audit (historical)
+
 I audited the **current `TAUSP.zip` snapshot** against the full audit spec you provided. I mapped the backend/controllers/services/entities/migrations and the React pages/components/hooks/auth utilities, then traced the important frontend → API → controller → service → DB flows. This report follows the A–G structure you requested. 
 
 Two verification limits first: I could not compile the ASP.NET project because this environment does not have the .NET SDK installed, so anything that depends specifically on successful .NET compilation is marked **UNVERIFIED**. I did parse all frontend JS/JSX files successfully. A full Vite production build could not be verified because the ZIP contains Windows-oriented `node_modules` and this environment is Linux; the failure was dependency/platform-related rather than a confirmed source-code syntax error.
