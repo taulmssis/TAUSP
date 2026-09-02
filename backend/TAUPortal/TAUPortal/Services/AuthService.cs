@@ -275,7 +275,7 @@ namespace TAUPortal.Services
 
             var now = DateTime.UtcNow;
 
-            var storedToken = await _context.RefreshTokens
+             var storedToken = await _context.RefreshTokens
                 .AsNoTracking()
                 .Include(rt => rt.User)
                 .ThenInclude(u => u.Role)

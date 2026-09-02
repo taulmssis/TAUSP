@@ -6,18 +6,18 @@ namespace TAUPortal.Helpers
     {
         public static string GenerateStudentNumber(int enrollmentYear, int departmentId, int sequence)
         {
-            string baseDigits = $"{enrollmentYear % 100:D2}{departmentId:D2}{sequence:D4}";
+            string baseDigits = $"{enrollmentYear % 100:D2}{departmentId:D2}{sequence:D3}";
             int check = ComputeCheckDigit(baseDigits);
             return $"{baseDigits}{check}";
         }
 
-        public static int ComputeCheckDigit(string digits8)
+        public static int ComputeCheckDigit(string digits7)
         {
             int sum = 0;
             bool doubleDigit = true;
-            for (int i = digits8.Length - 1; i >= 0; i--)
+            for (int i = digits7.Length - 1; i >= 0; i--)
             {
-                int d = digits8[i] - '0';
+                int d =digits7[i] - '0';
                 if (doubleDigit)
                 {
                     d *= 2;
@@ -31,11 +31,11 @@ namespace TAUPortal.Helpers
 
         public static bool IsValidStudentNumber(string studentNumber)
         {
-            if (string.IsNullOrEmpty(studentNumber) || studentNumber.Length != 9 || !studentNumber.All(char.IsDigit))
+            if (string.IsNullOrEmpty(studentNumber) || studentNumber.Length != 8 || !studentNumber.All(char.IsDigit))
                 return false;
 
-            string baseDigits = studentNumber[..8];
-            int providedCheck = studentNumber[8] - '0';
+            string baseDigits = studentNumber[..7];
+            int providedCheck = studentNumber[7] - '0';
             return ComputeCheckDigit(baseDigits) == providedCheck;
         }
     }
