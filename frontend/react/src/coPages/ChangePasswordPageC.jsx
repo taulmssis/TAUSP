@@ -46,7 +46,7 @@ export default function ChangePasswordPageC({ setActivePage }) {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          currentPassword,
+          oldPassword: currentPassword,
           newPassword,
         }),
       });
