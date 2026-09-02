@@ -1,164 +1,166 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { apiFetch } from '../utils/api';
 
 export default function RegistrationPage() {
-  // Student registration limit defaults
+  // Max credit threshold (defaulting to 20.0 unless configured via API)
   const maxSemesterCredits = 20.0;
 
-  // Student profile mock data (Prerequisite history)
-  const studentCompletedCourses = ['MATH119', 'PHYS105', 'ENG101'];
+  // API State
+  const [semester, setSemester] = useState(null);
+  const [available, setAvailable] = useState([]);
+  const [myEnrollments, setMyEnrollments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
-  // Current enrolled courses state
-  const [courses, setCourses] = useState([
-    {
-      id: '1',
-      code: 'CENG230',
-      name: 'Introduction to C Programming',
-      credits: 3.0,
-      section: '1',
-      category: 'MUST',
-      schedule: 'Mon 09:00 - 11:00',
-      prereq: 'NONE'
-    }
-  ]);
+  // Form & Action State
+  const [search, setSearch] = useState('');
+  const [selectedEnrollmentId, setSelectedEnrollmentId] = useState(null);
+  const [registeringId, setRegisteringId] = useState(null);
+  const [dropping, setDropping] = useState(false);
 
-  // Mock course database for checking prerequisites, capacity, schedule, etc.
-  const courseDatabase = {
-    'CENG213': {
-      name: 'Data Structures',
-      credits: 4.0,
-      capacity: 30,
-      enrolled: 15,
-      prereq: 'CENG230',
-      schedule: 'Wed 10:00 - 12:00'
-    },
-    'MATH120': {
-      name: 'Calculus II',
-      credits: 5.0,
-      capacity: 50,
-      enrolled: 50, // Full course example
-      prereq: 'MATH119',
-      schedule: 'Mon 09:00 - 11:00' // Schedule conflict with CENG230 example
-    },
-    'PHYS106': {
-      name: 'General Physics II',
-      credits: 4.0,
-      capacity: 40,
-      enrolled: 25,
-      prereq: 'PHYS105',
-      schedule: 'Thu 14:00 - 16:00'
-    },
-    'EE201': {
-      name: 'Circuit Theory I',
-      credits: 10.0,
-      capacity: 35,
-      enrolled: 10,
-      prereq: 'NONE',
-      schedule: 'Fri 09:00 - 12:00'
-    }
-  };
-
-  // Form State
-  const [courseCodeInput, setCourseCodeInput] = useState('');
-  const [selectedCourseId, setSelectedCourseId] = useState(null);
-  
   // Feedback Messages
   const [errorMessage, setErrorMessage] = useState('');
   const [warningMessage, setWarningMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
-  // CALCULATE CREDITS
-  const usedCredits = courses.reduce((sum, c) => sum + Number(c.credits), 0);
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    setLoadError('');
+    try {
+      // 1. Load active semester
+      const semRes = await apiFetch('/api/semesters', { method: 'GET' });
+      if (!semRes.ok) throw new Error(`Failed to load semesters (${semRes.status})`);
+      const semesters = await semRes.json();
+      const activeSemester = (Array.isArray(semesters) ? semesters : []).find((s) => s.isActive) || null;
+      setSemester(activeSemester);
+
+      // 2. Load my registered courses
+      const enrollRes = await apiFetch('/api/students/me/enrollment', { method: 'GET' });
+      if (!enrollRes.ok) throw new Error(`Failed to load your enrollments (${enrollRes.status})`);
+      const enrollData = await enrollRes.json();
+      const enrolled = (Array.isArray(enrollData) ? enrollData : []).filter((e) => e.status === 'Enrolled');
+      setMyEnrollments(enrolled);
+
+      // 3. Load available sections
+      if (activeSemester) {
+        const availRes = await apiFetch(
+          `/api/students/me/enrollment/available?semesterId=${activeSemester.id}`,
+          { method: 'GET' }
+        );
+        if (!availRes.ok) throw new Error(`Failed to load available sections (${availRes.status})`);
+        const availData = await availRes.json();
+        const enrolledSectionIds = new Set(enrolled.map((e) => e.sectionID));
+        setAvailable(
+          (Array.isArray(availData) ? availData : []).filter((s) => !enrolledSectionIds.has(s.sectionID))
+        );
+      } else {
+        setAvailable([]);
+      }
+    } catch (err) {
+      setLoadError(err.message || 'Failed to load registration data.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  // Derived Calculations (Restoring Peer's Credit Tracker)
+  const usedCredits = myEnrollments.reduce((sum, item) => sum + (Number(item.credits) || 0), 0);
   const remainingCredits = maxSemesterCredits - usedCredits;
 
-  // ADD COURSE WITH CHECKS
-  const handleAddCourse = (e) => {
-    e.preventDefault();
+  // Handle Course Registration
+  const handleRegister = async (section) => {
     setErrorMessage('');
     setWarningMessage('');
     setSuccessMessage('');
+    setRegisteringId(section.sectionID);
 
-    const formattedCode = courseCodeInput.trim().toUpperCase();
-    if (!formattedCode) return;
+    // Client-side Schedule Conflict Check (Peer's Feature)
+    const hasOverlap = myEnrollments.some((e) => e.schedule && section.schedule && e.schedule === section.schedule);
 
-    // 1. Check if course exists in Database
-    const dbCourse = courseDatabase[formattedCode];
-    if (!dbCourse) {
-      setErrorMessage(`Course "${formattedCode}" not found in catalog database.`);
-      return;
+    try {
+      const res = await apiFetch('/api/enrollments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sectionID: section.sectionID }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.message || `Could not register for this section (${res.status}).`);
+      }
+
+      if (hasOverlap) {
+        setWarningMessage(`Successfully registered for ${section.courseCode}, but note a schedule overlap (${section.schedule}).`);
+      } else {
+        setSuccessMessage(`Successfully registered for ${section.courseCode}!`);
+      }
+
+      await loadAll();
+    } catch (err) {
+      setErrorMessage(err.message || 'Could not register for this section.');
+    } finally {
+      setRegisteringId(null);
     }
-
-    // 2. Check if already added
-    if (courses.some((c) => c.code === formattedCode)) {
-      setErrorMessage(`You are already registered for ${formattedCode}.`);
-      return;
-    }
-
-    // 3. HARD BLOCKER: Check Capacity
-    if (dbCourse.enrolled >= dbCourse.capacity) {
-      setErrorMessage(`Cannot add ${formattedCode}: Course section is full (Capacity: ${dbCourse.capacity}/${dbCourse.capacity}).`);
-      return;
-    }
-
-    // 4. HARD BLOCKER: Check Prerequisites
-    if (
-      dbCourse.prereq !== 'NONE' &&
-      !studentCompletedCourses.includes(dbCourse.prereq)
-    ) {
-      setErrorMessage(`Cannot add ${formattedCode}: Missing prerequisite course (${dbCourse.prereq}).`);
-      return;
-    }
-
-    // 5. HARD BLOCKER: Check Remaining Credit Limit
-    if (dbCourse.credits > remainingCredits) {
-      setErrorMessage(
-        `Cannot add ${formattedCode}: Exceeds available credit limit! Required: ${dbCourse.credits} cr, Remaining: ${remainingCredits} cr.`
-      );
-      return;
-    }
-
-    // 6. MINOR WARNING: Schedule Conflict Check
-    const hasConflict = courses.some((c) => c.schedule === dbCourse.schedule);
-    if (hasConflict) {
-      setWarningMessage(
-        `Warning: ${formattedCode} has a schedule overlap (${dbCourse.schedule}). Course was added with conflict.`
-      );
-    } else {
-      setSuccessMessage(`Successfully registered for ${formattedCode}!`);
-    }
-
-    // Add Course to List
-    const newCourse = {
-      id: Date.now().toString(),
-      code: formattedCode,
-      name: dbCourse.name,
-      credits: dbCourse.credits,
-      section: '1',
-      category: 'MUST',
-      schedule: dbCourse.schedule,
-      prereq: dbCourse.prereq
-    };
-
-    setCourses([...courses, newCourse]);
-    setCourseCodeInput('');
   };
 
-  // DROP COURSE
-  const handleRemoveCourse = () => {
-    if (!selectedCourseId) return;
-    setCourses(courses.filter((course) => course.id !== selectedCourseId));
-    setSelectedCourseId(null);
+  // Handle Drop Course
+  const handleDrop = async () => {
+    if (!selectedEnrollmentId) return;
     setErrorMessage('');
     setWarningMessage('');
-    setSuccessMessage('Course dropped successfully.');
+    setSuccessMessage('');
+    setDropping(true);
+
+    try {
+      const res = await apiFetch(`/api/enrollments/${selectedEnrollmentId}/withdraw`, {
+        method: 'PUT',
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.message || `Could not drop this course (${res.status}).`);
+      }
+      setSelectedEnrollmentId(null);
+      setSuccessMessage('Course dropped successfully.');
+      await loadAll();
+    } catch (err) {
+      setErrorMessage(err.message || 'Could not drop this course.');
+    } finally {
+      setDropping(false);
+    }
   };
+
+  // Filter sections by search query
+  const filteredAvailable = available.filter((s) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      s.courseCode?.toLowerCase().includes(q) ||
+      s.courseName?.toLowerCase().includes(q) ||
+      s.sectionCode?.toLowerCase().includes(q)
+    );
+  });
+
+  if (loading) {
+    return (
+      <main className="content enrollment-content">
+        <p>Loading registration data...</p>
+      </main>
+    );
+  }
 
   return (
     <main className="content enrollment-content">
-      {/* HEADER SECTION: Available Credits Bar */}
-      <section className="widget-box" style={{ background: '#f6eff7', borderLeft: '4px solid #645067' }}>
+      <div className="enroll-title" style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '1rem' }}>
+        Course Registration {semester && <span style={{ fontSize: '1rem', color: '#666' }}>({semester.name})</span>}
+      </div>
+
+      {/* 1. CREDIT STATS HEADER (Restored from Peer's Version) */}
+      <section className="widget-box" style={{ background: '#f6eff7', borderLeft: '4px solid #645067', padding: '16px', marginBottom: '16px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-          
-          {/* Credit Indicators */}
           <div style={{ display: 'flex', gap: '20px', background: '#fff', padding: '10px 16px', borderRadius: '6px', border: '1px solid #e0e0e0' }}>
             <div>
               <span style={{ fontSize: '0.75rem', color: '#666', display: 'block' }}>Max Limit</span>
@@ -176,104 +178,164 @@ export default function RegistrationPage() {
         </div>
       </section>
 
-      {/* FEEDBACK ALERTS */}
+      {/* 2. FEEDBACK ALERTS */}
+      {loadError && (
+        <div style={{ padding: '12px 16px', background: '#fde8e8', color: '#ba122b', borderRadius: '6px', border: '1px solid #f8b4b4', marginBottom: '12px' }}>
+          <i className="fa-solid fa-circle-xmark" style={{ marginRight: '8px' }}></i>
+          {loadError}
+        </div>
+      )}
+
       {errorMessage && (
-        <div style={{ padding: '12px 16px', background: '#fde8e8', color: '#ba122b', borderRadius: '6px', border: '1px solid #f8b4b4', fontSize: '0.88rem' }}>
+        <div style={{ padding: '12px 16px', background: '#fde8e8', color: '#ba122b', borderRadius: '6px', border: '1px solid #f8b4b4', marginBottom: '12px' }}>
           <i className="fa-solid fa-circle-xmark" style={{ marginRight: '8px' }}></i>
           {errorMessage}
         </div>
       )}
 
       {warningMessage && (
-        <div style={{ padding: '12px 16px', background: '#fffbeb', color: '#b45309', borderRadius: '6px', border: '1px solid #fde68a', fontSize: '0.88rem' }}>
+        <div style={{ padding: '12px 16px', background: '#fffbeb', color: '#b45309', borderRadius: '6px', border: '1px solid #fde68a', marginBottom: '12px' }}>
           <i className="fa-solid fa-triangle-exclamation" style={{ marginRight: '8px' }}></i>
           {warningMessage}
         </div>
       )}
 
       {successMessage && (
-        <div style={{ padding: '12px 16px', background: '#def7ec', color: '#03543f', borderRadius: '6px', border: '1px solid #84e1bc', fontSize: '0.88rem' }}>
+        <div style={{ padding: '12px 16px', background: '#def7ec', color: '#03543f', borderRadius: '6px', border: '1px solid #84e1bc', marginBottom: '12px' }}>
           <i className="fa-solid fa-circle-check" style={{ marginRight: '8px' }}></i>
           {successMessage}
         </div>
       )}
 
-      {/* ADD COURSE INPUT FORM */}
-      <section className="widget-box">
-        <h4 className="block-title">Add Course</h4>
-        <form onSubmit={handleAddCourse} className="add-course-form">
-          <div className="form-group">
-            <label htmlFor="courseCode">Course Code:</label>
-            <input
-              id="courseCode"
-              type="text"
-              placeholder="e.g. CENG213, PHYS106"
-              value={courseCodeInput}
-              onChange={(e) => setCourseCodeInput(e.target.value)}
-              className="enroll-input"
-            />
-          </div>
-          <button type="submit" className="enroll-btn btn-primary">
-            <i className="fa-solid fa-plus" style={{ marginRight: '6px' }}></i>
-            Add Course
-          </button>
-        </form>
-        <span style={{ fontSize: '0.75rem', color: '#888', marginTop: '8px', display: 'block' }}>
-          Available test codes: <strong>CENG213</strong> (Valid), <strong>MATH120</strong> (Conflict & Full), <strong>PHYS106</strong> (Valid), <strong>EE201</strong> (Exceeds Credits)
-        </span>
-      </section>
-
-      {/* ENROLLED COURSES TABLE */}
-      <section className="widget-box">
-        <h4 className="block-title">Selected Courses</h4>
-        {courses.length === 0 ? (
-          <p className="no-courses-msg">No courses selected yet.</p>
+      {/* 3. REGISTERED COURSES TABLE (With restored Credit, Schedule, Prereq columns) */}
+      <section className="widget-box" style={{ marginBottom: '24px' }}>
+        <h4 className="block-title">My Registered Courses</h4>
+        {myEnrollments.length === 0 ? (
+          <p className="no-courses-msg">You aren't registered for any courses this semester yet.</p>
         ) : (
           <div className="table-responsive">
-            <table className="enroll-table">
+            <table className="enroll-table" style={{ width: '100%', textAlign: 'left' }}>
               <thead>
                 <tr>
                   <th>Select</th>
-                  <th>Course Code</th>
+                  <th>Section / Code</th>
                   <th>Course Name</th>
                   <th>Credit</th>
                   <th>Schedule</th>
                   <th>Prerequisite</th>
+                  <th>Attempt</th>
                 </tr>
               </thead>
               <tbody>
-                {courses.map((course) => (
-                  <tr key={course.id}>
+                {myEnrollments.map((en) => (
+                  <tr key={en.enrollmentId}>
                     <td>
                       <input
                         type="radio"
-                        name="selectedCourse"
-                        checked={selectedCourseId === course.id}
-                        onChange={() => setSelectedCourseId(course.id)}
+                        name="selectedEnrollment"
+                        checked={selectedEnrollmentId === en.enrollmentId}
+                        onChange={() => setSelectedEnrollmentId(en.enrollmentId)}
                       />
                     </td>
-                    <td><strong>{course.code}</strong></td>
-                    <td>{course.name}</td>
-                    <td>{Number(course.credits).toFixed(2)}</td>
-                    <td>{course.schedule}</td>
-                    <td>{course.prereq}</td>
+                    <td><strong>{en.sectionCode || en.courseCode}</strong></td>
+                    <td>{en.courseName}</td>
+                    <td>{Number(en.credits || 0).toFixed(2)}</td>
+                    <td>{en.schedule || 'N/A'}</td>
+                    <td>{en.prereq || 'NONE'}</td>
+                    <td>{en.attemptNo}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
-
-        <div className="enroll-actions">
-          <button 
-            type="button" 
-            className="enroll-btn btn-danger" 
-            onClick={handleRemoveCourse}
-            disabled={!selectedCourseId}
+        <div className="enroll-actions" style={{ marginTop: '12px' }}>
+          <button
+            type="button"
+            className="enroll-btn btn-danger"
+            onClick={handleDrop}
+            disabled={!selectedEnrollmentId || dropping}
           >
-            Drop Selected Course
+            {dropping ? 'Dropping...' : 'Drop Selected Course'}
           </button>
         </div>
+      </section>
+
+      {/* 4. AVAILABLE SECTIONS TABLE (With combined Search & Live API Registration) */}
+      <section className="widget-box">
+        <h4 className="block-title">Available Sections</h4>
+        <div className="add-course-form" style={{ marginBottom: '12px' }}>
+          <div className="form-group">
+            <label htmlFor="sectionSearch" style={{ marginRight: '8px' }}>Search:</label>
+            <input
+              id="sectionSearch"
+              type="text"
+              placeholder="Filter by course code or name..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="enroll-input"
+              style={{ minWidth: '220px', padding: '6px 12px' }}
+            />
+          </div>
+        </div>
+
+        {!semester ? (
+          <p className="no-courses-msg">Section availability will appear once a semester is open for registration.</p>
+        ) : filteredAvailable.length === 0 ? (
+          <p className="no-courses-msg">
+            {available.length === 0 ? 'No sections are open for registration right now.' : 'No sections match your search.'}
+          </p>
+        ) : (
+          <div className="table-responsive">
+            <table className="enroll-table" style={{ width: '100%', textAlign: 'left' }}>
+              <thead>
+                <tr>
+                  <th>Course Code</th>
+                  <th>Course Name</th>
+                  <th>Section</th>
+                  <th>Credit</th>
+                  <th>Schedule</th>
+                  <th>Capacity</th>
+                  <th>Eligibility</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredAvailable.map((s) => (
+                  <tr key={s.sectionID}>
+                    <td><strong>{s.courseCode}</strong></td>
+                    <td>{s.courseName}</td>
+                    <td>{s.sectionCode}</td>
+                    <td>{Number(s.credits || 0).toFixed(2)}</td>
+                    <td>{s.schedule || 'N/A'}</td>
+                    <td>{s.enrolledCount} / {s.capacity}</td>
+                    <td>
+                      {s.isEligible ? (
+                        <span style={{ color: '#03543f', background: '#def7ec', padding: '2px 8px', borderRadius: '4px', fontSize: '0.78rem', fontWeight: 600 }}>
+                          Eligible
+                        </span>
+                      ) : (
+                        <span style={{ color: '#b45309', background: '#fffbeb', padding: '2px 8px', borderRadius: '4px', fontSize: '0.78rem', fontWeight: 600 }}>
+                          {s.ineligibilityReason || 'Not eligible'}
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="enroll-btn btn-primary"
+                        disabled={!s.isEligible || registeringId === s.sectionID}
+                        onClick={() => handleRegister(s)}
+                      >
+                        {registeringId === s.sectionID ? 'Registering...' : 'Register'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </main>
   );
