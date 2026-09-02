@@ -9,6 +9,33 @@ A working account of what's been hardened, what's still open, and what order to 
 |---|---|---|---|
 | 15 | 5 | 9 | 4 |
 
+## Local development setup
+
+The repo builds for some of us and not others — almost always because of one of these two things, not the code itself.
+
+**1. .NET SDK version.** The backend targets `net10.0`, which is very new. Run `dotnet --version` — if it doesn't start with `10.`, install the .NET 10 SDK. There's no `global.json` pinning this yet, so an older SDK on your machine currently fails with a confusing error rather than a clear "wrong SDK version" message.
+
+**2. Machine-specific secrets.** `appsettings.json` only has blank placeholders on purpose — the real values live in each developer's own local [user-secrets](https://learn.microsoft.com/en-us/aspnet/core/security/app-secrets), never committed. Without these, the backend either can't reach the database or throws the moment anything touches file storage (submissions, materials). From `backend/TAUPortal/TAUPortal/`, run:
+
+```bash
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=TAUSP;Username=postgres;Password=<your-local-postgres-password>"
+dotnet user-secrets set "Jwt:Key" "<any-long-random-string>"
+dotnet user-secrets set "FileStorage:BasePath" "C:\path\to\a\local\folder\for\uploaded\files"
+dotnet user-secrets set "FileStorage:BaseUrl" "/files"
+```
+
+- **Database**: either a local PostgreSQL instance (`Host=localhost;Port=5432;...`), or the shared remote one over the METU campus VPN + an SSH tunnel (`ssh -L 5433:localhost:5432 <user>@<remote-host> -p <port>`, then point the connection string at `Port=5433`). Ask a teammate for the remote credentials if you need them.
+- **`Jwt:Key`**: any sufficiently long random string — it just needs to be consistent for your own running instance; it doesn't need to match anyone else's.
+- **`FileStorage:BasePath`**: any local folder that exists on your machine — this is where uploaded submissions/materials get written.
+
+After secrets are set, apply migrations once:
+
+```bash
+dotnet ef database update
+```
+
+**Frontend**: `npm install` then `npm run dev` from `frontend/react/`. Its dev-server proxy expects the backend on `http://localhost:5056` (see `vite.config.js`) — that's the port fixed in `launchSettings.json`, so it should match automatically as long as the backend is started with `dotnet run`.
+
 ## Where things stand
 
 The backend is in genuinely good shape. What started as a project with several real object-level authorization holes — any instructor could edit another section's assignments, submission files were served through an unauthenticated static route, GPA math had a quiet bug — has gone through a full audit-fix-verify cycle. Every fix in this document was checked against live data, not just read for correctness: seeded accounts, real API calls, real 401/403 checks, cleanup after.
