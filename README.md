@@ -1,2820 +1,425 @@
-# TAUSP System Review & Roadmap (2026-09-01)
+# TAUSP Technical Audit
 
-A working account of what's been hardened, what's still open, and what order to tackle it in — compiled from a full authorization/correctness audit, live verification against real data, and three rounds of hands-on frontend testing. The original audit this project started from follows below, kept for reference.
+An evidence-driven assessment of what is actually implemented, integrated, and usable — as opposed to what merely exists as a file. Every percentage below is traced to specific controllers, services, components, and endpoints.
 
-**Scope:** Backend (ASP.NET Core / EF Core / PostgreSQL) & Frontend (React / Vite)
-**Status:** Admin verified · Student/Instructor in progress
+**Audited:** 2026-09-05
+**Scope:** 23 controllers · 32 services · 29 entities · 2 migrations
+**Excludes:** `bin/`, `obj/`, `node_modules/`, `dist/`
 
-| Fixed this cycle | High-priority open | Medium-priority open | Deferred |
-|---|---|---|---|
-| 15 | 5 | 9 | 4 |
+---
 
-## Local development setup
+## Overall completion: 70% — Functional MVP
 
-The repo builds for some of us and not others — almost always because of one of these two things, not the code itself.
+A strong, genuinely well-built backend and database, paired with a frontend that reaches only part of it. The gap between the two is the defining characteristic of this project right now: substantial backend capability exists that no user interface can currently trigger.
 
-**1. .NET SDK version.** The backend targets `net10.0`, which is very new. Run `dotnet --version` — if it doesn't start with `10.`, install the .NET 10 SDK. There's no `global.json` pinning this yet, so an older SDK on your machine currently fails with a confusing error rather than a clear "wrong SDK version" message.
+---
 
-**2. Machine-specific secrets.** `appsettings.json` only has blank placeholders on purpose — the real values live in each developer's own local [user-secrets](https://learn.microsoft.com/en-us/aspnet/core/security/app-secrets), never committed. Without these, the backend either can't reach the database or throws the moment anything touches file storage (submissions, materials). From `backend/TAUPortal/TAUPortal/`, run:
+## 1. Executive Summary
 
-```bash
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=TAUSP;Username=postgres;Password=<your-local-postgres-password>"
-dotnet user-secrets set "Jwt:Key" "<any-long-random-string>"
-dotnet user-secrets set "FileStorage:BasePath" "C:\path\to\a\local\folder\for\uploaded\files"
-dotnet user-secrets set "FileStorage:BaseUrl" "/files"
-```
+TAUSP is a **Functional MVP**. The backend is the strongest part of the system by a wide margin: 23 controllers over 32 services with a consistent `ServiceResult<T>` error model, object-level authorization enforced through `Services/AccessGuard.cs`, JWT auth with rotating refresh tokens, account lockout, rate limiting, and audit logging. The database layer is equally solid — 29 entities with 95 explicit configuration statements in `Data/TAUPortalDbContext.cs` (14 unique indexes, explicit delete behaviors, enum-to-string conversions, decimal precision).
 
-- **Database**: either a local PostgreSQL instance (`Host=localhost;Port=5432;...`), or the shared remote one over the METU campus VPN + an SSH tunnel (`ssh -L 5433:localhost:5432 <user>@<remote-host> -p <port>`, then point the connection string at `Port=5433`). Ask a teammate for the remote credentials if you need them.
-- **`Jwt:Key`**: any sufficiently long random string — it just needs to be consistent for your own running instance; it doesn't need to match anyone else's.
-- **`FileStorage:BasePath`**: any local folder that exists on your machine — this is where uploaded submissions/materials get written.
+The limiting factor is **integration**, not backend capability. Several complete, authorized, working backend modules have no user interface that calls them at all. Most consequentially: **no page in the entire frontend creates an assessment, creates an assignment, uploads assignment materials, or submits a final letter grade.** Since final letter grade submission is what drives `Enrollment.Status → Complete` and triggers GPA recomputation (`Services/GradingService.cs` → `Services/TranscriptService.cs`), the entire transcript/GPA pipeline — which is fully implemented and verified working at the API level — is unreachable through the application.
 
-After secrets are set, apply migrations once:
+Role completeness is uneven: Student (~80%) and Admin (~70%) are broadly usable; Instructor (~50%) can view and score individual assessments but cannot author any of the content it grades; Coordinator/Department Head (~45%) is partially blocked by a missing admin capability (no UI can assign a department head, so its two main endpoints always return 403).
 
-```bash
-dotnet ef database update
-```
+There are **zero automated tests** anywhere in the repository, and `.github/workflows/` exists but is empty — no CI. One confirmed cross-platform build breaker exists (case-sensitive import mismatch) that fails on Linux/macOS while working on Windows.
 
-**Frontend**: `npm install` then `npm run dev` from `frontend/react/`. Its dev-server proxy expects the backend on `http://localhost:5056` (see `vite.config.js`) — that's the port fixed in `launchSettings.json`, so it should match automatically as long as the backend is started with `dotnet run`.
+---
 
-## Where things stand
+## 2. Completion Methodology
 
-The backend is in genuinely good shape. What started as a project with several real object-level authorization holes — any instructor could edit another section's assignments, submission files were served through an unauthenticated static route, GPA math had a quiet bug — has gone through a full audit-fix-verify cycle. Every fix in this document was checked against live data, not just read for correctness: seeded accounts, real API calls, real 401/403 checks, cleanup after.
+Percentages are feature-weighted, not file-counted. Each feature was scored on six independent axes, then combined:
 
-The frontend is catching up in real time. Admin is tested and working. Student and Instructor testing surfaced a login bug serious enough that *no non-admin role could ever complete a login* — not a typo, a structural gap between the login form and the session context that only Admin happened to be exempt from. That's fixed now and verified against a real account through the real UI, not just reasoned about.
-
-What's missing is what's usually missing under a two-week clock: automated tests, a couple of admin-only CRUD surfaces (course materials, section meetings), and some domain edge cases (GPA policy overlap, credit/retake race conditions) that need a deliberate decision rather than a quick patch. None of it blocks a demo. All of it is worth naming plainly rather than discovering later.
-
-## Fixed this cycle
-
-Grouped by what kind of problem it was, not by when it happened. Everything here was verified live — seeded test data, real HTTP calls, cleaned up after.
-
-**Authorization & security**
-
-- **Assignment & Assessment object authorization** — Any Instructor could previously edit or delete *any* section's assignments and assessments — role check passed, ownership was never checked. Every write path now confirms the caller actually staffs that section.
-- **Announcement scope enforcement** — Creating a section- or department-scoped announcement now requires actually staffing that section or heading that department. University-wide (`All`) announcements are Admin-only by design decision. The student feed also stopped silently dropping `AudienceScope.All` announcements.
-- **Private file serving** — Submission and assignment-material files were reachable through an unauthenticated static route — DB-level ownership checks meant nothing once someone had the URL. Replaced with per-resource authenticated download endpoints that reuse the existing ownership logic and force `Content-Disposition: attachment`.
-- **Upload validation** — No size limit, no extension allowlist, no empty-file check. Now rejects zero-byte files, anything over a configurable cap, and disallowed extensions (`.html`, `.svg`, executables) — closing the stored-content-execution angle too.
-- **Refresh-token rotation race** — Contributed by a teammate — rotation is now concurrency-safe, closing the window where two near-simultaneous refreshes could both succeed against the same token.
-
-**Correctness & domain logic**
-
-- **Retake counting used the wrong key** — Attempts were counted per-section instead of per-course, so retaking a course in a different section reset the attempt count to 1. Now keyed by course, matching the available-sections calculation it was already inconsistent with.
-- **Section-staff role vs. entity mismatch** — A Student could be assigned `SectionRole.Instructor` with no check that they were an actual `Instructor` record. Now validated on both the bulk section-create path and the single add-staff path.
-- **Transcript GPA correctness** — Three related issues in one pass: a legacy/unmapped letter grade silently vanished from the transcript instead of showing with no grade point as the code comment claimed; `GET /transcript` recomputed and wrote GPA on every read instead of being read-only; and a grade submission plus its GPA recompute weren't in one transaction, so a failure between them could leave GPA stale against a saved grade.
-- **Enrollment capacity race & lifetime retake limit** — Contributed by a teammate — enrollment creation now takes row locks (`SELECT ... FOR UPDATE`) inside a transaction before checking capacity, and `University.MaxRetakes` (previously dead) is now enforced alongside the per-semester limit.
-- **Stale `Instructor.Sections` model drift** — Contributed by a teammate — the old direct Instructor–Section relationship was fully removed with a real migration, resolving the two-contradictory-relationships state EF was inheriting.
-
-**Missing surfaces & frontend**
-
-- **Course materials had no backend at all** — The frontend shipped a working `CourseMaterials` component calling `/api/sections/{id}/materials` and `/api/materials/{id}` — neither existed server-side, only the EF model did. Built the full CRUD with the same staff/enrolled-student authorization pattern used everywhere else.
-- **Gradebook route mismatch** — Both instructor and coordinator gradebook views called `/api/sections/{id}/enrollments`, which never existed — the same data was only reachable at `/api/enrollments/by-section/{id}`. Added as an alias rather than changing the frontend, since the authorized data path already existed.
-- **Non-admin logins never actually completed** (was blocking) — The session context only checked for a logged-in user once, before the login form was ever submitted, and never learned about a fresh login on its own. Every non-admin role bounced straight back to the login page immediately after a fully successful server-side login — Admin was the only role explicitly exempt from that check, which is why it was the only one that appeared to work. Verified by creating a real instructor account through the real admin API and logging in through the real UI.
-- **Missing `CourseDetailPage` crashed the whole app** — A route pointed at a page component that was never created, which — since every route file is imported eagerly — broke the entire frontend at Vite's import-analysis step, not just the student portal. Built the page; while tracing the same data path, also fixed a dead click handler on My Courses (was silently redirecting to the dashboard instead of opening the course) and a field-name typo that made cumulative GPA always render as an em dash on the Academic Record page.
-- **Submission download broke after the file-serving fix** — A direct, unavoidable consequence of closing the unauthenticated file-serving hole — a plain link can't carry a bearer token. Submission downloads now go through an authenticated fetch that pulls a blob and triggers the save.
-
-## Open items
-
-Nothing here is an emergency, but the top group is worth deliberately deciding on — not discovering during a demo or, worse, after handoff.
-
-**Worth doing before final delivery**
-
-- **No automated tests, backend or frontend** — Every fix in this document was verified by hand — real, but not repeatable. At minimum, the authorization rules (who can touch whose section, whose enrollment, whose submission) deserve integration tests, since that's exactly the class of bug that crept back in silently more than once this cycle.
-- **Authorization is opt-in, not deny-by-default** — Every controller action needs its own `[Authorize]`. A new endpoint added without one is silently public. A global fallback policy requiring authentication, with explicit `[AllowAnonymous]` only on login/refresh, removes that failure mode entirely.
-- **GPA policy band overlap race** — Two concurrent policy-band inserts can pass validation independently and leave overlapping CGPA ranges; enrollment then picks one with a plain `FirstOrDefault`, which is ambiguous once that happens.
-- **Defensive field-casing pattern, broader sweep** — The Academic Record and Student Management bugs fixed this cycle were both the same root cause: a component guessing at a field's casing instead of matching the backend's actual camelCase name. Those two instances are fixed; a few more `a || b ?? c` casing chains remain elsewhere and are worth confirming against real responses rather than trusting the fallback chain to save them.
-- **Section meeting & course prerequisite admin CRUD** — The calendar reads section meetings and enrollment eligibility depends on prerequisites, but neither has an admin-facing API to manage them — that data currently has to be entered directly in the database.
-
-**Worth doing, not urgent**
-
-- **Pagination missing on large list endpoints** — Students, users, courses, sections, instructors — fine at demo scale, not at real enrollment numbers.
-- **API naming inconsistencies** — `UniveristyController` (typo, shapes the public route), and `DELETE /students/{id}/delete` where the verb already says delete. Cosmetic, but part of the public contract.
-- **DepartmentHead / department consistency** — An instructor's own `DepartmentID` isn't required to match the department they've been assigned to head — two sources of "which department" that can quietly disagree.
-- **`Department.BelongedUni` duplicates `UniversityID`** — A free-text field and a foreign key that both claim to say which university a department belongs to, with no guarantee they agree.
-- **Faculty isn't tied to University** — Allows a department's university and its faculty to point at conceptually different institutions if more than one university is ever seeded.
-- **Role seeding & uniqueness** — Roles are inserted by hand rather than seeded through a migration, and nothing stops a duplicate `"Student"` row from being created.
-- **Rate limiting behind a reverse proxy** — Login rate limiting and audit IPs both key off `RemoteIpAddress`, which collapses to the proxy's address in production unless forwarded headers are configured — silently pooling every real user under one rate-limit identity.
-- **Stale `GPARecord` rows** — Found during live verification: if a retake supersedes every counted course in a semester, that semester's `GPARecord` is never removed — just never updated again. The transcript response itself is correct; the underlying table can drift.
-- **Account lockout threshold** — 50 failed attempts in 24 hours before a lockout — worth a deliberate look rather than leaving it at whatever the first pass landed on.
-
-**Deliberately later**
-
-- **Session / device management** — A real `UserSession` entity, a `sid` claim, per-device logout, "log out everywhere." An extension of the current refresh-token design, not a rewrite — genuinely worth doing, just not before the more foundational items above.
-- **Immediate session revocation** — Right now a revoked/deactivated account's already-issued access token stays valid until it expires (~20 minutes). Fine for a student project; a security-version claim checked per-request would close it if it ever needs to be instant.
-- **Refresh token storage** — Currently in `localStorage`, readable by any injected script. An HttpOnly Secure cookie is the more resilient long-term home for it.
-- **Content-signature validation on uploads** — The extension allowlist and forced-download disposition cover the practical risk today; actual magic-byte verification is the next layer if this ever handles files from less-trusted users.
-
-## Architecture, by area
-
-A one-line read on each part of the system as it stands today.
-
-| Area | Status | Note |
+| Axis | Weight | What earns the score |
 |---|---|---|
-| Backend architecture | Good | Solid foundation — `ServiceResult<T>` pattern, consistent DTO projection, ownership checks now uniform across the services that were audited this cycle. |
-| Authentication | Good | JWT + rotating refresh tokens with reuse detection, account lockout, rate limiting. Genuinely strong for the project's scale. |
-| Authorization | Needs attention | Strong where it's been audited; still opt-in per endpoint rather than deny-by-default, so it depends on nobody forgetting. |
-| Database model | Needs attention | Mostly thoughtful. A handful of soft spots — duplicated university/department fields, unenforced retake caps — rather than structural problems. |
-| Frontend architecture | Needs attention | Mid-migration from state-passed props to route-based navigation. Where the migration is incomplete is exactly where bugs have been surfacing. |
-| Frontend/backend contract | Good | Much better than at the start of this cycle — most integration gaps found in testing have been closed as they're found, live, against real requests. |
-| Automated testing | Missing | Absent. The single biggest gap between "audited and fixed" and "provably correct going forward." |
-
-## Suggested order of work
-
-For whatever time is left. Each step assumes the ones before it are done.
-
-1. **Finish the Student and Instructor test pass.** The login fix should unblock this entirely. Work through every page for both roles the same way Admin was — real accounts, real clicks, not just a code read.
-2. **Sweep for the remaining field-casing mismatches.** Same fifteen minutes of grep-and-verify that found the two already fixed. Cheap insurance against the exact bug class that's bitten twice already.
-3. **Add integration tests for authorization, specifically.** Not full coverage — just the ownership rules: a student can't touch another student's data, an instructor can't touch another section's. That's the one category of bug this project has produced repeatedly.
-4. **Switch to deny-by-default authorization.** One configuration change that removes an entire class of future mistake.
-5. **Decide on Section Meeting & Course Prerequisite admin screens.** Only build these if the frontend actually needs them for what's left to demo — otherwise they're speculative work competing with time that has a harder deadline.
-6. **Everything else in the medium-priority list.** None of it is blocking. Pick off what's cheap (the naming fixes, the pagination) before what's structural (the university/faculty/department hierarchy cleanup).
+| Backend implementation | 20% | Controller + service + DTO exist *and* the logic is traced to completion |
+| Database support | 10% | Entity, relationships, constraints, migration present |
+| Frontend implementation | 20% | A real page/component, not mock/static data |
+| Integration | 25% | Frontend actually calls the endpoint and handles the response |
+| Authorization/security | 15% | Role check *plus* object-ownership enforcement |
+| End-to-end usability | 10% | A user can complete the workflow start to finish |
 
----
-
-# Original Audit (historical)
-
-I audited the **current `TAUSP.zip` snapshot** against the full audit spec you provided. I mapped the backend/controllers/services/entities/migrations and the React pages/components/hooks/auth utilities, then traced the important frontend → API → controller → service → DB flows. This report follows the A–G structure you requested. 
-
-Two verification limits first: I could not compile the ASP.NET project because this environment does not have the .NET SDK installed, so anything that depends specifically on successful .NET compilation is marked **UNVERIFIED**. I did parse all frontend JS/JSX files successfully. A full Vite production build could not be verified because the ZIP contains Windows-oriented `node_modules` and this environment is Linux; the failure was dependency/platform-related rather than a confirmed source-code syntax error.
-
-# A. Executive summary
-
-The project is **buildable-on as an architecture**, but I would not continue rapidly adding features before a focused cleanup pass.
-
-The backend is stronger than a typical prototype. You already have several good patterns:
-
-* ASP.NET password hashing rather than custom cryptography.
-* JWT issuer/audience/lifetime/signature validation.
-* Cryptographically random refresh tokens.
-* Refresh tokens hashed before storage.
-* Refresh-token rotation and reuse detection.
-* Account lockout and rate limiting.
-* Centralized error/result handling.
-* Audit logging.
-* `AccessGuard` for object-level authorization.
-* Good ownership checks in submissions, grading, calendar, transcript, and much of enrollment.
-* Several important unique indexes and FK constraints.
-* DTO projection instead of blindly returning EF entities.
-
-The problem is **consistency**.
-
-Some parts of the backend use excellent authorization:
-
-```text
-role check
-+
-resource ownership
-+
-section membership
-+
-caller identity
-```
-
-while other features stop at:
-
-```text
-[Authorize(Roles = "Instructor,...")]
-```
-
-That creates real IDOR/object-level authorization vulnerabilities.
-
-The frontend is currently the weaker half. In the ZIP snapshot, a lot of the UI is either mocked or connected to the wrong endpoint, and one bug in the shared API utility can break otherwise-correct pages globally.
-
-The five biggest things to fix before serious new feature work are:
-
-1. Fix `apiFetch()` — successful `200` responses currently return `undefined`.
-2. Fix Assignment/Assessment/Announcement object authorization.
-3. Fix migrations/model snapshot drift.
-4. Stop exposing submissions/files through public static URLs.
-5. Fix enrollment retake/concurrency/domain correctness.
-
-Then clean the frontend/backend contracts.
-
-Only after those should session/device management be added.
-
----
-
-# B. Critical and high-severity issues
-
-I did **not** find a verified “any anonymous attacker becomes admin” type Critical vulnerability. I did, however, find multiple **High** issues that are serious enough to fix before real university data is used.
-
-## ISSUE 1 — Assignment object authorization is incomplete
-
-**SEVERITY: High**
-
-**FILES INVOLVED**
-
-* `Controllers/AssignmentsController.cs`
-* `Services/AssignmentService.cs`
-* `Services/AccessGuard.cs`
-
-### Current behavior
-
-The controller checks roles, for example Instructor/DepartmentHead/Admin, but several operations don't check whether that instructor actually belongs to the assignment's section.
-
-`AssignmentService.cs:54–65`:
-
-```csharp
-public async Task<ServiceResult<AssignmentDetailsDto>>
-    GetAssignmentByIdAsync(int assignmentId, ...)
-{
-    var assignment = await _context.Assignments
-        .Where(a => a.ID == assignmentId)
-        .Select(ProjectToDto)
-        .FirstOrDefaultAsync(...);
-
-    ...
-}
-```
-
-No caller is supplied.
-
-Creation at lines `68–110`, update at `113–151`, and delete at `154–184` have the same problem.
-
-Interestingly, assignment **material** upload is better:
-
-```csharp
-caller.IsAdmin ||
-await AccessGuard.IsSectionStaffAsync(...)
-```
-
-That is the pattern the rest of this service should use.
-
-### Why it is a problem
-
-An Instructor role is not enough to mean:
-
-> “This instructor may edit every assignment in the university.”
-
-An instructor who knows another assignment ID can potentially modify/delete it.
-
-Students are also authorized at controller level to retrieve assignment by ID, but the service does not verify enrollment in that assignment's section.
-
-### Exact flow
-
-```text
-Instructor A
-   ↓
-PUT /api/assignments/123
-   ↓
-AssignmentsController
-   ↓
-Role = Instructor ✓
-   ↓
-AssignmentService.UpdateAssignmentAsync(123)
-   ↓
-No section ownership check
-   ↓
-Assignment belonging to Instructor B is modified
-```
-
-For a student:
-
-```text
-Student
-   ↓
-GET /api/assignments/123
-   ↓
-Student role ✓
-   ↓
-No enrollment check
-   ↓
-Assignment details/material URLs returned
-```
-
-### Recommended fix
-
-Every operation needs `CallerContext`.
-
-For reads:
-
-```text
-Admin
-OR section staff
-OR student enrolled in section
-```
-
-For writes:
-
-```text
-Admin
-OR section staff with the appropriate teaching role
-```
-
-### Priority
-
-**Immediate.**
-
----
-
-## ISSUE 2 — Assessment CRUD has the same authorization hole
-
-**SEVERITY: High**
-
-**FILES INVOLVED**
-
-* `Controllers/AssessmentsController.cs`
-* `Services/AssessmentService.cs`
-* `Services/AccessGuard.cs`
-
-### Current behavior
-
-`GetBySection` does proper resource authorization.
-
-But create/update/delete mostly rely on:
-
-```csharp
-[Authorize(Roles = "Instructor, DepartmentHead, Admin")]
-```
-
-without confirming the caller staffs the target section.
-
-### Why it is a problem
-
-An instructor could potentially submit another section's `SectionID` or another assessment ID and modify academic data they don't manage.
-
-### Exact flow
-
-```text
-Instructor A
-   ↓
-POST /api/assessments
-{
-  sectionId: SECTION_B
-}
-   ↓
-Instructor role accepted
-   ↓
-AssessmentService verifies section exists
-   ↓
-No IsSectionStaffAsync(A, SECTION_B)
-   ↓
-Assessment created in Instructor B's section
-```
-
-### Recommended fix
-
-Pass `CallerContext` into create/update/delete and use the same `AccessGuard.IsSectionStaffAsync()` design already used elsewhere.
-
-### Priority
-
-**Immediate.**
-
----
-
-## ISSUE 3 — Announcement access/scoping is broken
-
-**SEVERITY: High**
-
-**FILES INVOLVED**
-
-* `Controllers/AnnouncementsController.cs`
-* `Services/AnnouncementService.cs`
-* `frontend/react/src/utils/useAnnouncements.js`
-* instructor/coordinator notification pages
-
-### Current behavior
-
-The generic endpoint:
-
-```text
-GET /api/announcements
-```
-
-is available to any authenticated user.
-
-`AnnouncementService.cs:43–55` loads the entire table.
-
-Likewise:
-
-```text
-GET /api/announcements/{id}
-```
-
-has no resource/scope authorization.
-
-Your student-specific implementation is better but still incomplete:
-
-```csharp
-.Where(a =>
-    (a.DepartmentID != null &&
-     a.DepartmentID == student.DepartmentID)
-    ||
-    (a.SectionID != null &&
-     enrolledSectionIds.Contains(a.SectionID.Value)))
-```
-
-It ignores `AudienceScope`.
-
-Therefore an `AudienceScope.All` announcement with neither a department nor section ID may not be returned at all.
-
-Creation also accepts arbitrary:
-
-```csharp
-AudienceScope
-SectionID
-DepartmentID
-```
-
-without proving the creator belongs to that section or manages that department.
-
-### Exact flow
-
-Current frontend:
-
-```text
-Student Notifications
-   ↓
-useAnnouncements.js
-   ↓
-GET /api/announcements
-   ↓
-AnnouncementService.GetAnnouncementsAsync()
-   ↓
-ALL announcements
-```
-
-### Recommended fix
-
-Define the scope rules centrally:
-
-```text
-All
-Department
-Section
-```
-
-and enforce them both when writing and reading.
-
-For example:
-
-```text
-Student:
-  All
-  + own Department
-  + enrolled Sections
-
-Instructor:
-  All
-  + own Department if appropriate
-  + staffed Sections
-
-DepartmentHead:
-  department scopes for managed department
-
-Admin:
-  all
-```
-
-Frontend students should use:
-
-```text
-GET /api/students/me/announcements
-```
-
-not the generic endpoint.
-
-### Priority
-
-**Immediate.**
-
----
-
-## ISSUE 4 — Uploaded student files bypass authentication
-
-**SEVERITY: High**
-
-**FILES INVOLVED**
-
-* `Program.cs:239–246`
-* `Services/FileStorageService.cs`
-* submission/assignment material services
-* `AssignmentDetailsPage.jsx`
-
-### Current behavior
-
-Files are served using:
-
-```csharp
-app.UseStaticFiles(new StaticFileOptions
-{
-    FileProvider = new PhysicalFileProvider(...),
-    RequestPath = ...
-});
-```
-
-before:
-
-```csharp
-app.UseAuthentication();
-app.UseAuthorization();
-```
-
-More importantly, static-file middleware doesn't execute your per-resource controller authorization anyway.
-
-So although the submission API correctly verifies ownership, the resulting file is just a URL.
-
-Once someone knows that URL, the DB authorization is irrelevant.
-
-### Why it is a problem
-
-Student assignments are private academic data.
-
-They should not effectively become:
-
-```text
-whoever knows URL → can download
-```
-
-### Recommended architecture
-
-Store submissions privately and expose something like:
-
-```text
-GET /api/submissions/{submissionId}/files/{fileId}
-```
-
-Then:
-
-```text
-JWT
- ↓
-resolve caller
- ↓
-student owns enrollment
-OR
-caller staffs section
-OR
-admin
- ↓
-stream file
-```
-
-For student submissions, use:
-
-```http
-Content-Disposition: attachment
-```
-
-instead of browser-inline execution where possible.
-
-### Priority
-
-**Immediate before storing real submissions.**
-
----
-
-## ISSUE 5 — File-upload validation is effectively absent
-
-**SEVERITY: High**
-
-**FILES INVOLVED**
-
-* `FileStorageService.cs:18–39`
-* assignment material upload DTOs
-* submission upload DTOs
-
-### Good part
-
-This part is correct:
-
-```csharp
-var extension = Path.GetExtension(file.FileName);
-var storedFileName = $"{Guid.NewGuid():N}{extension}";
-```
-
-You aren't using the user filename as a filesystem path, which strongly reduces path traversal risk.
-
-### Missing protections
-
-I found no server-side:
-
-* file size limit;
-* extension allowlist;
-* content-type validation;
-* actual file signature validation;
-* zero-byte rejection;
-* per-user quota;
-* per-assignment quota;
-* malicious-content scanning;
-* safe Content-Disposition policy.
-
-The frontend says something like “Maximum file size: 100MB,” but UI text is **not security enforcement**.
-
-A modified client can ignore it.
-
-### Additional problem
-
-You preserve arbitrary extensions.
-
-A user can potentially upload active web content such as:
-
-```text
-.html
-.svg
-```
-
-and then your static file server may host it.
-
-### Recommended fix
-
-At a minimum:
-
-```text
-server-side max file size
-allowed extensions
-allowed MIME types
-basic signature checking where practical
-private submission storage
-forced-download response
-```
-
-### Priority
-
-High.
-
----
-
-## ISSUE 6 — Core frontend `apiFetch()` is broken on successful requests
-
-**SEVERITY: High functional failure**
-
-**FILE**
-
-`frontend/react/src/utils/api.jsx`
-
-This is probably the single biggest reason many “backendified” pages appear empty.
-
-Your function currently effectively has:
-
-```js
-if (res.status === 401) {
-  try {
-    ...
-  } catch {
-    ...
-  }
-
-  return res;
-}
-```
-
-The exact structure at lines `40–68` means:
-
-```js
-return res;
-```
-
-is inside the `401` branch.
-
-Therefore:
-
-```text
-200 OK → function reaches end → undefined
-403    → undefined
-404    → undefined
-```
-
-Then callers do:
-
-```js
-const response = await apiFetch(...);
-
-if (!response.ok) ...
-```
-
-but `response` is `undefined`.
-
-### Correct implementation
-
-```js
-export async function apiFetch(url, options = {}) {
-  const token = localStorage.getItem('accessToken');
-
-  const headers = {
-    ...options.headers,
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
-
-  let res = await fetch(url, {
-    ...options,
-    headers,
-  });
-
-  if (res.status === 401) {
-    try {
-      refreshPromise =
-        refreshPromise ||
-        doRefresh().finally(() => {
-          refreshPromise = null;
-        });
-
-      const newToken = await refreshPromise;
-
-      res = await fetch(url, {
-        ...options,
-        headers: {
-          ...options.headers,
-          Authorization: `Bearer ${newToken}`,
-        },
-      });
-    } catch {
-      clearTokens();
-
-      if (window.location.pathname !== '/login') {
-        window.location.href = '/login';
-      }
-    }
-  }
-
-  return res;
-}
-```
-
-### Priority
-
-**Fix this before backendifying another page.**
-
-Otherwise you'll debug endpoints that are actually returning successful responses.
-
----
-
-## ISSUE 7 — Migration history/model state is broken
-
-**SEVERITY: High**
-
-**FILES**
-
-* `20260824132856_AddAuditLogTable.cs`
-* `20260825233152_AddUniversityAndGpaPolicy.cs`
-* `TAUPortalDbContextModelSnapshot.cs`
-
-This is the error you already hit.
-
-The older migration creates:
-
-```csharp
-migrationBuilder.CreateTable(
-    name: "AuditLogs",
-```
-
-and then the newer migration creates `AuditLogs` again.
-
-That directly explains:
-
-```text
-42P07: relation "AuditLogs" already exists
-```
-
-But there's an additional problem in the same new migration.
-
-It does:
-
-```csharp
-ALTER Departments
-ADD UniversityID NOT NULL DEFAULT 0;
-```
-
-before the Universities table is created and before a valid University ID is backfilled.
-
-For existing departments, the data becomes:
-
-```text
-UniversityID = 0
-```
-
-Then later:
-
-```text
-FK Departments.UniversityID
-    → Universities.ID
-```
-
-is added.
-
-If University `0` doesn't exist—which an identity PK normally won't produce—the FK addition can fail.
-
-### Recommended migration path
-
-Use a transitional migration:
-
-```text
-1. Create Universities
-2. Add Departments.UniversityID nullable
-3. Insert/backfill appropriate university IDs
-4. Alter UniversityID to NOT NULL
-5. Add FK
-6. Create GPA policies
-```
-
-Do not use `0` as a fake FK.
-
-### Priority
-
-**Immediate because your DB updates are currently blocked.**
-
----
-
-## ISSUE 8 — Old Instructor→Section relationship still exists in EF's model
-
-**SEVERITY: High architecture/database drift**
-
-You moved section teaching relationships to:
-
-```text
-SectionStaff
-```
-
-which is the better design.
-
-But `Instructor.cs` still exposes:
-
-```csharp
-ICollection<Section> Sections
-```
-
-while `Section` no longer has the original instructor FK.
-
-The latest EF snapshot still models a shadow:
-
-```text
-Sections.InstructorID
-```
-
-relationship.
-
-You even have:
-
-```text
-RemoveSectionInstructorColumn
-```
-
-but that migration is empty.
-
-### Why it matters
-
-Your source model is effectively saying two contradictory things:
-
-```text
-Section ↔ staff through SectionStaff
-```
-
-and:
-
-```text
-Instructor ↔ Sections directly
-```
-
-EF sees the stale navigation and tries to preserve the old relationship.
-
-### Recommended fix
-
-Remove the stale `Instructor.Sections` navigation, unless you explicitly intend to maintain it.
-
-Then generate a correct migration and inspect the SQL before applying it.
-
-### Priority
-
-High, especially before generating more migrations.
-
----
-
-# C. Frontend ↔ backend integration audit
-
-This is currently the weakest system boundary.
-
-## 1. Login
-
-**Frontend**
-
-`pages/Login.jsx`
-
-```text
-POST /api/auth/login
-```
-
-**Backend**
-
-```text
-AuthController
-→ AuthService.LoginAsync
-```
-
-**STATUS: Partially working**
-
-The HTTP request itself is correct.
-
-The problem is role handling in the ZIP snapshot:
-
-```js
-if (role === 'instructor' || role === 'teacher') {
-    ...
-} else {
-    setUserRole(role);
-    setActivePage('home');
-}
-```
-
-Backend roles are:
-
-```text
-Student
-Instructor
-DepartmentHead
-Admin
-```
-
-Therefore:
-
-```text
-Student        → home ✓
-Instructor     → teacher ✓
-DepartmentHead → student home ✗
-Admin          → student home ✗
-```
-
-Your newer frontend push may supersede this exact finding, but **this is definitely broken in the uploaded ZIP snapshot**.
-
-The correct contract is:
-
-```text
-Student        → /home
-Instructor     → /teacher/...
-DepartmentHead → /coordinator/...
-Admin          → /admin/...
-```
-
----
-
-## 2. AuthContext / topbars / profile
-
-**Frontend**
-
-`context/AuthContext.jsx`
-
-uses:
-
-```js
-student: '/api/students/me',
-instructor: '/api/instructors/me',
-departmenthead: '/api/instructors/me',
-```
-
-**Backend**
-
-`GET /api/students/me` returns only:
-
-```json
-{
-  "personId": ...,
-  "username": "...",
-  "isAdmin": false
-}
-```
-
-But your topbar/profile code wants fields like:
-
-```text
-firstName
-lastName
-departmentName
-universityEmail
-...
-```
-
-Those come from:
-
-```text
-GET /api/students/me/profile
-```
-
-and the equivalent instructor profile endpoint.
-
-**STATUS: Broken**
-
-This is a direct DTO mismatch.
-
-It also combines badly with the `apiFetch()` bug.
-
-### Recommended architecture
-
-Either make a universal endpoint:
-
-```text
-GET /api/auth/me
-```
-
-returning common identity/profile information,
-
-or keep role-specific endpoints but have AuthContext call:
-
-```text
-Student        → /api/students/me/profile
-Instructor     → /api/instructors/me/profile
-DepartmentHead → /api/instructors/me/profile
-```
-
----
-
-## 3. Student Dashboard / My Courses
-
-**Frontend**
-
-Both use:
-
-```text
-GET /api/courses
-```
-
-**Backend**
-
-That is the general course catalog.
-
-But you already implemented:
-
-```text
-GET /api/students/me/dashboard/courses
-```
-
-**STATUS: Broken / wrong dataset**
-
-The frontend expects enrollment-specific fields like:
-
-```text
-enrollmentId
-sectionId
-sectionCode
-```
-
-but `/api/courses` returns course records, not student enrollment records.
-
-### Correct flow
-
-```text
-DashboardPage
-   ↓
-GET /api/students/me/dashboard/courses
-   ↓
-StudentMeController
-   ↓
-EnrollmentService
-   ↓
-only current student's enrollments
-```
-
----
-
-## 4. Enrollment
-
-**Frontend**
-
-`EnrollmentPage.jsx`:
-
-```text
-GET /api/students/me
-↓
-meData.studentId
-↓
-GET /api/enrollments/by-student/{studentId}
-```
-
-But `/api/students/me` doesn't return `studentId`.
-
-So this becomes effectively:
-
-```text
-/api/enrollments/by-student/undefined
-```
-
-It also manually:
-
-```text
-GET /api/courses
-→ find course
-→ GET /api/sections/by-course/{courseId}
-→ choose section
-→ POST /api/enrollments
-```
-
-while backend already has:
-
-```text
-GET /api/students/me/enrollment
-GET /api/students/me/enrollment/available
-```
-
-**STATUS: Broken and unnecessarily complicated**
-
-Use the `/me` APIs.
-
----
-
-## 5. Calendar/upcoming events
-
-`CalendarPage.jsx` and `useUpcomingEvents.js` repeat the same bad pattern:
-
-```text
-GET /api/students/me
-→ me.studentId
-→ GET /api/students/{studentId}/calendar
-```
-
-Again, `studentId` isn't returned.
-
-Backend already exposes:
-
-```text
-GET /api/students/me/profile/calendar
-```
-
-**STATUS: Broken**
-
-Use the existing self endpoint.
-
----
-
-## 6. Student announcements
-
-Frontend:
-
-```text
-useAnnouncements.js
-→ GET /api/announcements
-```
-
-Backend has the safer student endpoint:
-
-```text
-GET /api/students/me/announcements
-```
-
-**STATUS: Functionally connected but security/scoping wrong**
-
-Switch frontend to `/me/announcements` after fixing its `AudienceScope` logic.
-
----
-
-## 7. Assignment details and submission
-
-**Frontend**
-
-Assignment details fetch:
-
-```text
-GET /api/assignments/{id}
-```
-
-Submission:
-
-```text
-POST /api/assignments/{assignmentId}/submissions/{enrollmentId}
-```
-
-**Backend**
-
-SubmissionService has comparatively strong checks:
-
-```text
-student owns enrollment
-assignment belongs to enrollment's section
-section authorization for staff
-```
-
-**STATUS: Partially working**
-
-Good:
-
-* submission ownership;
-* assignment/enrollment section consistency;
-* resubmission rules appear implemented.
-
-Bad:
-
-* assignment GET itself isn't scoped;
-* files become public static URLs;
-* server doesn't enforce the frontend's advertised 100MB limit;
-* selected assignment is held only in React state, so refreshing the details URL loses it.
-
-Instead of:
-
-```text
-/assignment-details
-+
-selectedAssignment in App state
-```
-
-prefer:
-
-```text
-/courses/:enrollmentId/assignments/:assignmentId
-```
-
-and reload data using the route IDs.
-
----
-
-## 8. Academic record / transcript
-
-**Frontend**
-
-`AcademicRecordPage` is still mock/hardcoded in this snapshot.
-
-**Backend**
-
-A real transcript implementation exists:
-
-```text
-GET /api/students/{studentId}/transcript
-```
-
-with object authorization.
-
-**STATUS: Backend exists, frontend disconnected**
-
-I'd also add:
-
-```text
-GET /api/students/me/transcript
-```
-
-so students never need to send their own Student ID.
-
-There is a backend design issue here too: `GET transcript` recalculates and writes GPA records, discussed later.
-
----
-
-## 9. Instructor courses
-
-`MyCoursesT.jsx` uses:
-
-```text
-GET /api/instructors/me/my-courses
-```
-
-Backend exposes exactly that.
-
-**STATUS: Contract looks correct, but currently affected by broken `apiFetch()`**
-
-This is one of the better-matched integrations.
-
----
-
-## 10. Instructor section students
-
-Frontend:
-
-```text
-GET /api/instructors/me/sections/{sectionId}/students
-```
-
-Backend:
-
-```text
-GET /api/instructors/me/my-courses/{sectionId}/students
-```
-
-**STATUS: Broken — route mismatch**
-
-Change frontend to:
-
-```text
-/api/instructors/me/my-courses/{sectionId}/students
-```
-
-or rename the backend contract deliberately and consistently.
-
----
-
-## 11. Instructor gradebook
-
-**Frontend**
-
-`GradebookView` still contains local/hardcoded data.
-
-**Backend**
-
-Actual grading APIs and assessment results exist.
-
-**STATUS: Backend available, frontend not integrated**
-
-This should be one of the easier pages to backendify after auth/API fixes.
-
----
-
-## 12. Instructor submissions
-
-Frontend `SubmissionsView` is largely mock/local.
-
-Backend submission retrieval/grading logic exists.
-
-**STATUS: Partially implemented system, frontend not connected**
-
----
-
-## 13. Instructor course materials
-
-Frontend materials UI behaves like a real system but is largely client-side/mock.
-
-You have a `CourseMaterial` entity in the backend, but I found **no controller/service API for CourseMaterial**.
-
-Assignment materials are a different concept.
-
-**STATUS: Missing backend API**
-
-You need to decide the model explicitly:
-
-```text
-CourseMaterial
-  = general section material
-
-AssignmentMaterial
-  = attached to a specific assignment
-```
-
-Then implement section-scoped CourseMaterial CRUD.
-
----
-
-## 14. Department Head — My Courses
-
-Frontend currently calls:
-
-```text
-/api/instructors/me/sections
-/api/instructors/me/managed-department/courses
-```
-
-Neither exists.
-
-Backend exposes:
-
-```text
-/api/instructors/me/department/sections
-/api/instructors/me/department/courses
-```
-
-**STATUS: Broken**
-
-This is a straightforward route correction.
-
----
-
-## 15. Department Head — student management
-
-Backend exposes:
-
-```text
-GET /api/instructors/me/department/students
-```
-
-but `StudentManagementC` still contains hardcoded department students.
-
-**STATUS: Backend exists, frontend mock**
-
----
-
-## 16. Department Head — section management
-
-Backend has section/admin functionality and department-section queries.
-
-Frontend `SectionManagementC` contains hardcoded initial sections/faculty data and local UI behavior.
-
-**STATUS: Mostly mock**
-
-Also be careful with permissions here: department heads probably shouldn't automatically get global Admin-style `SectionController` access. You'll likely want department-scoped mutations.
-
----
-
-## 17. Admin
-
-Backend has substantial Admin functionality:
-
-```text
-users
-students
-instructors
-courses
-sections
-departments
-faculties
-semesters
-universities
-...
-```
-
-Frontend snapshot has no real Admin application.
-
-**STATUS: Missing frontend**
-
----
-
-## 18. Password change
-
-Backend password change is comparatively solid:
-
-* verifies current password;
-* validates new password;
-* changes hash;
-* revokes refresh tokens.
-
-Student/teacher pages generally use shared API handling, but the coordinator implementation uses raw `fetch()`.
-
-**STATUS: Inconsistent frontend integration**
-
-All authenticated calls should go through the same API layer.
-
----
-
-## 19. Logout
-
-Topbars use raw logout requests.
-
-Backend logout is authenticated.
-
-That creates an awkward case:
-
-```text
-access token expires
-↓
-user presses logout
-↓
-logout returns 401
-↓
-frontend clears local credentials
-↓
-server refresh token may remain active
-```
-
-That isn't ideal.
-
-Logout by refresh token should be designed so an expired access token doesn't prevent revocation of that refresh credential.
-
----
-
-# D. Authentication and session/device management
-
-## What is already good
-
-Your current auth architecture is a **good base** for session management.
-
-Refresh tokens are generated using cryptographically random bytes and stored as SHA-256 hashes rather than plaintext.
-
-The rotation model is also correct in principle:
-
-```text
-Refresh token A
-   ↓ rotate
-A revoked
-   ↓
-Refresh token B
-   ↓ rotate
-B revoked
-   ↓
-Refresh token C
-```
-
-You track replacement chains:
-
-```text
-ReplacedByToken
-```
-
-and detect reuse of a revoked refresh token.
-
-JWTs contain useful identity information:
-
-```text
-NameIdentifier → User ID
-Name           → username
-Role
-PersonID
-```
-
-The authentication middleware validates normal JWT properties.
-
-Those are strong foundations.
-
----
-
-## Refresh-token concurrency problem
-
-Current `RefreshAsync()` roughly does:
-
-```text
-SELECT refresh token
-↓
-if RevokedAt == null
-↓
-generate replacement
-↓
-mark old revoked
-↓
-insert replacement
-↓
-SaveChanges
-```
-
-There is no row lock/concurrency token/atomic conditional update around the “is still active → consume token” operation.
-
-Two requests arriving together can both initially observe:
-
-```text
-RevokedAt == null
-```
-
-and race.
-
-Your frontend tries to mitigate this using:
-
-```js
-let refreshPromise = null;
-```
-
-which prevents multiple same-tab requests from refreshing independently.
-
-That's good.
-
-But it does not protect:
-
-```text
-Tab A
-Tab B
-another browser process
-mobile client
-attacker replay
-```
-
-With localStorage, multiple tabs can share the same refresh token.
-
-A race can therefore become:
-
-```text
-Tab A rotates token R → R1
-
-Tab B still uses R
-↓
-backend sees reuse
-↓
-RevokeAllRefreshTokensAsync(userId)
-↓
-ALL sessions killed
-```
-
-That's especially undesirable once device management exists.
-
----
-
-## Locked accounts
-
-Refresh currently checks:
-
-```csharp
-!storedToken.User.IsActive
-```
-
-but does not check:
-
-```text
-LockedUntil
-```
-
-So a user locked because of suspicious login attempts can continue using an already-established refresh session.
-
-Decide explicitly whether lockout means:
-
-```text
-"new login prohibited"
-```
-
-or:
-
-```text
-"account access temporarily prohibited"
-```
-
-For a security lockout, refresh should also be blocked.
-
----
-
-## Role/deactivation changes and existing JWTs
-
-JWTs are stateless.
-
-If an Admin does:
-
-```text
-User.IsActive = false
-```
-
-an already-issued access token remains cryptographically valid until expiration.
-
-Same concept for:
-
-```text
-role change
-password change
-session revocation
-```
-
-Your current access-token lifetime appears to be around 20 minutes from the configuration/code pattern.
-
-That may be acceptable for a student project, but it is a deliberate tradeoff.
-
----
-
-# Recommended session model
-
-Don't identify sessions by IP.
-
-IP is metadata, not device identity.
-
-Add a real entity like:
-
-```text
-User
- └── UserSession
-       ├── RefreshToken
-       ├── RefreshToken
-       └── RefreshToken
-```
-
-For example:
-
-```csharp
-UserSession
-{
-    Id
-    UserId
-
-    CreatedAt
-    LastSeenAt
-
-    InitialIpAddress
-    LastIpAddress
-    UserAgent
-
-    RevokedAt
-    RevokedReason
-
-    DeviceLabel // optional/display only
-}
-```
-
-Then add:
-
-```csharp
-RefreshToken.SessionId
-```
-
-Every rotation stays inside the same session:
-
-```text
-Session A
-R1 → R2 → R3
-
-Session B
-R4 → R5
-```
-
----
-
-## Login flow
-
-```text
-POST /auth/login
-   ↓
-verify credentials
-   ↓
-create UserSession
-   ↓
-generate access token
-   ↓
-generate refresh token
-   ↓
-RefreshToken.SessionId = session.Id
-   ↓
-return credentials
-```
-
-Add a claim such as:
-
-```text
-sid = session ID
-```
-
-to the access token.
-
----
-
-## Refresh flow
-
-Use a transaction/atomic consume operation:
-
-```text
-find hash
-↓
-validate session active
-↓
-validate token active
-↓
-atomically revoke current token
-↓
-create replacement with SAME SessionId
-↓
-commit
-```
-
-If a revoked token is reused:
-
-```text
-revoke that Session
-```
-
-rather than automatically revoking every device.
-
-You can still have a deliberately stronger security action for severe account compromise.
-
----
-
-## Single-device logout
-
-```text
-DELETE /api/auth/sessions/{sessionId}
-```
-
-Authorization:
-
-```text
-session.UserId == caller.UserId
-```
-
-Then:
-
-```text
-Session.RevokedAt = now
-all active refresh tokens in session revoked
-```
-
----
-
-## Logout all devices
-
-```text
-POST /api/auth/logout-all
-```
-
-Revoke every active UserSession belonging to that user.
-
----
-
-## Session listing
-
-```text
-GET /api/auth/sessions
-```
-
-Response might expose:
-
-```json
-[
-  {
-    "id": "...",
-    "device": "Chrome on Windows",
-    "createdAt": "...",
-    "lastSeenAt": "...",
-    "lastIp": "...",
-    "isCurrent": true
-  }
-]
-```
-
-Don't expose refresh-token hashes or chain details.
-
----
-
-## Should access tokens check session status?
-
-You have two reasonable choices.
-
-### Simpler model
-
-Access token:
-
-```text
-5–15 minute lifetime
-```
-
-Session revocation blocks future refreshes.
-
-The already-issued JWT can survive for a few minutes.
-
-This preserves stateless JWT validation.
-
-For your project, this is probably sufficient initially.
-
-### Immediate-revocation model
-
-JWT contains:
-
-```text
-sid
-securityVersion
-```
-
-Every request checks active session/security version, ideally from cache.
-
-That gives immediate logout/deactivation but sacrifices some of JWT's statelessness.
-
-I would **not** add that complexity immediately unless your requirements demand instant session termination.
-
----
+Integration carries the largest single weight deliberately: this project's dominant failure mode is working backend code with no caller.
 
-## Token storage in frontend
+Applied rules: a model with no working API is not a feature; an endpoint with no frontend caller is capped at partial; a page on mocked data is capped at partial; a broken feature never scores as complete.
 
-Current refresh tokens are stored in `localStorage`.
+Module weight in the project total: Auth 15, Enrollment 12, Courses/Sections 12, Assessments/Assignments 12, Grading/GPA/Transcript 12, Submissions 8, Admin CRUD 10, Announcements/Calendar 7, Materials 5, Audit/Infra 7.
 
-That makes them available to JavaScript, therefore an XSS vulnerability could steal the long-lived credential.
-
-A more mature architecture is:
-
-```text
-access token → memory
-refresh token → HttpOnly Secure SameSite cookie
-```
-
-You don't have to rewrite everything immediately, but it's worth considering when implementing sessions.
-
----
-
-# E. Architecture / database / API problems
-
-## 1. Retake logic is inconsistent and wrong
-
-This is a concrete academic-data bug.
-
-In available-section calculation:
-
-```csharp
-.GroupBy(e => e.Section.CourseID)
-```
-
-Correct: attempts belong to a **course**.
-
-But enrollment creation does:
-
-```csharp
-CountAsync(e =>
-    e.StudentID == student.ID &&
-    e.SectionID == request.SectionID)
-```
-
-That's attempts for the exact **section**.
-
-A retake usually occurs in a new section.
-
-Example:
-
-```text
-CENG213 / Fall
-Section ID 10
-AttemptNo 1
-
-CENG213 / Spring
-Section ID 52
-```
-
-Current creation code sees:
-
-```text
-previous attempts in Section 52 = 0
-```
-
-and creates:
-
-```text
-AttemptNo = 1
-```
-
-instead of `2`.
-
-That can break:
-
-* retake limits;
-* transcript supersession;
-* GPA;
-* policy calculations.
-
-Change it to course-based counting.
-
----
-
-## 2. `University.MaxRetakes` appears unused
-
-You introduced both:
-
-```text
-MaxRetakesPerSemester
-MaxRetakes
-```
-
-Enrollment code enforces the per-semester value.
-
-I did not find enforcement of the total `MaxRetakes`.
-
-So that database policy field currently appears dead/incomplete.
-
----
-
-## 3. Enrollment capacity check has a race
-
-Current flow:
-
-```text
-count active enrollments
-↓
-if count < capacity
-↓
-insert enrollment
-```
-
-Two concurrent requests for the final seat can both observe:
-
-```text
-count = 29
-capacity = 30
-```
-
-then both insert.
-
-Result:
-
-```text
-31 students in capacity 30
-```
-
-Database constraints currently do not protect this.
-
-You need transactional/locking or another concurrency-safe allocation strategy.
-
----
-
-## 4. Credit-limit checks have similar race behavior
-
-Two simultaneous enrollment requests can both calculate the same current credit load, then both pass individually while exceeding the maximum in aggregate.
-
----
-
-## 5. Multiple sections of the same course
-
-The DB uniqueness constraint is roughly based on:
-
-```text
-StudentID
-SectionID
-AttemptNo
-```
-
-That does not prevent:
-
-```text
-Student
-→ Course CENG213 Section 1
-→ Course CENG213 Section 2
-→ same semester
-```
-
-unless service logic prevents it.
-
-The current check only looks for the exact `SectionID`.
-
-If students should only take one section of a course in a semester, add that rule.
-
----
-
-## 6. Registration windows are absent
-
-I didn't find domain enforcement for:
-
-* registration start;
-* registration end;
-* add/drop deadline;
-* withdrawal deadline.
-
-If these are project requirements, they're currently missing.
-
-Right now possession of valid IDs is a large part of what determines whether an enrollment operation is allowed.
-
----
-
-## 7. Final grade + GPA update isn't transactional
-
-`GradingService.cs`:
-
-```text
-save SectionGrade
-mark Enrollment Complete
-SaveChanges
-↓
-TranscriptService.RecomputeGpaAsync
-↓
-second SaveChanges
-```
-
-If GPA recomputation fails:
-
-```text
-final grade = saved
-enrollment = Complete
-GPA = stale
-```
-
-Those operations should be part of one transaction or redesigned so GPA is safely recomputed later.
-
----
-
-## 8. GET transcript writes to the database
-
-`TranscriptService.GetTranscriptAsync()` calls:
-
-```csharp
-ComputeAndPersistAsync(...)
-```
-
-which eventually:
-
-```csharp
-_context.GPARecords.Add(...)
-student.CurrentCGPA = ...
-await _context.SaveChangesAsync(...)
-```
-
-So:
-
-```text
-GET /transcript
-```
-
-is not actually read-only.
-
-That's surprising API semantics and can introduce write contention.
-
-Better:
-
-```text
-grade changed
-→ update GPA
-
-GET transcript
-→ read only
-```
-
----
-
-## 9. Transcript's bad-grade comment doesn't match behavior
-
-The comment says an invalid legacy letter grade:
-
-> is still shown on the transcript
-
-but the catch executes:
-
-```csharp
-continue;
-```
-
-before `courseDtos.Add(...)`.
-
-So it isn't shown at all.
-
-Either change the behavior or the comment.
-
----
-
-## 10. Optimistic concurrency handling is mostly fake right now
-
-Many services catch:
-
-```csharp
-DbUpdateConcurrencyException
-```
-
-and return:
-
-> “modified by someone else”
-
-But I found no actual EF concurrency token such as:
-
-```text
-[Timestamp]
-IsConcurrencyToken()
-PostgreSQL xmin
-```
-
-Without one, normal concurrent updates generally become:
-
-```text
-last writer wins
-```
-
-Catching the exception doesn't create optimistic concurrency by itself.
-
----
-
-## 11. Section staff accepts arbitrary people
-
-`SectionService` verifies staff `PersonID`s exist.
-
-But it doesn't verify that a person given:
-
-```text
-SectionRole.Instructor
-```
-
-actually corresponds to an `Instructor` record.
-
-So database semantics can become:
-
-```text
-Person = Student
-SectionStaff.Role = Instructor
-```
-
-Controller role checks prevent some direct privilege abuse, but the data model becomes invalid.
-
-Validate role/entity compatibility.
-
----
-
-## 12. Department head consistency isn't enforced
-
-When assigning:
-
-```text
-DepartmentHeadID
-```
-
-the service verifies only that the instructor exists.
-
-It doesn't verify:
-
-```text
-Instructor.DepartmentID == this department
-```
-
-This creates multiple competing sources of department membership.
-
-An instructor could head Department A while their own `DepartmentID` says Department B.
-
-That may be intended for transitions, but if so it needs a defined invariant.
-
----
-
-## 13. `BelongedUni` duplicates `UniversityID`
-
-`Department` now has both:
-
-```text
-BelongedUni string
-UniversityID FK
-```
-
-Those can disagree.
-
-For example:
-
-```text
-BelongedUni = "METU"
-UniversityID = 2 // TAU
-```
-
-Use the FK relationship as source of truth and remove the redundant free-text value after migration.
-
----
-
-## 14. Faculty isn't tied to University
-
-You now have:
-
-```text
-Department → University
-Department → Faculty
-```
-
-but apparently not:
-
-```text
-University → Faculty
-```
-
-That allows nonsensical combinations if multiple universities exist:
-
-```text
-Department university = University A
-Faculty = faculty conceptually belonging to University B
-```
-
-A cleaner hierarchy is:
-
-```text
-University
-  ↓
-Faculty
-  ↓
-Department
-```
-
-unless Faculty is deliberately global.
-
----
-
-## 15. Role names need a uniqueness constraint/seed
-
-You had to manually add:
-
-```text
-Admin
-Instructor
-DepartmentHead
-Student
-```
-
-That is a deployment smell.
-
-Role data should be seeded through migrations/application bootstrap.
-
-Also enforce:
-
-```text
-UNIQUE(RoleName)
-```
-
-so duplicate `"Student"` roles cannot exist.
-
 ---
-
-## 16. GPA policy overlap is service-only
 
-Your service checks overlapping GPA ranges, which is good.
+## 3. Overall Scorecard
 
-But two concurrent inserts could both pass before either commits.
+| Dimension | Score | Basis |
+|---|---|---|
+| **Overall project completion** | **70%** | Weighted feature model above |
+| Backend completion | 85% | 23 controllers/32 services; gaps are tests, one missing endpoint, deny-by-default authz |
+| Frontend completion | 60% | ~24 of 47 page/component files fully API-integrated; several mock or orphaned |
+| Database completion | 90% | 29 entities, 95 config statements, consolidated consistent migrations |
+| Integration completion | 55% | Major backend modules have no UI caller |
+| Security readiness | 80% | Object-level authz verified live; opt-in (not deny-by-default), no regression tests |
+| Production readiness | 35% | No tests, no CI, no forwarded-headers config, cross-platform build breaker |
 
-Then enrollment uses `FirstOrDefaultAsync` to choose a policy.
+**Backend sub-scores:** Core modules 85% · Infrastructure 80% · Security 80%
 
-Overlapping bands would make selection ambiguous.
+**Frontend by role:** Student 80% · Instructor/Teacher 50% · Coordinator 45% · Department Head 45% · Admin 70%
 
-This deserves either serialization/transactional enforcement or stronger DB-level design.
-
 ---
-
-## 17. No global authenticated-by-default policy
 
-You currently use:
+## 4. Feature-by-Feature Audit
 
-```csharp
-builder.Services.AddAuthorization();
-```
+| Feature | BE | FE | DB | Integ | Sec | Overall | Status | Main missing piece |
+|---|---|---|---|---|---|---|---|---|
+| **Authentication** | 95 | 90 | 100 | 95 | 90 | **94** | Complete | Tokens in localStorage; no device/session mgmt |
+| **Password management** | 95 | 90 | 100 | 90 | 90 | **92** | Complete | Forgot-password is a support-contact page by design |
+| **Users / Roles** | 95 | 85 | 100 | 90 | 90 | **91** | Complete | Roles seeded manually, no uniqueness constraint |
+| **Students (admin CRUD)** | 95 | 85 | 100 | 90 | 85 | **90** | Complete | — |
+| **Instructors (admin CRUD)** | 95 | 85 | 100 | 90 | 85 | **90** | Complete | — |
+| **Courses** | 95 | 85 | 100 | 90 | 85 | **90** | Complete | — |
+| **Sections / Section staff** | 95 | 80 | 100 | 85 | 90 | **88** | Mostly complete | — |
+| **Enrollment** | 95 | 75 | 100 | 80 | 90 | **86** | Mostly complete | `/students/me/enrollment/available` never called by UI |
+| **Departments** | 95 | 65 | 100 | 60 | 85 | **76** | Mostly complete | **No UI can assign a department head** |
+| **Semesters** | 95 | 50 | 100 | 50 | 85 | **70** | Partially complete | Read-only in UI; no admin management screen |
+| **Submissions** | 90 | 85 | 100 | 80 | 95 | **87** | Mostly complete | **DELETE endpoint missing** — "Remove submission" is broken |
+| **Transcript / GPA / CGPA** | 95 | 85 | 100 | 85 | 95 | **91** | Mostly complete | Unreachable in practice — nothing can submit final grades |
+| **Calendar** | 95 | 85 | 100 | 90 | 90 | **91** | Mostly complete | No section-meeting management API |
+| **Announcements** | 95 | 80 | 100 | 85 | 95 | **89** | Mostly complete | No dedicated Notification entity |
+| **Assessment results (scoring)** | 95 | 75 | 100 | 80 | 90 | **86** | Mostly complete | — |
+| **Assessments (authoring)** | 95 | 0 | 100 | 0 | 95 | **46** | Partially complete | **No UI creates/edits/deletes assessments** |
+| **Assignments (authoring)** | 95 | 0 | 100 | 0 | 95 | **46** | Partially complete | **No UI creates/edits/deletes assignments** |
+| **Final grades (SectionGrade)** | 95 | 0 | 100 | 0 | 95 | **46** | Partially complete | **No UI submits final letter grades** |
+| **Assignment materials** | 95 | 0 | 100 | 0 | 95 | **46** | Partially complete | Upload/download API exists; no UI calls it |
+| **Course materials** | 95 | 40 | 100 | 10 | 95 | **57** | Broken integration | Real component orphaned; UI renders mock instead |
+| **Faculties** | 95 | 30 | 100 | 0 | 85 | **51** | Broken integration | Admin page is entirely mock data |
+| **Universities / GPA policies** | 90 | 0 | 100 | 0 | 85 | **44** | Partially complete | No UI at all; consumed only internally by enrollment |
+| **Course prerequisites** | 60 | 0 | 100 | 0 | — | **38** | Started | Read by enrollment logic; no CRUD API, no UI |
+| **Section meetings** | 40 | 0 | 100 | 0 | — | **30** | Started | Read by calendar; no CRUD API, no UI |
+| **Audit logging** | 95 | 0 | 100 | 0 | 90 | **51** | Partially complete | Writes everywhere; `AuditController` has no UI reader |
+| **Registration (self-signup)** | 0 | 50 | — | 0 | — | **15** | Not implemented | `RegistrationPage.jsx` exists but is unrouted; no backend |
+| **Automated tests / CI** | 0 | 0 | — | — | — | **0** | Not implemented | No test project; `.github/workflows/` empty |
 
-and rely on attributes.
-
-A safer long-term posture is:
-
-```text
-all endpoints require authentication by default
-```
-
-then explicitly:
-
-```csharp
-[AllowAnonymous]
-```
-
-only on login/refresh/etc.
-
-That prevents a future developer forgetting `[Authorize]`.
-
 ---
-
-## 18. IP-based rate limiting needs proxy support
 
-Rate limits/audit use:
+## 5. Backend Audit — 85%
 
-```csharp
-RemoteIpAddress
-```
+### Strong parts
 
-Behind a reverse proxy, you may see the proxy address for everyone unless forwarded headers are correctly configured.
+- **Consistent architecture.** Controller → interface → service → EF Core, with a uniform `ServiceResult<T>` + `ErrorType` result model converted to HTTP by `Models/Common/ServiceResultExtensions.cs`. 25 interfaces for 32 services; DI fully wired in `Program.cs`.
+- **Object-level authorization.** `Services/AccessGuard.cs` centralizes ownership checks (`IsSectionStaffAsync`, `OwnsEnrollmentAsync`, `IsSelfAsync`, `TeachesStudentAsync`, `IsEnrolledInSectionAsync`, `IsDepartmentHeadAsync`), consumed by assessment, assignment, submission, grading, calendar, transcript, announcement and course-material services.
+- **Concurrency handling in the right places.** `EnrollmentService.CreateEnrollmentForSelfAsync` takes row locks (`SELECT … FOR UPDATE`) inside a transaction before capacity checks; `GradingService.SubmitLetterGradeAsync` wraps grade save + GPA recompute in one transaction.
+- **Middleware layer.** `ExceptionHandlingMiddleware`, `LoginUsernameCaptureMiddleware`, `ResourceAccessAuditMiddleware`, `AuditingAuthorizationMiddlewareResultHandler`.
 
-That can cause:
+### Weak parts
 
-```text
-all users share one rate-limit identity
-```
+- **Authorization is opt-in.** Every action needs its own `[Authorize]`; `Program.cs` calls plain `AddAuthorization()` with no fallback policy. A new endpoint without the attribute is silently public.
+- **Naming/route inconsistency.** `Controllers/UniveristyController.cs` (typo, shapes the public route via `[Route("api/[controller]")]`); `StudentsController` exposes `DELETE /api/students/{id}/delete`.
+- **No pagination** on most list endpoints — only `PeopleController` and `EnrollmentController.GetEnrollments` accept `page`/`pageSize`.
+- **Dead `DbUpdateConcurrencyException` handlers** in several services with no configured concurrency token.
 
-and useless audit IPs.
+### Confirmed bugs
 
-Configure trusted proxies/forwarded headers for production.
+- **Missing submission DELETE endpoint.** `pages/AssignmentDetailsPage.jsx` (`handleRemove`, line ~147) issues `DELETE /api/assignments/{id}/submissions/{enrollmentId}`. `Controllers/SubmissionsController.cs` exposes only `POST {enrollmentId}`, `GET {enrollmentId}`, `GET`, and `GET {enrollmentId}/file`. The "Remove submission" button cannot work.
+- **Stale `GPARecord` rows.** `TranscriptService.RecomputeGpaAsync` upserts per-semester rows but never removes a semester whose courses were all superseded by retakes.
+- **Unused config key.** `appsettings.json` declares `ConnectionStrings:TAUSP`, but `Program.cs` reads `GetConnectionString("DefaultConnection")` — the committed placeholder is for a key nothing reads.
 
 ---
 
-## 19. `LoginUsernameCaptureMiddleware` reads the login request body
+## 6. Frontend Audit — 60%
 
-This is reasonable for account+IP rate limiting, but make sure body size is bounded and the middleware isn't willing to buffer arbitrarily large login bodies.
+### Strong parts
 
----
-
-## 20. API naming inconsistencies
-
-I found:
-
-```text
-UniveristyController
-```
-
-typo.
-
-With `[controller]`, this potentially gives you:
-
-```text
-/api/Univeristy
-```
-
-as part of the public API.
+- **Centralized API access.** Every authenticated call goes through `utils/api.jsx` (`apiFetch`) with token refresh; no raw `fetch` bypasses remain except the login call itself.
+- **Route architecture is clean.** Per-role route tables (`routes/studentRoutes.jsx`, `teacherRoutes.jsx`, `coordinatorRoutes.jsx`, `adminRoutes.jsx`) composed in `App.jsx`, with `routes/ProtectedRoute.jsx` guarding each and normalizing instructor/teacher and departmenthead/coordinator aliases.
+- **Real integration where it exists** — 24 files call `apiFetch`, including all student pages, most admin pages, and the gradebook/submissions/students views.
 
-There are also inconsistencies like:
+### Confirmed bugs and dead code
 
-```text
-DELETE /api/students/{id}/delete
-```
+> **Cross-platform build breaker**
+> `coPages/CourseDetailsC.jsx` lines 3–6 import from `../components/coCourses/…` (lowercase `c`). Git's canonical path is `frontend/react/src/components/CoCourses/` (capital `C`). Windows resolves this; Linux and macOS do not, so Vite fails to resolve four imports and the dev server/build fails. This is the most likely reason the project builds for some developers and not others.
 
-instead of:
+- **`components/CourseMaterials.jsx` is orphaned** — imported by no file. Its backing API (`CourseMaterialsController`) is therefore unreachable from the UI.
+- **Mock data presented as features:** `adminPages/FacultyManagementA.jsx` (`INITIAL_FACULTIES` constant, add/delete mutate local state only), `components/Courses/MaterialsView.jsx` (381 lines, hardcoded `weeks` `useState`), `components/CoCourses/MaterialsViewC.jsx`, `pages/AdvisorPage.jsx` (hardcoded advisor object), `pages/Example1Page.jsx`.
+- **`pages/RegistrationPage.jsx`** (279 lines) is not referenced by any route file — unreachable.
+- **Two spellings of the same endpoint** in use: `/api/Auth/change-password` and `/api/auth/change-password`.
 
-```text
-DELETE /api/students/{id}
-```
-
-And route naming mixes:
-
-```text
-/api/Auth
-/api/students/me
-/api/Departments
-...
-```
-
-ASP.NET routing may tolerate case, but your public contract should still be consistent.
-
 ---
 
-## 21. Pagination is missing across many large collections
+## 7. Role-by-Role Audit
 
-Examples include broad lists of:
+### Student — 80%
 
-```text
-students
-users
-courses
-sections
-announcements
-instructors
-people
-```
+| Capability | FE | BE | Integration | Authorization | Status |
+|---|---|---|---|---|---|
+| Login / protected routes | ✓ | ✓ | ✓ | ✓ | Works |
+| Dashboard / My Courses | ✓ | ✓ | ✓ `/students/me/dashboard/courses` | ✓ | Works |
+| Course detail + assessments | ✓ | ✓ | ✓ `CourseDetailPage.jsx` | ✓ | Works |
+| Submit assignment | ✓ | ✓ | ✓ | ✓ | Works |
+| Remove submission | ✓ | ✗ | ✗ | — | **Broken** |
+| Transcript / GPA | ✓ | ✓ | ✓ `/students/me/transcript` | ✓ | Works, but empty until grades exist |
+| Calendar / announcements | ✓ | ✓ | ✓ | ✓ | Works |
+| Enrollment | ✓ | ✓ | ✓ `POST /api/enrollments` | ✓ | Works |
+| Course materials | mock | ✓ | ✗ | ✓ | **Not integrated** |
 
-Fine with 20 demo records.
+### Instructor / Teacher — 50%
 
-Not fine with thousands of students.
+| Capability | FE | BE | Integration | Status |
+|---|---|---|---|---|
+| My sections | ✓ | ✓ | ✓ `/instructors/me/my-courses` | Works |
+| Section students | ✓ | ✓ | ✓ | Works |
+| View submissions | ✓ | ✓ | ✓ | Works |
+| Score assessments | ✓ | ✓ | ✓ `POST /assessments/{id}/results` | Works |
+| **Create assessments** | ✗ | ✓ | ✗ | **No UI** |
+| **Create assignments** | ✗ | ✓ | ✗ | **No UI** |
+| **Submit final grades** | ✗ | ✓ | ✗ | **No UI** |
+| Upload materials | mock | ✓ | ✗ | **Not integrated** |
 
-Add pagination where lists can grow significantly.
+**Where the workflow stops:** an instructor can log in, see sections and students, and score assessments that already exist — but cannot author the assessments or assignments in the first place, and cannot close out a course with a final grade. Nothing downstream of grading (GPA, CGPA, transcript) can be produced through the UI.
 
----
-
-# F. Missing / suspicious / incomplete functionality
+### Coordinator / Department Head — 45%
 
-The following items are either confirmed unfinished or strongly disconnected in this snapshot.
+| Capability | FE | BE | Integration | Status |
+|---|---|---|---|---|
+| Login / routes / profile | ✓ | ✓ | ✓ | Works |
+| Change password | ✓ | ✓ | ✓ | Fixed 2026-09-05 |
+| My courses / student mgmt / section mgmt | ✓ | ✓ | ✓ | Works |
+| **Department sections** | ✓ | ✓ | 403 | **Blocked** |
+| **Department students** | ✓ | ✓ | 403 | **Blocked** |
 
-### Frontend mock/hardcoded areas
+**Root cause:** both endpoints call `InstructorService.ResolveManagedDepartmentIdAsync`, which requires `Department.DepartmentHeadID == instructor.ID`. `adminPages/DepartmentManagementA.jsx` hardcodes `departmentHeadId: null` on create and issues no PUT at all — so no department can ever have a head assigned through the application. The backend logic is correct; the admin UI to feed it does not exist.
 
-* `AcademicRecordPage`
-* much of student registration
-* `Example1Page`
-* parts of Sidebar course data
-* instructor Gradebook
-* instructor Submissions
-* instructor Materials
-* coordinator Gradebook
-* coordinator Submissions
-* coordinator Materials
-* coordinator `StudentManagementC`
-* coordinator `SectionManagementC`
-* several profile/status/semester labels
-* course-detail placeholders
+### Admin — 70%
 
-Some static things are fine. FAQ/support information doesn't need a database simply because everything else does.
+Working and integrated: users (incl. lock/unlock, reset-password), students, instructors, courses, sections (incl. staff add/remove), departments (create/delete), people, change password. Evidence: `adminPages/*.jsx` → `/api/users`, `/api/students`, `/api/instructors`, `/api/courses`, `/api/sections`, `/api/departments`, `/api/people`.
 
-But academic records, students, courses, grades, sections, submissions, etc. should not be frontend constants.
+Missing or mock: faculties (mock only), department-head assignment, semesters management, universities and GPA policies (no UI), audit log viewer (no UI for `AuditController`).
 
 ---
 
-## Course materials
+## 8. Database Audit — 90%
 
-`CourseMaterial` exists as an entity, but I found no controller/service/interface handling it.
+29 entities in `Models/Tables/`; `Data/TAUPortalDbContext.cs` is 594 lines with 95 explicit configuration statements.
 
-So general course materials don't currently have a complete backend feature.
+- **Constraints:** 14 unique indexes (e.g. `Users.Username`, `Users.UniversityEmail`, `Students.StudentNumber`, `Departments.DepartmentName`, `Sections(CourseID, SemesterID, SectionCode)`, `Enrollments(StudentID, SectionID, AttemptNo)`, `Semesters.IsActive` filtered unique).
+- **Delete behavior is deliberate:** 23 `Restrict`, 12 `Cascade`, 3 `SetNull` — cascades confined to genuinely owned children (submission files, section staff, assignment materials); reference data is restricted.
+- **Enums stored as strings** (9 conversions) and **decimal precision explicitly set** (12 declarations) — avoids both magic-int drift and float rounding on GPA/credits.
+- **Table splitting:** `Assignment.ID` is both PK and FK to `Assessment.ID`, which is why an assessment id doubles as an assignment id in routing.
 
----
+### Concerns
 
-## Course prerequisite administration
+- `Department.BelongedUni` (free text) duplicates `Department.UniversityID` (FK) with no guarantee they agree.
+- `Faculty` has no relationship to `Univeristy` — a department's university and faculty can reference conceptually different institutions.
+- No enforced invariant that a `DepartmentHead` instructor's own `DepartmentID` matches the department they head.
+- `Role.RoleName` has no unique constraint and roles are inserted manually rather than seeded by migration.
 
-The prerequisite model is used by enrollment eligibility, but I didn't find a complete public CRUD workflow for admins to configure prerequisite relationships.
+### Migration audit
 
-That means an important enrollment rule depends on data that may need to be entered manually.
+Only two migrations remain: `20260826114717_FreshStart` (consolidated baseline) and `20260826135752_RemoveOldInstructorSectionRelationship` (drops the obsolete `Sections.InstructorID` FK/index/column). This is consistent with the current model — the earlier drifted migration chain was deliberately squashed. Applying both to an empty database recreates the current schema; verified by applying the pending migration cleanly.
 
 ---
-
-## Section meeting management
 
-Calendar reads section meetings, but I didn't find a complete section-meeting CRUD API.
+## 9. Security Audit — 80%
 
-If admins/coordinators should configure schedules through the portal, that feature is incomplete.
+### Verified strong
 
----
+- **Password hashing** via ASP.NET Identity's `PasswordHasher` (`Services/PasswordService.cs`) — no custom cryptography.
+- **JWT validation** with issuer, audience, lifetime and signing-key checks (`Program.cs`).
+- **Refresh tokens:** cryptographically random, SHA-256 hashed before storage, rotated with reuse detection, and concurrency-safe.
+- **Account lockout** (`AuthService.LoginAsync`) and **chained rate limiting** (per-account and per-IP login limiters, change-password and refresh limiters).
+- **IDOR defenses verified live:** instructor B receives 403 attempting to modify instructor A's section assessments/assignments; students receive 403 for another section's assessments; submissions and materials enforce enrollment/staff ownership.
+- **File access:** uploads are stored under generated GUID filenames (no client filename in the path), served only through authenticated per-resource endpoints with forced `Content-Disposition: attachment`, with empty-file, size, and extension-allowlist validation in `Services/FileStorageService.cs`.
+- **CORS** scoped to `http://localhost:5173`, not a wildcard.
+- **Secrets are not committed** — `appsettings.json` ships blank placeholders; real values live in per-developer user-secrets.
 
-## Admin frontend
+### Confirmed weaknesses
 
-Backend functionality exists; frontend doesn't.
+- **Opt-in authorization** — no fallback policy; a forgotten `[Authorize]` silently publishes an endpoint.
+- **No automated tests** guarding any of the above. Authorization regressions occurred more than once during this project's history and were caught only by manual review.
+- **Refresh token in `localStorage`** — readable by any injected script.
+- **Rate limiting keys on `RemoteIpAddress`** with no forwarded-headers configuration; behind a proxy every user collapses into one rate-limit identity.
+- **Access tokens survive deactivation** for their ~20-minute lifetime (no session/security-version check).
+- No content-signature (magic byte) validation on uploads — mitigated in practice by the extension allowlist and forced-download disposition.
 
 ---
-
-## Automated password reset
 
-The frontend Forgot Password page appears closer to a support/contact workflow rather than a real password-reset token flow.
+## 10. File Storage Audit
 
-That is okay **if intentional**.
+| Stage | Student submissions | Assignment materials | Course materials |
+|---|---|---|---|
+| Frontend selection | ✓ `AssignmentDetailsPage.jsx` | ✗ no UI | ✗ orphaned component |
+| Multipart upload | ✓ | ✓ API only | n/a — stores a URL, not a file |
+| Controller | ✓ `SubmissionsController` | ✓ `AssignmentsController` | ✓ `CourseMaterialsController` |
+| Service → IFileStorageService | ✓ `SubmissionService.SubmitAsync` | ✓ `AssignmentService.UploadMaterialAsync` | n/a |
+| Validation (size/ext/empty) | ✓ | ✓ | URL format only |
+| DB metadata | ✓ `SubmissionFile` | ✓ `AssignmentMaterial` | ✓ `CourseMaterial` |
+| Authenticated download | ✓ `GET …/{enrollmentId}/file` | ✓ `GET …/materials/{id}/file` | external URL |
+| Delete | **Missing** | ✓ API only | ✓ API only |
+| Orphan file cleanup | ✗ | ✗ | n/a |
 
-If users are supposed to recover their password autonomously, then the backend functionality is missing.
+Deleting a material or submission row removes DB metadata but never deletes the file from disk — storage grows monotonically.
 
 ---
-
-## Automated tests
-
-I found **no meaningful backend or frontend tests** in the project snapshot.
 
-At this size, that is now a real problem.
+## 11. Cross-Module Workflow Audit
 
-Authorization especially should no longer be validated manually.
+**Student workflow — completes.** Login → session resolved (`AuthContext.loadUser` → `/students/me/profile`) → dashboard → course detail → assignment detail → submit file → view score. *First break:* "Remove submission" (missing DELETE endpoint). *Second break:* transcript and GPA render correctly but stay empty, because nothing upstream can produce a final grade.
 
-Minimum backend integration tests should include:
+**Instructor workflow — stops early.** Login → my sections → section students → gradebook (reads assessments, enrollments, posts scores). *First break:* there is no UI to create an assessment, so the gradebook only works for data inserted outside the application. Everything downstream — assignments, materials, final grades, GPA, transcript — is blocked behind that same missing authoring UI.
 
-```text
-Student A cannot access Student B enrollment
-Student A cannot submit for Student B
-Student cannot read unenrolled assignment
-Instructor A cannot edit Instructor B assessment
-Instructor A cannot edit Instructor B assignment
-Instructor cannot grade unrelated section
-DepartmentHead cannot manage unrelated department
-Revoked refresh token cannot be reused
-Inactive user cannot refresh
-Locked account policy behaves as intended
-Concurrent refresh allows only one rotation
-```
+**Department Head workflow — stops immediately.** Login → coordinator routes load → department sections/students both 403. *First break:* no admin UI can set `Department.DepartmentHeadID`, so the role can never satisfy its own authorization check.
 
-And frontend:
+**Admin workflow — mostly completes.** Login → users/students/instructors/courses/sections/departments CRUD all function. *Breaks:* faculties (mock only), department-head assignment (absent), semesters/universities/GPA policies (no management UI).
 
-```text
-Student login → student home
-Instructor login → instructor home
-DepartmentHead login → coordinator home
-Admin login → admin home
-
-401 → one refresh → retry
-200 apiFetch → Response returned
-failed refresh → credentials cleared
-```
-
 ---
-
-# Additional frontend architecture findings
-
-Your `App.jsx` in the ZIP is doing too much:
-
-```text
-routing
-role normalization
-authorization
-layout choice
-navigation naming
-selected course state
-selected assignment state
-coordinator mode state
-```
-
-all in one file.
-
-There is also a concrete bug:
-
-```js
-case 'ChangePasswordT':
-  ...
-  break;
-
-default:
-  navigate('/dashboard');
-
-// Coordinator cases below here
-case 'ChangePasswordPageC':
-```
-
-`default` belongs at the end of the switch.
-
-That routing setup should eventually become:
 
-```text
-App.jsx
-roleUtils.js
-ProtectedRoute.jsx
-PortalLayout.jsx
-StudentRoutes
-InstructorRoutes
-DepartmentHeadRoutes
-AdminRoutes
-```
+## 12. Duplicate / Stale Code Audit
 
-using React Router's `<Outlet />`.
+- **Orphaned but current:** `components/CourseMaterials.jsx` (real, integrated, imported nowhere), `pages/RegistrationPage.jsx` (unrouted).
+- **Superseded mock UI still wired in:** `components/Courses/MaterialsView.jsx` and `components/CoCourses/MaterialsViewC.jsx` are rendered by `CourseDetailsT.jsx`/`CourseDetailsC.jsx` in place of the real component.
+- **Likely-dead pages:** `pages/Example1Page.jsx`; `pages/NotificationPage.jsx` was deleted upstream while `NotificationsPage.jsx` remains — verify before removing.
+- **Orphaned endpoints** (exist, authorized, never called by any frontend file): all of `FacultiesController`, `UniveristyController`, `UniversityGpaPolicyController`, `AuditController`; assessment/assignment create-update-delete; `GradingController`'s `final-reference` and `section-grade`; `/students/me/enrollment/available`; `/instructors/me/department/courses` and `/department/instructors`; `CalendarController`'s parameterised route (the `/me` variant is used instead).
+- **Stale branches** (`front+back_end`, `feature/registration-page`, `feature/Smthidk`) are 298–316 commits behind `main` and contain a competing `MaterialsController` registering identical routes — merging any of them would break routing.
 
-Also don't default an unknown role to:
-
-```js
-'student'
-```
-
-Unknown role should mean:
-
-```text
-invalid auth state
-→ login
-```
-
-not “pretend this user is a student.”
-
 ---
-
-# Frontend token/API architecture
-
-Right now API logic is only partly centralized.
-
-Some components use:
-
-```text
-apiFetch()
-```
-
-while others use raw:
-
-```text
-fetch()
-```
-
-for authenticated calls.
-
-That means refresh handling works differently depending on which screen the user is on.
-
-Make the rule:
-
-```text
-Unauthenticated endpoint:
-  normal public API method
-
-Authenticated endpoint:
-  shared API client
-```
 
-Examples of public calls:
+## 13. Build / Run Readiness
 
-```text
-login
-refresh
-forgot-password request, if implemented
-```
+### Confirmed issues
 
-Everything else should use the authenticated client.
+- **Case-sensitive import mismatch** breaks Vite on Linux/macOS (see §6).
+- **No CI:** `.github/workflows/` exists and is empty.
+- **No test project** anywhere in the repository.
 
----
-
-# Styling/documentation drift
-
-Your audit prompt says:
-
-```text
-Tailwind CSS
-```
+### Verified working
 
-but the frontend snapshot is primarily Bootstrap/custom CSS and doesn't appear to have Tailwind as a package dependency.
+- Backend builds clean: `dotnet build` → 0 warnings, 0 errors (net10.0).
+- `global.json` pins the SDK to 10.0.x; `package-lock.json` is committed; Vite proxies `/api` → `http://localhost:5056`, matching `launchSettings.json`.
+- Frontend dev server boots clean with no console or import errors.
 
-Not a bug by itself, but documentation and actual architecture have diverged.
+### Machine-specific configuration
 
-Clean that up so future developers aren't debugging an imaginary Tailwind stack.
+Running requires per-developer user-secrets (`ConnectionStrings:DefaultConnection`, `Jwt:Key`, `FileStorage:BasePath`, `FileStorage:BaseUrl`). `FileStorageService`'s constructor throws if the last two are absent, so an unconfigured machine fails on the first file-related request.
 
 ---
-
-# Build verification status
-
-### Backend
-
-**UNVERIFIED**
-
-I could not run:
 
-```text
-dotnet build
-dotnet test
-```
+## 14. Critical Missing Functionality
 
-because the environment doesn't include the .NET SDK.
+| # | Missing | Why it matters | Class | Type | Effort |
+|---|---|---|---|---|---|
+| 1 | **Assessment authoring UI** — no page POSTs `/api/assessments` | Instructors cannot create anything to grade; blocks assignments, grading, GPA, transcript | A | Frontend + integration | Medium |
+| 2 | **Final grade UI** — nothing calls `POST /api/enrollments/{id}/section-grade` | Only path that sets `Enrollment.Status = Complete` and triggers GPA/transcript | A | Frontend + integration | Small |
+| 3 | **Assignment authoring UI** — no page POSTs `/api/assignments` | Students have nothing to submit against | A | Frontend + integration | Medium |
+| 4 | **Department head assignment** — `DepartmentManagementA.jsx` hardcodes null, no PUT | Department Head role is entirely non-functional without it | A | Frontend + integration | Small |
+| 5 | **Case-sensitive import fix** in `coPages/CourseDetailsC.jsx` | Repository does not build on Linux/macOS | A | Frontend | Small |
+| 6 | **Submission DELETE endpoint** | An existing UI button calls an endpoint that doesn't exist | A | Backend | Small |
+| 7 | **Course materials wiring** — swap mock `MaterialsView` for real `CourseMaterials` | Complete backend feature is unreachable | A | Frontend | Small |
+| 8 | **Assignment material upload UI** | Instructors cannot distribute course files | B | Frontend + integration | Medium |
+| 9 | **Faculty management integration** — replace mock with `/api/faculties` | Admin screen silently discards everything entered | B | Frontend + integration | Small |
+| 10 | **Authorization integration tests** | Only guard against regressions in the project's most repeated bug class | C | Backend | Medium |
 
-I therefore haven't claimed compilation success.
+*Classification: A = required by existing architecture · B = strongly implied by the current product · C = likely required for a usable portal · D = optional enhancement*
 
-### Frontend
-
-All JS/JSX source files in the snapshot passed Babel parsing.
-
-A real production Vite bundle could not be verified because the ZIP's `node_modules` contains dependencies for a different OS/platform. The failure involved Rollup's native Linux package rather than an identified JSX syntax failure.
-
-So:
-
-```text
-Syntax parsing: VERIFIED
-Production build: UNVERIFIED
-```
-
 ---
-
-# G. Recommended refactoring plan
-
-## PHASE 0 — Unblock the database
-
-Do this **before anything else**.
 
-1. Fix/recreate `AddUniversityAndGpaPolicy`.
-2. Remove the duplicate `AuditLogs` creation.
-3. Handle `Department.UniversityID` migration without fake FK `0`.
-4. Remove stale `Instructor.Sections`.
-5. Regenerate/inspect the model snapshot.
-6. Verify live DB schema matches migration history.
-7. Seed the four roles through code/migration instead of manual pgAdmin setup.
+## 15. Important but Non-Critical
 
-Do not generate another pile of migrations on top of the current inconsistent snapshot.
+- **Deny-by-default authorization** — add a fallback policy in `Program.cs`, mark login/refresh `[AllowAnonymous]`. *(Class A · Backend · Small)*
+- **Section meeting CRUD** — calendar reads meetings that can only be inserted by hand. *(Class B · Backend + frontend · Medium)*
+- **Course prerequisite CRUD** — enrollment eligibility depends on data with no management API. *(Class B · Backend + frontend · Medium)*
+- **Pagination** on students/users/courses/sections/instructors list endpoints. *(Class C · Backend + frontend · Medium)*
+- **Semester / university / GPA-policy admin UI.** *(Class B · Frontend · Medium)*
+- **Audit log viewer** for `AuditController`. *(Class C · Frontend · Small)*
+- **Forwarded-headers configuration** for correct client IPs behind a proxy. *(Class C · Backend · Small)*
+- **Stale `GPARecord` cleanup** in `TranscriptService.RecomputeGpaAsync`. *(Class A · Backend · Small)*
+- **Decide `RegistrationPage.jsx`'s fate** — wire it up or delete it. *(Class D · Frontend · Small)*
 
 ---
 
-# PHASE 1 — Fix foundational runtime/security bugs
+## 16. Nice to Have
 
-1. Fix `apiFetch()` return placement.
-2. Fix Assignment object authorization.
-3. Fix Assessment object authorization.
-4. Fix Announcement scope/read/write authorization.
-5. Move student submissions out of public static-file access.
-6. Add server-side upload limits/type policy.
-7. Add file cleanup when DB operations fail/delete.
-8. Fix course-based retake attempt counting.
-9. Enforce overall `MaxRetakes` if that field is intentional.
-10. Decide and implement enrollment concurrency strategy.
+- Rename `UniveristyController` and normalize `DELETE /students/{id}/delete` → `DELETE /students/{id}`.
+- Standardize on one casing for `/api/auth/change-password`.
+- Session/device management (`UserSession`, `sid` claim, log-out-everywhere).
+- Move refresh token to an HttpOnly cookie.
+- Orphaned-file cleanup when material/submission rows are deleted.
+- Replace scattered defensive field-casing chains (`a || b || C`) with the backend's actual camelCase names.
+- Remove `DbUpdateConcurrencyException` handlers or introduce a real concurrency token.
 
-At the end of this phase, your backend becomes significantly safer without a rewrite.
-
----
-
-# PHASE 2 — Fix existing frontend/backend integrations
-
-Start with pages that already claim to be backendified.
-
-1. AuthContext → proper profile endpoint.
-2. Topbar/profile verification.
-3. Dashboard → `/students/me/dashboard/courses`.
-4. My Courses → same appropriate enrollment data.
-5. Enrollment → `/students/me/enrollment`.
-6. Available registration → `/students/me/enrollment/available`.
-7. Calendar → `/students/me/profile/calendar`.
-8. Announcements → `/students/me/announcements`.
-9. Instructor students route → `/my-courses/{sectionId}/students`.
-10. Coordinator routes → `/department/...`.
-11. Normalize Student/Instructor/DepartmentHead/Admin in exactly one place.
-12. Add real Admin route/layout.
-13. Replace selectedCourse/selectedAssignment transient state with route IDs.
-
-After each page, test:
-
-```text
-loading
-success
-empty
-401
-403
-404
-409
-server unavailable
-```
-
 ---
 
-# PHASE 3 — Backendify the remaining pages
+## 17. Priority Roadmap
 
-In roughly this order:
+Ordered by dependency first, then priority — later items assume earlier ones are done.
 
-```text
-Student academic record
-Instructor gradebook
-Instructor submissions
-Course materials
-Coordinator students
-Coordinator sections
-Coordinator grading
-Admin frontend
-```
+| # | Priority | Task | Path | Depends on | Effort |
+|---|---|---|---|---|---|
+| 1 | **P0** | Fix `coCourses` → `CoCourses` import casing | `coPages/CourseDetailsC.jsx` | — | S |
+| 2 | **P0** | Add `DELETE /api/assignments/{id}/submissions/{enrollmentId}` | `SubmissionsController.cs`, `SubmissionService.cs` | — | S |
+| 3 | **P0** | Add department-head assignment to admin UI (select + PUT) | `adminPages/DepartmentManagementA.jsx` | — | S |
+| 4 | **P1** | Assessment authoring UI (create/edit/delete) | new component under `components/Courses/`; `/api/assessments` | — | M |
+| 5 | **P1** | Assignment authoring UI, tied to an assessment | `/api/assignments` | #4 | M |
+| 6 | **P1** | Final grade submission UI in the gradebook | `components/Courses/GradebookView.jsx` → `POST /api/enrollments/{id}/section-grade` | #4 | S |
+| 7 | **P1** | Swap mock materials view for real `CourseMaterials` | `tePages/CourseDetailsT.jsx`, `coPages/CourseDetailsC.jsx` | #1 | S |
+| 8 | **P1** | Assignment material upload UI | `/api/assignments/{id}/materials` | #5 | M |
+| 9 | **P2** | Faculty management → real API | `adminPages/FacultyManagementA.jsx` | — | S |
+| 10 | **P2** | Authorization integration tests | new test project | — | M |
+| 11 | **P2** | Deny-by-default authorization policy | `Program.cs` | #10 | S |
+| 12 | **P2** | Section meeting + prerequisite CRUD | new controllers/services | — | M |
+| 13 | **P3** | Pagination, API naming, forwarded headers, GPARecord cleanup | various | — | M |
 
-Do not build a new endpoint automatically just because a frontend page needs data.
-
-First check whether a proper endpoint already exists.
-
-Your current backend already implements more than the frontend is using.
-
 ---
-
-# PHASE 4 — Add automated tests
 
-Do this **before session/device management**, not afterward.
+## 18. Top 10 Missing / Broken
 
-Especially object authorization.
+1. No UI creates assessments — `/api/assessments` POST/PUT/DELETE have zero callers
+2. No UI submits final letter grades — blocks the entire GPA/transcript pipeline
+3. No UI creates assignments — `/api/assignments` POST has zero callers
+4. No UI can assign a department head — Department Head role permanently 403s
+5. Case-sensitive import breaks the build on Linux/macOS
+6. "Remove submission" calls a DELETE endpoint that does not exist
+7. `CourseMaterials.jsx` orphaned; UI renders a 381-line mock instead
+8. `FacultyManagementA.jsx` is entirely mock despite a complete backend
+9. Zero automated tests; `.github/workflows/` empty
+10. No UI for universities, GPA policies, semesters management, or audit logs
 
-Without tests, the current pattern is dangerous:
-
-```text
-Service A uses AccessGuard
-Service B forgets
-Service C uses different check
-```
-
-Tests turn authorization requirements into enforced rules.
-
 ---
-
-# PHASE 5 — Session/device management
 
-Then add:
+## 19. Top 10 Done Well
 
-```text
-UserSession
-RefreshToken.SessionID
-JWT sid claim
-session list
-revoke session
-logout all sessions
-last-used metadata
-IP/User-Agent metadata
-```
+1. Object-level authorization centralized in `AccessGuard` and applied consistently — verified live with 403/200 checks
+2. Authentication: hashed passwords, JWT validation, rotating refresh tokens with reuse detection, lockout, rate limiting
+3. Uniform `ServiceResult<T>` error model mapping cleanly to HTTP status codes
+4. Database design: 14 unique indexes, deliberate delete behaviors, enum-as-string, explicit decimal precision
+5. Enrollment concurrency handled properly with row locks inside a transaction
+6. Grade submission and GPA recomputation wrapped in a single transaction
+7. Private file serving: GUID filenames, authenticated per-resource downloads, forced attachment disposition, upload validation
+8. Clean per-role route architecture with a working `ProtectedRoute` guard
+9. Centralized `apiFetch` with token refresh — no raw authenticated fetches left
+10. Audit logging wired through nearly every mutating operation
 
-Also make refresh rotation atomic.
-
-This is an extension of your existing architecture, not a rewrite.
-
 ---
 
-# PHASE 6 — Domain/data integrity cleanup
+## 20. Exact Recommended Next Steps
 
-Then deal with:
+1. Fix the four `../components/coCourses/…` imports in `frontend/react/src/coPages/CourseDetailsC.jsx` to `CoCourses` — unblocks every non-Windows teammate.
+2. Add `DeleteSubmissionAsync` to `Services/SubmissionService.cs` + `ISubmissionService`, and `[HttpDelete("{enrollmentId}")]` to `Controllers/SubmissionsController.cs`, reusing `AuthorizeEnrollmentAsync`.
+3. Add a department-head selector to `frontend/react/src/adminPages/DepartmentManagementA.jsx` (populate from `/api/instructors`, send `departmentHeadId`, add the missing `PUT /api/departments/{id}` call).
+4. Build an assessment authoring form for instructors calling `POST/PUT/DELETE /api/assessments`, surfaced from `tePages/CourseDetailsT.jsx`.
+5. Extend that form to create the paired `Assignment` via `POST /api/assignments` when type is `Assignment`.
+6. Add a final-grade column and submit action to `components/Courses/GradebookView.jsx` calling `POST /api/enrollments/{enrollmentId}/section-grade`, then verify a student's transcript populates end-to-end.
+7. Replace `MaterialsView`/`MaterialsViewC` with `components/CourseMaterials.jsx` in `CourseDetailsT.jsx`/`CourseDetailsC.jsx`.
+8. Rewrite `adminPages/FacultyManagementA.jsx` against `/api/faculties`.
+9. Add an assignment-materials upload panel calling `POST /api/assignments/{id}/materials` and the existing authenticated download route.
+10. Create a test project and cover the ownership rules first: cross-student enrollment access, cross-section instructor writes, submission ownership.
+11. Add the deny-by-default authorization fallback policy in `Program.cs`.
+12. Fix stale `GPARecord` rows in `TranscriptService.RecomputeGpaAsync`.
 
-```text
-registration windows
-add/drop deadlines
-retake rules
-course/section duplicate enrollment rules
-department/university/faculty hierarchy
-department-head invariants
-GPA transaction design
-optimistic concurrency
-pagination
-API naming/versioning
-```
-
-These matter, but they are less urgent than authorization and broken integration.
-
 ---
-
-# Bottom line
 
-I would characterize the project right now as:
+## 21. Project Maturity Classification
 
-```text
-Backend architecture:       good foundation
-Authentication design:      good foundation, incomplete concurrency/session semantics
-Authorization:              strong in some services, dangerously inconsistent in others
-Database model:             generally thoughtful but currently migration/model drifted
-Frontend architecture:      prototype-to-production transition
-Frontend/backend contracts: currently poor/inconsistent
-Testing:                    essentially absent
-Ready for more features:    only after a focused cleanup pass
-```
+### Functional MVP
 
-The **first code change I would make right now is `apiFetch()`** because it can make correct backend endpoints look broken.
+Not a prototype: the backend is production-shaped, with layered architecture, transactional integrity, real authorization enforcement, audit logging, and a carefully constrained schema. Multiple complete user journeys work end to end — a student can log in, enrol, view a course, submit an assignment, and read a transcript; an admin can manage users, students, instructors, courses and sections.
 
-Then I would immediately fix **Assignment + Assessment + Announcement authorization**, repair the migration chain, and only then continue page-by-page backendification.
+Not yet nearly complete: two of five roles cannot perform their defining function (an instructor cannot author or finalize anything; a department head cannot pass its own authorization check), several complete backend modules have no interface at all, one confirmed defect prevents the project from building on non-Windows machines, and there is no automated test or CI safety net of any kind.
 
-That gets you much more value than jumping directly into device management while the existing API boundary is still unstable.
+**The single most valuable next move is not more backend work.** It is connecting the interface to the backend capability that already exists — particularly assessment authoring and final grade submission, which together unlock grading, GPA, CGPA and transcript for every user in the system.
