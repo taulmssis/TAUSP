@@ -9,6 +9,7 @@ export default function DepartmentManagementA() {
     const [departments, setDepartments] = useState([]);
     const [instructors, setInstructors] = useState([]);
     const [users, setUsers] = useState([]);
+    const [faculties, setFaculties] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
@@ -25,17 +26,20 @@ export default function DepartmentManagementA() {
 
     async function loadAll() {
         try {
-            const [deptRes, instrRes, usersRes] = await Promise.all([
+            const [deptRes, instrRes, usersRes, facultiesRes] = await Promise.all([
                 apiFetch('/api/departments', { method: 'GET' }),
                 apiFetch('/api/instructors', { method: 'GET' }),
                 apiFetch('/api/users', { method: 'GET' }),
+                apiFetch('/api/faculties', { method: 'GET' }),
             ]);
             if (!deptRes.ok) throw new Error(`Status: ${deptRes.status}`);
             if (!instrRes.ok) throw new Error(`Status: ${instrRes.status}`);
             if (!usersRes.ok) throw new Error(`Status: ${usersRes.status}`);
+            if (!facultiesRes.ok) throw new Error(`Status: ${facultiesRes.status}`);
             setDepartments(await deptRes.json());
             setInstructors(await instrRes.json());
             setUsers(await usersRes.json());
+            setFaculties(await facultiesRes.json());
         } catch (err) {
             setError(err.message);
         } finally {
@@ -52,6 +56,11 @@ export default function DepartmentManagementA() {
     function getUserByEmail(email) {
         if (!email) return null;
         return users.find((u) => u.universityEmail === email) || null;
+    }
+
+    function getFacultyName(facultyId) {
+        const faculty = faculties.find((f) => f.facultyId === facultyId);
+        return faculty ? faculty.name : '—';
     }
 
     const handleAdd = async (e) => {
@@ -109,7 +118,6 @@ export default function DepartmentManagementA() {
         const oldInstructorId = department.departmentHeadId;
 
         try {
-            // Step 1: update the department's head
             const deptRes = await apiFetch(`/api/departments/${department.departmentId}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
@@ -117,7 +125,6 @@ export default function DepartmentManagementA() {
             });
             if (!deptRes.ok) throw new Error(`Could not update department (Status: ${deptRes.status})`);
 
-            // Step 2: promote the new head's user to DepartmentHead
             const newInstructor = getInstructorById(newInstructorId);
             const newUser = getUserByEmail(newInstructor?.universityEmail);
             if (newUser) {
@@ -133,7 +140,6 @@ export default function DepartmentManagementA() {
                 alert(`Department head was updated, but no matching user account was found for this instructor — their role was not changed. Please check them manually in User Management.`);
             }
 
-            // Step 3: revert the previous head's user back to Instructor (if there was one, and it's not the same person)
             if (oldInstructorId && oldInstructorId !== newInstructorId) {
                 const oldInstructor = getInstructorById(oldInstructorId);
                 const oldUser = getUserByEmail(oldInstructor?.universityEmail);
@@ -187,7 +193,12 @@ export default function DepartmentManagementA() {
                 <form onSubmit={handleAdd} style={{ display: 'flex', gap: '10px', marginBottom: '16px', flexWrap: 'wrap' }}>
                     <input type="text" placeholder="Department name" value={newName} onChange={(e) => setNewName(e.target.value)} className="db-input" required style={{ width: '200px' }} />
                     <input type="text" placeholder="Belonged university" value={newBelongedUni} onChange={(e) => setNewBelongedUni(e.target.value)} className="db-input" required style={{ width: '180px' }} />
-                    <input type="number" placeholder="Faculty ID" value={newFacultyId} onChange={(e) => setNewFacultyId(e.target.value)} className="db-input" required style={{ width: '110px' }} />
+                    <select value={newFacultyId} onChange={(e) => setNewFacultyId(e.target.value)} className="db-input" required style={{ width: '180px' }}>
+                        <option value="">Select faculty...</option>
+                        {faculties.map((f) => (
+                            <option key={f.facultyId} value={f.facultyId}>{f.name}</option>
+                        ))}
+                    </select>
                     <select value={newGradeSystem} onChange={(e) => setNewGradeSystem(e.target.value)} className="db-input">
                         {GRADE_SYSTEMS.map((g) => (
                             <option key={g} value={g}>{g}</option>
@@ -204,7 +215,7 @@ export default function DepartmentManagementA() {
                         <tr>
                             <th>Department Name</th>
                             <th>Belonged University</th>
-                            <th>Faculty ID</th>
+                            <th>Faculty</th>
                             <th>Grade System</th>
                             <th>Department Head</th>
                             <th></th>
@@ -220,7 +231,7 @@ export default function DepartmentManagementA() {
                                 <tr key={d.departmentId}>
                                     <td>{d.departmentName}</td>
                                     <td>{d.belongedUni}</td>
-                                    <td>{d.facultyId}</td>
+                                    <td>{getFacultyName(d.facultyId)}</td>
                                     <td>{d.gradeSystem}</td>
                                     <td>
                                         {isEditingThisRow ? (
