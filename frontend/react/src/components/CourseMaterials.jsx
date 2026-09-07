@@ -20,7 +20,10 @@ export default function CourseMaterials({ courseData }) {
 
     try {
       const res = await apiFetch(`/api/sections/${sectionId}/materials`);
-      if (!res.ok) throw new Error(`Failed to load materials (${res.status})`);
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        throw new Error(errData?.message || `Failed to load materials (${res.status})`);
+      }
       const data = await res.json();
       setMaterials(Array.isArray(data) ? data : []);
     } catch (err) {
@@ -37,25 +40,25 @@ export default function CourseMaterials({ courseData }) {
 
   const handleAddMaterial = async (e) => {
     e.preventDefault();
-    if (!title || !materialUrl) return;
+    if (!title || !materialUrl || !sectionId) return;
 
     setSubmitting(true);
     setSubmitError('');
 
     try {
+      // Matches CourseMaterialCreateDto: { Title, MaterialUrl }
       const res = await apiFetch(`/api/sections/${sectionId}/materials`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          sectionId: Number(sectionId),
-          title: title,
-          materialUrl: materialUrl
+          title: title.trim(),
+          materialUrl: materialUrl.trim()
         }),
       });
 
       if (!res.ok) {
         const errData = await res.json().catch(() => null);
-        throw new Error(errData?.message || `Failed to add material (${res.status})`);
+        throw new Error(errData?.message || errData?.title || `Failed to add material (${res.status})`);
       }
 
       setTitle('');
@@ -76,7 +79,11 @@ export default function CourseMaterials({ courseData }) {
         method: 'DELETE',
       });
 
-      if (!res.ok) throw new Error('Failed to delete material');
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        throw new Error(errData?.message || 'Failed to delete material');
+      }
+
       await fetchMaterials();
     } catch (err) {
       alert(err.message || 'Error deleting material');
@@ -130,10 +137,11 @@ export default function CourseMaterials({ courseData }) {
       ) : (
         <ul style={{ listStyle: 'none', padding: 0 }}>
           {materials.map((item) => {
-            const id = item.id || item.ID;
-            const itemTitle = item.title || item.Title;
-            const url = item.materialURL || item.materialUrl || item.MaterialURL;
-            const uploadedAt = item.uploadedAt || item.UploadedAt;
+            // Flexible resolution for C# PascalCase or JSON camelCase properties
+            const id = item.id ?? item.Id ?? item.ID;
+            const itemTitle = item.title ?? item.Title;
+            const url = item.materialURL ?? item.materialUrl ?? item.MaterialURL;
+            const uploadedAt = item.uploadedAt ?? item.UploadedAt;
 
             return (
               <li key={id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', borderBottom: '1px solid #eee' }}>
