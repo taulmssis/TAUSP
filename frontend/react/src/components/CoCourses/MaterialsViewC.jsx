@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { apiFetch } from '../utils/api';
+import { apiFetch } from "../../utils/api";
 
 export default function MaterialsViewC({ courseData }) {
   const fileInputRef = useRef(null);
