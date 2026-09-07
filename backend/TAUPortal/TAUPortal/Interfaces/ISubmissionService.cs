@@ -29,5 +29,11 @@ namespace TAUPortal.Interfaces
             int enrollmentId,
             CallerContext caller,
             CancellationToken cancellationToken = default);
+
+        Task<ServiceResult<SubmissionDetailsDto>> DeleteAsync(
+            int assignmentId,
+            int enrollmentId,
+            CallerContext caller,
+            CancellationToken cancellationToken = default);
     }
 }

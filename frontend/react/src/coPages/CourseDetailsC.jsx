@@ -1,9 +1,9 @@
 import React from 'react';
 
-import SubmissionsViewC from '../components/coCourses/SubmissionsViewC';
-import MaterialsViewC from '../components/coCourses/MaterialsViewC';
-import GradebookViewC from '../components/coCourses/GradebookViewC';
-import StudentsViewC from '../components/coCourses/StudentsViewC';
+import SubmissionsViewC from '../components/CoCourses/SubmissionsViewC';
+import MaterialsViewC from '../components/CoCourses/MaterialsViewC';
+import GradebookViewC from '../components/CoCourses/GradebookViewC';
+import StudentsViewC from '../components/CoCourses/StudentsViewC';
 
 export default function CourseDetailsC({ courseData, onBack, activeSection }) {
   const course = courseData || {

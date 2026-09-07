@@ -62,6 +62,13 @@ namespace TAUPortal.Services
                 .Where(r => r.StudentID == studentId)
                 .ToListAsync(cancellationToken);
 
+            var currentSemesterIds = semesters.Select(s => s.SemesterId).ToHashSet();
+
+            foreach (var staleRecord in existingRecords.Where(r => !currentSemesterIds.Contains(r.SemesterID)))
+            {
+                _context.GPARecords.Remove(staleRecord);
+            }
+
             foreach (var semester in semesters)
             {
                 var record = existingRecords.FirstOrDefault(r => r.SemesterID == semester.SemesterId);

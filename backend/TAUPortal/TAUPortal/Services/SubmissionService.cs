@@ -324,6 +324,83 @@ namespace TAUPortal.Services
             };
         }
 
+        public async Task<ServiceResult<SubmissionDetailsDto>> DeleteAsync(
+            int assignmentId,
+            int enrollmentId,
+            CallerContext caller,
+            CancellationToken cancellationToken = default)
+        {
+            var sectionId = await AccessGuard.GetAssignmentSectionIdAsync(_db, assignmentId, cancellationToken);
+            if (sectionId is null)
+            {
+                return Fail<SubmissionDetailsDto>(ErrorType.NotFound, "Assignment not found.");
+            }
+
+            var authorized = await AuthorizeEnrollmentAsync(caller, enrollmentId, sectionId.Value, cancellationToken);
+            if (!authorized)
+            {
+                return Fail<SubmissionDetailsDto>(
+                    ErrorType.Forbidden,
+                    "You may only remove your own submission.");
+            }
+
+            var submission = await _db.StudentSubmissions
+                .Include(s => s.SubmissionFiles)
+                .Include(s => s.Assignment)
+                .FirstOrDefaultAsync(
+                    s => s.AssignmentID == assignmentId && s.EnrollmentID == enrollmentId,
+                    cancellationToken);
+
+            if (submission is null)
+            {
+                return Fail<SubmissionDetailsDto>(ErrorType.NotFound, "Submission not found.");
+            }
+
+            var isLate = submission.SubmittedAt > submission.Assignment.Deadline;
+            var file = submission.SubmissionFiles.FirstOrDefault();
+
+            // The DB-level cascade FK (SubmissionFile -> StudentSubmission) removes the file
+            // row(s) too. This does not delete the underlying file from disk - FileStorageService
+            // has no delete capability yet; tracked as a separate, known gap.
+            _db.StudentSubmissions.Remove(submission);
+
+            try
+            {
+                await _db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Fail<SubmissionDetailsDto>(
+                    ErrorType.Conflict,
+                    "This submission was modified by someone else. Please reload and try again.");
+            }
+            catch (DbUpdateException)
+            {
+                return Fail<SubmissionDetailsDto>(
+                    ErrorType.Conflict,
+                    "Could not remove this submission due to a data conflict.");
+            }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.SubmissionDeleted,
+                _httpContextAccessor.GetUserId(),
+                $"Removed SubmissionID {submission.ID} for AssignmentID {assignmentId}, EnrollmentID {enrollmentId}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
+            return new ServiceResult<SubmissionDetailsDto>
+            {
+                Success = true,
+                Data = new SubmissionDetailsDto(
+                    submission.ID,
+                    submission.AssignmentID,
+                    submission.SubmittedAt,
+                    isLate,
+                    file is not null ? $"/api/assignments/{assignmentId}/submissions/{enrollmentId}/file" : null,
+                    file?.Title)
+            };
+        }
+
         private async Task<bool> AuthorizeEnrollmentAsync(
             CallerContext caller,
             int enrollmentId,

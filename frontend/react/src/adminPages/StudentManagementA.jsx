@@ -180,7 +180,7 @@ export default function StudentManagementA() {
     async function rollbackStudent(id) {
         if (!id) return;
         try {
-            const res = await apiFetch(`/api/students/${id}/delete`, { method: 'DELETE' });
+            const res = await apiFetch(`/api/students/${id}`, { method: 'DELETE' });
             if (!res.ok) console.error(`Rollback warning: failed to delete orphaned student ${id} (Status: ${res.status})`);
         } catch (err) {
             console.error(`Rollback warning: failed to delete orphaned student ${id}`, err);
@@ -200,7 +200,7 @@ export default function StudentManagementA() {
     const handleDelete = async (id) => {
         if (!window.confirm('Delete this student?')) return;
         try {
-            const res = await apiFetch(`/api/students/${id}/delete`, { method: 'DELETE' });
+            const res = await apiFetch(`/api/students/${id}`, { method: 'DELETE' });
             if (!res.ok) throw new Error(`Status: ${res.status}`);
             await loadAll();
         } catch (err) {

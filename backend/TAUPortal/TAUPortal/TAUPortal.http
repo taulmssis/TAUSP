@@ -6,8 +6,8 @@ POST {{host}}/api/auth/login
 Content-Type: application/json
 
 {
-    "username": "u240100016",
-    "password": "H5gWCk$^kv^O"
+    "username": "admin10",
+    "password": "Ibo1234!"
 }
 
 ### Get all announcements — no token needed right now
@@ -173,7 +173,7 @@ Content-Type: application/json
 }
 
 ### -> copy the returned "token" (the JWT access token, not the refresh token) below.
-@adminToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjciLCJuYW1lIjoiYWRtaW4xMCIsImh0dHA6Ly9zY2hlbWFzLm1pY3Jvc29mdC5jb20vd3MvMjAwOC8wNi9pZGVudGl0eS9jbGFpbXMvcm9sZSI6IkFkbWluIiwiUGVyc29uSUQiOiIxMCIsImV4cCI6MTc4Nzc3NzczNiwiaXNzIjoiVEFVUG9ydGFsIiwiYXVkIjoiVEFVUG9ydGFsIn0.2_eXtGFVVuGaxA-hJloPZWbMhwlCB_dT5ApmM9_3D9g
+@adminToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjciLCJuYW1lIjoiYWRtaW4xMCIsImh0dHA6Ly9zY2hlbWFzLm1pY3Jvc29mdC5jb20vd3MvMjAwOC8wNi9pZGVudGl0eS9jbGFpbXMvcm9sZSI6IkFkbWluIiwiUGVyc29uSUQiOiIxMCIsImV4cCI6MTc4Nzc4ODEwOSwiaXNzIjoiVEFVUG9ydGFsIiwiYXVkIjoiVEFVUG9ydGFsIn0.AYxWerFbIcGq1nTjl2IDc00qTfyPfxyF2uS79E7ises
 
 ### 4. Create a Faculty (Admin-gated)
 POST {{baseUrl}}/api/faculties
@@ -243,7 +243,7 @@ Authorization: Bearer {{adminToken}}
 
 {
   "PersonID": {{instructorPersonId}},
-  "RoleID": 2,
+  "RoleID": ,
   "UniversityEmail": "cosar@tausp.edu"
 }
 
@@ -289,6 +289,6 @@ Authorization: Bearer {{adminToken}}
 
 {
   "PersonID": 11,
-  "RoleID": 7,
+  "RoleID": 6,
   "UniversityEmail": "cosar@tau.edu.az"
 }

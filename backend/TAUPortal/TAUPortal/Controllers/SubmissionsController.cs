@@ -80,5 +80,23 @@ namespace TAUPortal.Controllers
 
             return PhysicalFile(result.Data!.PhysicalPath, "application/octet-stream", result.Data.DownloadName, enableRangeProcessing: true);
         }
+
+        [Authorize(Roles = "Student, Instructor, DepartmentHead, Admin")]
+        [HttpDelete("{enrollmentId}")]
+        public async Task<IActionResult> Delete(
+            int assignmentId,
+            int enrollmentId,
+            CancellationToken cancellationToken)
+        {
+            var caller = this.GetCaller();
+            if (caller == null)
+                return Unauthorized();
+
+            var result = await _submissionService.DeleteAsync(assignmentId, enrollmentId, caller, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return NoContent();
+        }
     }
 }

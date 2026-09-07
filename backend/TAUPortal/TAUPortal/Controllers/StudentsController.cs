@@ -72,9 +72,9 @@ namespace TAUPortal.Controllers
             return Ok(result.Data);
         }
 
-        // DELETE: api/students/{id}/delete
+        // DELETE: api/students/{id}
         [Authorize(Roles = "Admin")]
-        [HttpDelete("{id}/delete")]
+        [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteStudent(int id, CancellationToken cancellationToken)
         {
             var result = await _studentService.DeleteStudentAsync(id, cancellationToken);

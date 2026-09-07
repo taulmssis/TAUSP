@@ -90,6 +90,7 @@ namespace TAUPortal.Models.Enums
 
         // Submissions
         SubmissionCreated,
+        SubmissionDeleted,
 
         // Announcements
         AnnouncementCreated,
