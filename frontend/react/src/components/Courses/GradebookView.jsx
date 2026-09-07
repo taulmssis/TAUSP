@@ -16,6 +16,10 @@ export default function GradebookView({ courseData }) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
+  // Final Grades Submission State
+  const [submittingFinal, setSubmittingFinal] = useState(false);
+  const [finalSuccessMsg, setFinalSuccessMsg] = useState('');
+
   const sectionId = courseData?.sectionId || courseData?.id;
 
   const fetchData = useCallback(async () => {
@@ -102,6 +106,33 @@ export default function GradebookView({ courseData }) {
     }
   };
 
+  const handleSubmitFinalGrades = async () => {
+    const confirmed = window.confirm(
+      'Are you sure you want to submit final grades? This action will finalize student marks for this section.'
+    );
+    if (!confirmed) return;
+
+    setSubmittingFinal(true);
+    setFinalSuccessMsg('');
+
+    try {
+      const res = await apiFetch(`/api/sections/${sectionId}/grades/submit-final`, {
+        method: 'POST',
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        throw new Error(errData?.message || `Failed to submit final grades (${res.status})`);
+      }
+
+      setFinalSuccessMsg('Final grades successfully submitted!');
+    } catch (err) {
+      alert(err.message || 'Could not submit final grades.');
+    } finally {
+      setSubmittingFinal(false);
+    }
+  };
+
   if (loading) return <p style={{ padding: '16px' }}>Loading gradebook...</p>;
   if (error) return <p style={{ color: 'red', padding: '16px' }}>{error}</p>;
 
@@ -112,17 +143,35 @@ export default function GradebookView({ courseData }) {
           <h3 style={{ margin: 0 }}>Gradebook Overview</h3>
           <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: '#666' }}>Student exam and assessment marks summary.</p>
         </div>
-        <button 
-          className="btn-primary" 
-          style={{ padding: '8px 14px', fontSize: '0.8rem', cursor: 'pointer', border: 'none' }}
-          onClick={() => {
-            setShowGradeModal(!showGradeModal);
-            setSubmitError('');
-          }}
-        >
-          {showGradeModal ? 'Cancel' : '+ Submit / Edit Grade'}
-        </button>
+
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+          <button
+            className="btn-primary"
+            style={{ padding: '8px 14px', fontSize: '0.8rem', cursor: 'pointer', border: 'none', background: '#007bff' }}
+            onClick={() => {
+              setShowGradeModal(!showGradeModal);
+              setSubmitError('');
+            }}
+          >
+            {showGradeModal ? 'Cancel' : '+ Submit / Edit Grade'}
+          </button>
+
+          <button
+            className="btn-primary"
+            onClick={handleSubmitFinalGrades}
+            disabled={submittingFinal}
+            style={{ padding: '8px 14px', fontSize: '0.8rem', cursor: 'pointer', border: 'none', background: '#28a745' }}
+          >
+            {submittingFinal ? 'Submitting...' : 'Submit Final Grades'}
+          </button>
+        </div>
       </div>
+
+      {finalSuccessMsg && (
+        <div style={{ padding: '10px', background: '#d4edda', color: '#155724', borderRadius: '4px', marginBottom: '16px', fontSize: '0.85rem' }}>
+          {finalSuccessMsg}
+        </div>
+      )}
 
       {showGradeModal && (
         <form onSubmit={handleGradeSubmit} style={{ background: '#f9f9f9', padding: '16px', borderRadius: '6px', marginBottom: '20px', border: '1px solid #e0e0e0' }}>
