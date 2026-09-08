@@ -53,6 +53,14 @@ export default function PortalLayout({
     ? 'InstructorManagementA'
     : location.pathname.startsWith('/admin/students')
     ? 'StudentManagementA'
+    : location.pathname.startsWith('/admin/semesters')
+    ? 'SemesterManagementA'
+    : location.pathname.startsWith('/admin/universities')
+    ? 'UniversityManagementA'
+    : location.pathname.startsWith('/admin/gpa-policies')
+    ? 'GpaPolicyManagementA'
+    : location.pathname.startsWith('/admin/audit-log')
+    ? 'AuditLogViewerA'
     : '';
 
   return (

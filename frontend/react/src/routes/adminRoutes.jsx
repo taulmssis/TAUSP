@@ -11,6 +11,10 @@ import CourseManagementA from '../adminPages/CourseManagementA';
 import SectionManagementA from '../adminPages/SectionManagementA';
 import InstructorManagementA from '../adminPages/InstructorManagementA';
 import StudentManagementA from '../adminPages/StudentManagementA';
+import SemesterManagementA from '../adminPages/SemesterManagementA';
+import UniversityManagementA from '../adminPages/UniversityManagementA';
+import GpaPolicyManagementA from '../adminPages/GpaPolicyManagementA';
+import AuditLogViewerA from '../adminPages/AuditLogViewerA';
 
 // Admin portal routes, extracted from App.jsx so the root router file doesn't
 // have to carry every role's route table inline. Called as a plain function
@@ -87,6 +91,38 @@ export default function getAdminRoutes({ userRole, handleSetActivePage }) {
                         element={
                           <ProtectedRoute allowedRoles={['admin']} userRole={userRole}>
                             <StudentManagementA />
+                          </ProtectedRoute>
+                        }
+                      />,
+    <Route key="admin/semesters"
+                        path="admin/semesters"
+                        element={
+                          <ProtectedRoute allowedRoles={['admin']} userRole={userRole}>
+                            <SemesterManagementA />
+                          </ProtectedRoute>
+                        }
+                      />,
+    <Route key="admin/universities"
+                        path="admin/universities"
+                        element={
+                          <ProtectedRoute allowedRoles={['admin']} userRole={userRole}>
+                            <UniversityManagementA />
+                          </ProtectedRoute>
+                        }
+                      />,
+    <Route key="admin/gpa-policies"
+                        path="admin/gpa-policies"
+                        element={
+                          <ProtectedRoute allowedRoles={['admin']} userRole={userRole}>
+                            <GpaPolicyManagementA />
+                          </ProtectedRoute>
+                        }
+                      />,
+    <Route key="admin/audit-log"
+                        path="admin/audit-log"
+                        element={
+                          <ProtectedRoute allowedRoles={['admin']} userRole={userRole}>
+                            <AuditLogViewerA />
                           </ProtectedRoute>
                         }
                       />

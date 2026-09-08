@@ -70,6 +70,10 @@ export function useHandleSetActivePage() {
       case 'SectionManagementA': navigate('/admin/sections'); break;
       case 'InstructorManagementA': navigate('/admin/instructors'); break;
       case 'StudentManagementA': navigate('/admin/students'); break;
+      case 'SemesterManagementA': navigate('/admin/semesters'); break;
+      case 'UniversityManagementA': navigate('/admin/universities'); break;
+      case 'GpaPolicyManagementA': navigate('/admin/gpa-policies'); break;
+      case 'AuditLogViewerA': navigate('/admin/audit-log'); break;
 
       default: navigate('/dashboard'); break;
     }
