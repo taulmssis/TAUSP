@@ -117,20 +117,18 @@ export default function AssignmentDetailsPage() {
     }
   };
 
-  const handleDownloadSubmission = async () => {
-    if (!submission?.fileURL) return;
-
-    // The download endpoint requires the same bearer token as every other API
-    // call, so a plain <a href> can't be used - fetch it through apiFetch and
-    // hand the browser a blob to save instead.
+  // The download endpoint requires the same bearer token as every other API
+  // call, so a plain <a href> can't be used - fetch it through apiFetch and
+  // hand the browser a blob to save instead.
+  const downloadFile = async (fileURL, fileName) => {
     try {
-      const res = await apiFetch(submission.fileURL, { method: 'GET' });
+      const res = await apiFetch(fileURL, { method: 'GET' });
       if (!res.ok) throw new Error(`Status: ${res.status}`);
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = submission.fileTitle || 'submission';
+      link.download = fileName || 'file';
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -138,6 +136,11 @@ export default function AssignmentDetailsPage() {
     } catch (err) {
       alert(`Failed to download file: ${err.message}`);
     }
+  };
+
+  const handleDownloadSubmission = () => {
+    if (!submission?.fileURL) return;
+    downloadFile(submission.fileURL, submission.fileTitle || 'submission');
   };
 
   const handleRemove = async () => {
@@ -201,6 +204,28 @@ export default function AssignmentDetailsPage() {
           </>
         )}
       </div>
+
+      {details && details.materials.length > 0 && (
+        <div className="moodle-section">
+          <h3>Materials</h3>
+          <div className="moodle-file-list" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {details.materials.map((m) => {
+              const iconInfo = getFileIconClass(m.title || m.fileURL);
+              return (
+                <a
+                  key={m.materialId}
+                  href="#"
+                  onClick={(e) => { e.preventDefault(); downloadFile(m.fileURL, m.title); }}
+                  className="moodle-file-badge"
+                >
+                  <i className={`fa-solid ${iconInfo.icon}`} style={{ color: iconInfo.color, fontSize: '1.2rem' }}></i>
+                  <span>{m.title || 'material'}</span>
+                </a>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {!isEditing && (
         <div className="moodle-section">

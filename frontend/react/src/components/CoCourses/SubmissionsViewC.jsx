@@ -8,6 +8,13 @@ export default function SubmissionsViewC({ sectionId }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  // Materials for the selected assignment
+  const [materials, setMaterials] = useState([]);
+  const [materialTitle, setMaterialTitle] = useState('');
+  const [materialFile, setMaterialFile] = useState(null);
+  const [uploadingMaterial, setUploadingMaterial] = useState(false);
+  const [materialError, setMaterialError] = useState('');
+
   // New Assessment/Assignment Form State
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [title, setTitle] = useState('');
@@ -47,6 +54,85 @@ export default function SubmissionsViewC({ sectionId }) {
       .then(setSubmissions)
       .catch((err) => setError(err.message));
   }, [assignmentId]);
+
+  const loadMaterials = async () => {
+    if (!assignmentId) return;
+    try {
+      const res = await apiFetch(`/api/assignments/${assignmentId}`, { method: 'GET' });
+      if (!res.ok) throw new Error(`Status: ${res.status}`);
+      const data = await res.json();
+      setMaterials(data.materials || []);
+    } catch (err) {
+      setMaterialError(err.message);
+    }
+  };
+
+  useEffect(() => {
+    setMaterials([]);
+    setMaterialError('');
+    loadMaterials();
+  }, [assignmentId]);
+
+  const handleUploadMaterial = async (e) => {
+    e.preventDefault();
+    if (!materialFile) return;
+    setUploadingMaterial(true);
+    setMaterialError('');
+    try {
+      const formData = new FormData();
+      formData.append('File', materialFile);
+      if (materialTitle.trim()) formData.append('Title', materialTitle.trim());
+
+      const res = await apiFetch(`/api/assignments/${assignmentId}/materials`, {
+        method: 'POST',
+        body: formData,
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        throw new Error(errData?.message || `Failed to upload material (${res.status})`);
+      }
+
+      setMaterialTitle('');
+      setMaterialFile(null);
+      await loadMaterials();
+    } catch (err) {
+      setMaterialError(err.message || 'Error uploading material.');
+    } finally {
+      setUploadingMaterial(false);
+    }
+  };
+
+  const handleDeleteMaterial = async (materialId) => {
+    if (!window.confirm('Delete this material?')) return;
+    try {
+      const res = await apiFetch(`/api/assignments/${assignmentId}/materials/${materialId}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error(`Status: ${res.status}`);
+      await loadMaterials();
+    } catch (err) {
+      alert(`Could not delete material: ${err.message}`);
+    }
+  };
+
+  // The download endpoint requires the same bearer token as every other API
+  // call, so a plain <a href> can't be used - fetch it through apiFetch and
+  // hand the browser a blob to save instead.
+  const handleDownloadMaterial = async (fileURL, fileName) => {
+    try {
+      const res = await apiFetch(fileURL, { method: 'GET' });
+      if (!res.ok) throw new Error(`Status: ${res.status}`);
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName || 'material';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      alert(`Failed to download file: ${err.message}`);
+    }
+  };
 
   const handleCreateAssessment = async (e) => {
     e.preventDefault();
@@ -235,6 +321,61 @@ export default function SubmissionsViewC({ sectionId }) {
             {creating ? 'Creating...' : 'Save Assessment'}
           </button>
         </form>
+      )}
+
+      {assignments.length > 0 && assignmentId && (
+        <div style={{ background: '#f9f9f9', padding: '16px', borderRadius: '6px', marginBottom: '20px', border: '1px solid #e0e0e0' }}>
+          <h4 style={{ margin: '0 0 12px 0' }}>Materials</h4>
+          {materialError && <p style={{ color: 'red', fontSize: '0.85rem' }}>{materialError}</p>}
+
+          {materials.length === 0 ? (
+            <p style={{ color: '#666', fontSize: '0.85rem', margin: '0 0 12px 0' }}>No materials uploaded yet.</p>
+          ) : (
+            <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 12px 0' }}>
+              {materials.map((m) => (
+                <li key={m.materialId} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #eee' }}>
+                  <a
+                    href="#"
+                    onClick={(e) => { e.preventDefault(); handleDownloadMaterial(m.fileURL, m.title); }}
+                    style={{ fontSize: '0.85rem' }}
+                  >
+                    📄 {m.title}
+                  </a>
+                  <button
+                    className="db-btn"
+                    style={{ background: '#d9534f', color: '#fff', padding: '4px 10px', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '0.78rem' }}
+                    onClick={() => handleDeleteMaterial(m.materialId)}
+                  >
+                    Delete
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <form onSubmit={handleUploadMaterial} style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <input
+              type="text"
+              placeholder="Title (optional)"
+              value={materialTitle}
+              onChange={(e) => setMaterialTitle(e.target.value)}
+              style={{ padding: '6px', fontSize: '0.85rem' }}
+            />
+            <input
+              type="file"
+              onChange={(e) => setMaterialFile(e.target.files[0] || null)}
+              style={{ fontSize: '0.85rem' }}
+            />
+            <button
+              type="submit"
+              disabled={uploadingMaterial || !materialFile}
+              className="btn-primary"
+              style={{ padding: '6px 14px', fontSize: '0.82rem', border: 'none', cursor: 'pointer', background: '#28a745', color: '#fff', borderRadius: '4px' }}
+            >
+              {uploadingMaterial ? 'Uploading...' : 'Upload'}
+            </button>
+          </form>
+        </div>
       )}
 
       {assignments.length === 0 ? (
