@@ -1,28 +1,105 @@
-import React, { useState } from 'react';
-
-const INITIAL_FACULTIES = [
-  { id: 1, name: 'Faculty of Engineering', dean: 'Prof. Dr. Saul Goodman' },
-  { id: 2, name: 'Faculty of Economics and Administrative Sciences', dean: 'Prof. Dr. Jane Cole' },
-];
+import React, { useState, useEffect } from 'react';
+import { apiFetch } from '../utils/api';
 
 export default function FacultyManagementA() {
-  const [faculties, setFaculties] = useState(INITIAL_FACULTIES);
+  const [faculties, setFaculties] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
   const [showAdd, setShowAdd] = useState(false);
   const [newName, setNewName] = useState('');
-  const [newDean, setNewDean] = useState('');
+  const [creating, setCreating] = useState(false);
 
-  const handleAdd = (e) => {
+  const [editingId, setEditingId] = useState(null);
+  const [editName, setEditName] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  async function loadFaculties() {
+    try {
+      const res = await apiFetch('/api/faculties', { method: 'GET' });
+      if (!res.ok) throw new Error(`Status: ${res.status}`);
+      setFaculties(await res.json());
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { loadFaculties(); }, []);
+
+  const handleAdd = async (e) => {
     e.preventDefault();
     if (!newName.trim()) return;
-    setFaculties([...faculties, { id: Date.now(), name: newName.trim(), dean: newDean.trim() }]);
-    setNewName('');
-    setNewDean('');
-    setShowAdd(false);
+    setCreating(true);
+    try {
+      const res = await apiFetch('/api/faculties', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: newName.trim() }),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        throw new Error(errData?.message || `Status: ${res.status}`);
+      }
+      setNewName('');
+      setShowAdd(false);
+      await loadFaculties();
+    } catch (err) {
+      alert(`Could not create faculty: ${err.message}`);
+    } finally {
+      setCreating(false);
+    }
   };
 
-  const handleDelete = (id) => {
-    setFaculties(faculties.filter((f) => f.id !== id));
+  function startEditing(faculty) {
+    setEditingId(faculty.facultyId);
+    setEditName(faculty.name);
+  }
+
+  function cancelEditing() {
+    setEditingId(null);
+    setEditName('');
+  }
+
+  const handleSaveEdit = async (facultyId) => {
+    if (!editName.trim()) return;
+    setSaving(true);
+    try {
+      const res = await apiFetch(`/api/faculties/${facultyId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: editName.trim() }),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        throw new Error(errData?.message || `Status: ${res.status}`);
+      }
+      cancelEditing();
+      await loadFaculties();
+    } catch (err) {
+      alert(`Could not update faculty: ${err.message}`);
+    } finally {
+      setSaving(false);
+    }
   };
+
+  const handleDelete = async (facultyId) => {
+    if (!window.confirm('Delete this faculty?')) return;
+    try {
+      const res = await apiFetch(`/api/faculties/${facultyId}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        throw new Error(errData?.message || `Status: ${res.status}`);
+      }
+      await loadFaculties();
+    } catch (err) {
+      alert(`Could not delete faculty: ${err.message}`);
+    }
+  };
+
+  if (loading) return <div style={{ padding: '24px' }}>Loading...</div>;
+  if (error) return <div style={{ padding: '24px', color: 'red' }}>Couldn't load faculties: {error}</div>;
 
   return (
     <div style={{ padding: '24px', flex: 1 }}>
@@ -55,15 +132,9 @@ export default function FacultyManagementA() {
             required
             style={{ flex: 1 }}
           />
-          <input
-            type="text"
-            placeholder="Dean"
-            value={newDean}
-            onChange={(e) => setNewDean(e.target.value)}
-            className="db-input"
-            style={{ flex: 1 }}
-          />
-          <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }}>Save</button>
+          <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }} disabled={creating}>
+            {creating ? 'Saving...' : 'Save'}
+          </button>
         </form>
       )}
 
@@ -72,25 +143,54 @@ export default function FacultyManagementA() {
           <thead>
             <tr>
               <th>Faculty Name</th>
-              <th>Dean</th>
               <th></th>
             </tr>
           </thead>
           <tbody>
-            {faculties.map((f) => (
-              <tr key={f.id}>
-                <td>{f.name}</td>
-                <td>{f.dean || '—'}</td>
-                <td>
-                  <button className="db-btn" style={{ background: '#d9534f', color: '#fff' }} onClick={() => handleDelete(f.id)}>
-                    Delete
-                  </button>
-                </td>
-              </tr>
-            ))}
+            {faculties.map((f) => {
+              const isEditingThisRow = editingId === f.facultyId;
+              return (
+                <tr key={f.facultyId}>
+                  <td>
+                    {isEditingThisRow ? (
+                      <input
+                        type="text"
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        className="db-input"
+                        style={{ width: '260px' }}
+                      />
+                    ) : (
+                      f.name
+                    )}
+                  </td>
+                  <td style={{ display: 'flex', gap: '6px' }}>
+                    {isEditingThisRow ? (
+                      <>
+                        <button className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }} disabled={saving} onClick={() => handleSaveEdit(f.facultyId)}>
+                          {saving ? 'Saving...' : 'Save'}
+                        </button>
+                        <button className="db-btn" style={{ background: '#6c757d', color: '#fff' }} onClick={cancelEditing}>
+                          Cancel
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button className="db-btn" style={{ background: '#0275d8', color: '#fff' }} onClick={() => startEditing(f)}>
+                          Rename
+                        </button>
+                        <button className="db-btn" style={{ background: '#d9534f', color: '#fff' }} onClick={() => handleDelete(f.facultyId)}>
+                          Delete
+                        </button>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
             {faculties.length === 0 && (
               <tr>
-                <td colSpan="3" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>No faculties.</td>
+                <td colSpan="2" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>No faculties.</td>
               </tr>
             )}
           </tbody>
