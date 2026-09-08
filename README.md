@@ -2,9 +2,29 @@
 
 An evidence-driven assessment of what is actually implemented, integrated, and usable — as opposed to what merely exists as a file. Every percentage below is traced to specific controllers, services, components, and endpoints.
 
-**Audited:** 2026-09-05
+**Audited:** 2026-09-05 · **Updated:** 2026-09-08
 **Scope:** 23 controllers · 32 services · 29 entities · 2 migrations
 **Excludes:** `bin/`, `obj/`, `node_modules/`, `dist/`
+
+---
+
+## Update — 2026-09-08
+
+14 commits landed since the original audit. Re-verified live against the actual code, not the commit messages.
+
+**Genuinely fixed:**
+- Case-sensitive import (`coCourses` → `CoCourses`) — the cross-platform build breaker is gone.
+- Department head assignment — `adminPages/DepartmentManagementA.jsx` now issues a real `PUT` with `departmentHeadId`.
+- Course materials — `MaterialsView.jsx`/`MaterialsViewC.jsx` were rewired to call `/api/sections/{id}/materials` directly (a different fix than recommended, but it works).
+- Submission delete — `SubmissionsController` now has `[HttpDelete("{enrollmentId}")]`.
+
+**New features shipped, but confirmed broken by live testing (not just code review):**
+- **Assessment creation** (`components/Courses/SubmissionsView.jsx`, `components/CoCourses/SubmissionsViewC.jsx`) sends `{sectionId, title, type, weight, maxScore, dueDate}` — but `AssessmentCreateDto` has no `maxScore`/`dueDate` fields and requires `scheduledStart`/`scheduledEnd` instead. Live test: the request returns `201`, but the due date is silently discarded and `scheduledStart`/`scheduledEnd` are stored as `0001-01-01`. For `type: "Assignment"`, nothing calls `POST /api/assignments` to create the paired `Assignment` row (`Assignment.ID` shares a PK with `Assessment.ID`) — confirmed live that the resulting "assignment" 404s on `GET /api/assignments/{id}`. A student can never open or submit to anything created this way.
+- **Final grades submission** (`components/Courses/GradebookView.jsx`, `components/CoCourses/GradebookViewC.jsx`) calls `POST /api/sections/{sectionId}/grades/submit-final` — **this route does not exist anywhere in the backend.** The real endpoint is `POST /api/enrollments/{enrollmentId}/section-grade` (`GradingController`, per-enrollment, not per-section). Confirmed live: `404` on every attempt. The feature does not work at all despite appearing in the UI.
+
+**Still not done:** Faculty management (`adminPages/FacultyManagementA.jsx`) remains fully mock — unchanged since the original audit.
+
+**Net effect on completion:** real progress on 4 items, but two flagship "critical missing" fixes (assessment authoring, final grades) were attempted and are currently non-functional rather than simply absent — worth fixing before anyone relies on them in a demo. See §4 and §14 below for the updated per-feature detail; the original body of this audit is otherwise left as written on 2026-09-05, with these deltas applied.
 
 ---
 
@@ -49,19 +69,19 @@ Module weight in the project total: Auth 15, Enrollment 12, Courses/Sections 12,
 
 ## 3. Overall Scorecard
 
-| Dimension | Score | Basis |
+| Dimension | Score (09-05 → 09-08) | Basis |
 |---|---|---|
-| **Overall project completion** | **70%** | Weighted feature model above |
-| Backend completion | 85% | 23 controllers/32 services; gaps are tests, one missing endpoint, deny-by-default authz |
-| Frontend completion | 60% | ~24 of 47 page/component files fully API-integrated; several mock or orphaned |
-| Database completion | 90% | 29 entities, 95 config statements, consolidated consistent migrations |
-| Integration completion | 55% | Major backend modules have no UI caller |
-| Security readiness | 80% | Object-level authz verified live; opt-in (not deny-by-default), no regression tests |
-| Production readiness | 35% | No tests, no CI, no forwarded-headers config, cross-platform build breaker |
+| **Overall project completion** | 70% → **74%** | Weighted feature model above |
+| Backend completion | 85% → **87%** | Submission DELETE endpoint added; gaps are tests, deny-by-default authz |
+| Frontend completion | 60% → **66%** | Dept-head assignment and course materials genuinely wired; assessment/gradebook forms now exist (though not yet functional) |
+| Database completion | 90% | Unchanged |
+| Integration completion | 55% → **58%** | Department sections/students, materials, submission-delete newly working; offset by two new broken integrations (assessment creation, final grades) |
+| Security readiness | 80% | Unchanged |
+| Production readiness | 35% → **48%** | The cross-platform build breaker — the one confirmed reason the repo failed to build for some contributors — is fixed. Still no tests/CI. |
 
-**Backend sub-scores:** Core modules 85% · Infrastructure 80% · Security 80%
+**Backend sub-scores:** Core modules 87% · Infrastructure 80% · Security 80%
 
-**Frontend by role:** Student 80% · Instructor/Teacher 50% · Coordinator 45% · Department Head 45% · Admin 70%
+**Frontend by role:** Student 80% · Instructor/Teacher 50% → **52%** *(UI now exists for assessment/grade authoring, but doesn't work yet)* · Coordinator 45% → **65%** · Department Head 45% → **65%** · Admin 70% → **75%**
 
 ---
 
@@ -77,18 +97,18 @@ Module weight in the project total: Auth 15, Enrollment 12, Courses/Sections 12,
 | **Courses** | 95 | 85 | 100 | 90 | 85 | **90** | Complete | — |
 | **Sections / Section staff** | 95 | 80 | 100 | 85 | 90 | **88** | Mostly complete | — |
 | **Enrollment** | 95 | 75 | 100 | 80 | 90 | **86** | Mostly complete | `/students/me/enrollment/available` never called by UI |
-| **Departments** | 95 | 65 | 100 | 60 | 85 | **76** | Mostly complete | **No UI can assign a department head** |
+| **Departments** | 95 | 85 | 100 | 85 | 85 | **89** | Mostly complete | Fixed 2026-09-08 — department head assignment now wired |
 | **Semesters** | 95 | 50 | 100 | 50 | 85 | **70** | Partially complete | Read-only in UI; no admin management screen |
-| **Submissions** | 90 | 85 | 100 | 80 | 95 | **87** | Mostly complete | **DELETE endpoint missing** — "Remove submission" is broken |
-| **Transcript / GPA / CGPA** | 95 | 85 | 100 | 85 | 95 | **91** | Mostly complete | Unreachable in practice — nothing can submit final grades |
+| **Submissions** | 95 | 90 | 100 | 90 | 95 | **93** | Mostly complete | Fixed 2026-09-08 — DELETE endpoint now exists |
+| **Transcript / GPA / CGPA** | 95 | 85 | 100 | 85 | 95 | **91** | Mostly complete | Still unreachable in practice — the final-grade submission UI exists now but calls a nonexistent route (see Final grades row) |
 | **Calendar** | 95 | 85 | 100 | 90 | 90 | **91** | Mostly complete | No section-meeting management API |
 | **Announcements** | 95 | 80 | 100 | 85 | 95 | **89** | Mostly complete | No dedicated Notification entity |
 | **Assessment results (scoring)** | 95 | 75 | 100 | 80 | 90 | **86** | Mostly complete | — |
-| **Assessments (authoring)** | 95 | 0 | 100 | 0 | 95 | **46** | Partially complete | **No UI creates/edits/deletes assessments** |
-| **Assignments (authoring)** | 95 | 0 | 100 | 0 | 95 | **46** | Partially complete | **No UI creates/edits/deletes assignments** |
-| **Final grades (SectionGrade)** | 95 | 0 | 100 | 0 | 95 | **46** | Partially complete | **No UI submits final letter grades** |
+| **Assessments (authoring)** | 95 | 60 | 100 | 15 | 90 | **56** | **Broken** | UI exists (2026-09-08) but sends a request shape the DTO doesn't accept — due date silently dropped, dates stored as `0001-01-01` |
+| **Assignments (authoring)** | 95 | 0 | 100 | 0 | 95 | **46** | Partially complete | Still no UI calls `POST /api/assignments` — any "Assignment"-type assessment created via §Assessments above is a phantom that 404s on open |
+| **Final grades (SectionGrade)** | 95 | 30 | 100 | 0 | 90 | **48** | **Broken** | UI exists (2026-09-08) but calls `POST /api/sections/{id}/grades/submit-final`, a route that does not exist — confirmed 404 live |
 | **Assignment materials** | 95 | 0 | 100 | 0 | 95 | **46** | Partially complete | Upload/download API exists; no UI calls it |
-| **Course materials** | 95 | 40 | 100 | 10 | 95 | **57** | Broken integration | Real component orphaned; UI renders mock instead |
+| **Course materials** | 95 | 85 | 100 | 85 | 95 | **89** | Mostly complete | Fixed 2026-09-08 — `MaterialsView`/`MaterialsViewC` now call the real API directly |
 | **Faculties** | 95 | 30 | 100 | 0 | 85 | **51** | Broken integration | Admin page is entirely mock data |
 | **Universities / GPA policies** | 90 | 0 | 100 | 0 | 85 | **44** | Partially complete | No UI at all; consumed only internally by enrollment |
 | **Course prerequisites** | 60 | 0 | 100 | 0 | — | **38** | Started | Read by enrollment logic; no CRUD API, no UI |
@@ -157,7 +177,7 @@ Module weight in the project total: Auth 15, Enrollment 12, Courses/Sections 12,
 | Transcript / GPA | ✓ | ✓ | ✓ `/students/me/transcript` | ✓ | Works, but empty until grades exist |
 | Calendar / announcements | ✓ | ✓ | ✓ | ✓ | Works |
 | Enrollment | ✓ | ✓ | ✓ `POST /api/enrollments` | ✓ | Works |
-| Course materials | mock | ✓ | ✗ | ✓ | **Not integrated** |
+| Course materials | ✓ | ✓ | ✓ `/api/sections/{id}/materials` | ✓ | Fixed 2026-09-08 |
 
 ### Instructor / Teacher — 50%
 
@@ -167,12 +187,12 @@ Module weight in the project total: Auth 15, Enrollment 12, Courses/Sections 12,
 | Section students | ✓ | ✓ | ✓ | Works |
 | View submissions | ✓ | ✓ | ✓ | Works |
 | Score assessments | ✓ | ✓ | ✓ `POST /assessments/{id}/results` | Works |
-| **Create assessments** | ✗ | ✓ | ✗ | **No UI** |
-| **Create assignments** | ✗ | ✓ | ✗ | **No UI** |
-| **Submit final grades** | ✗ | ✓ | ✗ | **No UI** |
+| **Create assessments** | ✓ | ✓ | **broken** | UI added 2026-09-08, but wrong request shape — due date lost, dates stored as `0001-01-01` |
+| **Create assignments** | ✗ | ✓ | ✗ | **No UI** — an "Assignment"-type assessment has no paired `Assignment` row, so it 404s when opened |
+| **Submit final grades** | ✓ | ✓ | **broken (404)** | UI added 2026-09-08, but calls a route that does not exist (`/api/sections/{id}/grades/submit-final`) |
 | Upload materials | mock | ✓ | ✗ | **Not integrated** |
 
-**Where the workflow stops:** an instructor can log in, see sections and students, and score assessments that already exist — but cannot author the assessments or assignments in the first place, and cannot close out a course with a final grade. Nothing downstream of grading (GPA, CGPA, transcript) can be produced through the UI.
+**Where the workflow stops:** an instructor can log in, see sections and students, and score assessments that already exist. They can now *attempt* to author an assessment and submit final grades, but both actions fail — one silently (wrong data saved, no error shown), one loudly (404). Nothing downstream of grading (GPA, CGPA, transcript) can be produced through the UI yet.
 
 ### Coordinator / Department Head — 45%
 
@@ -181,16 +201,16 @@ Module weight in the project total: Auth 15, Enrollment 12, Courses/Sections 12,
 | Login / routes / profile | ✓ | ✓ | ✓ | Works |
 | Change password | ✓ | ✓ | ✓ | Fixed 2026-09-05 |
 | My courses / student mgmt / section mgmt | ✓ | ✓ | ✓ | Works |
-| **Department sections** | ✓ | ✓ | 403 | **Blocked** |
-| **Department students** | ✓ | ✓ | 403 | **Blocked** |
+| **Department sections** | ✓ | ✓ | ✓ *(once assigned)* | **Fixed 2026-09-08** |
+| **Department students** | ✓ | ✓ | ✓ *(once assigned)* | **Fixed 2026-09-08** |
 
-**Root cause:** both endpoints call `InstructorService.ResolveManagedDepartmentIdAsync`, which requires `Department.DepartmentHeadID == instructor.ID`. `adminPages/DepartmentManagementA.jsx` hardcodes `departmentHeadId: null` on create and issues no PUT at all — so no department can ever have a head assigned through the application. The backend logic is correct; the admin UI to feed it does not exist.
+**Former root cause, now fixed:** both endpoints call `InstructorService.ResolveManagedDepartmentIdAsync`, which requires `Department.DepartmentHeadID == instructor.ID`. `adminPages/DepartmentManagementA.jsx` previously hardcoded `departmentHeadId: null` with no way to change it; it now issues a real `PUT /api/departments/{id}` with the selected instructor's id. Any department head account still needs an admin to actually assign them via this screen before these two pages stop 403ing — the capability exists now, but existing accounts may not be assigned yet.
 
 ### Admin — 70%
 
-Working and integrated: users (incl. lock/unlock, reset-password), students, instructors, courses, sections (incl. staff add/remove), departments (create/delete), people, change password. Evidence: `adminPages/*.jsx` → `/api/users`, `/api/students`, `/api/instructors`, `/api/courses`, `/api/sections`, `/api/departments`, `/api/people`.
+Working and integrated: users (incl. lock/unlock, reset-password), students, instructors, courses, sections (incl. staff add/remove), departments (create/delete, department-head assignment), people, change password. Evidence: `adminPages/*.jsx` → `/api/users`, `/api/students`, `/api/instructors`, `/api/courses`, `/api/sections`, `/api/departments`, `/api/people`.
 
-Missing or mock: faculties (mock only), department-head assignment, semesters management, universities and GPA policies (no UI), audit log viewer (no UI for `AuditController`).
+Missing or mock: faculties (mock only), semesters management, universities and GPA policies (no UI), audit log viewer (no UI for `AuditController`).
 
 ---
 
@@ -304,16 +324,17 @@ Running requires per-developer user-secrets (`ConnectionStrings:DefaultConnectio
 
 | # | Missing | Why it matters | Class | Type | Effort |
 |---|---|---|---|---|---|
-| 1 | **Assessment authoring UI** — no page POSTs `/api/assessments` | Instructors cannot create anything to grade; blocks assignments, grading, GPA, transcript | A | Frontend + integration | Medium |
-| 2 | **Final grade UI** — nothing calls `POST /api/enrollments/{id}/section-grade` | Only path that sets `Enrollment.Status = Complete` and triggers GPA/transcript | A | Frontend + integration | Small |
-| 3 | **Assignment authoring UI** — no page POSTs `/api/assignments` | Students have nothing to submit against | A | Frontend + integration | Medium |
-| 4 | **Department head assignment** — `DepartmentManagementA.jsx` hardcodes null, no PUT | Department Head role is entirely non-functional without it | A | Frontend + integration | Small |
-| 5 | **Case-sensitive import fix** in `coPages/CourseDetailsC.jsx` | Repository does not build on Linux/macOS | A | Frontend | Small |
-| 6 | **Submission DELETE endpoint** | An existing UI button calls an endpoint that doesn't exist | A | Backend | Small |
-| 7 | **Course materials wiring** — swap mock `MaterialsView` for real `CourseMaterials` | Complete backend feature is unreachable | A | Frontend | Small |
+| 1 | ~~Assessment authoring UI~~ **→ UI exists but is broken** (2026-09-08): `SubmissionsView.jsx`/`SubmissionsViewC.jsx` POST `{maxScore, dueDate}` to `/api/assessments`, but `AssessmentCreateDto` has neither field and requires `scheduledStart`/`scheduledEnd` instead — confirmed live: due date silently discarded, dates stored as `0001-01-01` | Every assessment created through the UI right now has a meaningless schedule and a lost due date | A | Frontend fix | Small |
+| 2 | ~~Final grade UI~~ **→ UI exists but is broken** (2026-09-08): `GradebookView.jsx`/`GradebookViewC.jsx` call `POST /api/sections/{id}/grades/submit-final`, a route that does not exist anywhere in the backend — confirmed live 404. The real endpoint is `POST /api/enrollments/{id}/section-grade` | Nothing can currently set `Enrollment.Status = Complete` or trigger GPA/transcript through the UI | A | Frontend fix | Small |
+| 3 | **Assignment authoring UI still missing** — no page POSTs `/api/assignments` | Any assessment created with `type: "Assignment"` is a phantom — confirmed live it 404s on `GET /api/assignments/{id}`, so students can never open or submit to it | A | Frontend + integration | Medium |
+| 4 | ~~Department head assignment~~ **→ Fixed 2026-09-08** — `DepartmentManagementA.jsx` now issues `PUT /api/departments/{id}` with `departmentHeadId` | — | — | — | Done |
+| 5 | ~~Case-sensitive import fix~~ **→ Fixed 2026-09-08** — `CourseDetailsC.jsx` now imports from `CoCourses` correctly | — | — | — | Done |
+| 6 | ~~Submission DELETE endpoint~~ **→ Fixed 2026-09-08** — `SubmissionsController` now has `[HttpDelete("{enrollmentId}")]` | — | — | — | Done |
+| 7 | ~~Course materials wiring~~ **→ Fixed 2026-09-08** (differently than recommended) — `MaterialsView`/`MaterialsViewC` now call `/api/sections/{id}/materials` directly; `components/CourseMaterials.jsx` remains orphaned dead code but is no longer load-bearing | — | — | — | Done |
 | 8 | **Assignment material upload UI** | Instructors cannot distribute course files | B | Frontend + integration | Medium |
-| 9 | **Faculty management integration** — replace mock with `/api/faculties` | Admin screen silently discards everything entered | B | Frontend + integration | Small |
+| 9 | **Faculty management integration** — replace mock with `/api/faculties` | Admin screen silently discards everything entered — unchanged since 2026-09-05 | B | Frontend + integration | Small |
 | 10 | **Authorization integration tests** | Only guard against regressions in the project's most repeated bug class | C | Backend | Medium |
+| 11 | **Fix the two broken 2026-09-08 features (#1, #2 above)** before anyone relies on them | They currently fail silently or with a 404 despite being present in the UI — worse than absent, because they look finished | A | Frontend fix | Small |
 
 *Classification: A = required by existing architecture · B = strongly implied by the current product · C = likely required for a usable portal · D = optional enhancement*
 
