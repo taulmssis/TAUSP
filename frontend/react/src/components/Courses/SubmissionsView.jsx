@@ -13,8 +13,9 @@ export default function SubmissionsView({ sectionId }) {
   const [title, setTitle] = useState('');
   const [type, setType] = useState('Assignment'); // 'Assignment', 'Exam', 'Quiz'
   const [weight, setWeight] = useState(0.1);
-  const [maxScore, setMaxScore] = useState(100);
   const [dueDate, setDueDate] = useState('');
+  const [allowLateSubmission, setAllowLateSubmission] = useState(false);
+  const [allowResubmission, setAllowResubmission] = useState(true);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
 
@@ -53,6 +54,11 @@ export default function SubmissionsView({ sectionId }) {
     setCreateError('');
 
     try {
+      // AssessmentCreateDto expects scheduledStart/scheduledEnd, not dueDate - the
+      // single "due date" field in this form maps to both, since assessment/exam
+      // scheduling isn't distinct from a deadline in the current UI.
+      const scheduledIso = dueDate ? new Date(dueDate).toISOString() : new Date().toISOString();
+
       const res = await apiFetch(`/api/assessments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -61,14 +67,41 @@ export default function SubmissionsView({ sectionId }) {
           title,
           type,
           weight: parseFloat(weight),
-          maxScore: Number(maxScore),
-          dueDate: dueDate ? new Date(dueDate).toISOString() : null,
+          scheduledStart: scheduledIso,
+          scheduledEnd: scheduledIso,
         }),
       });
 
       if (!res.ok) {
         const errData = await res.json().catch(() => null);
         throw new Error(errData?.message || `Failed to create assessment (${res.status})`);
+      }
+
+      const created = await res.json();
+
+      // Assignment-type assessments need a matching Assignment record before a
+      // student can open it or submit to it - Assessment and Assignment are
+      // separate backend resources that share the same id.
+      if (type === 'Assignment') {
+        const assignmentRes = await apiFetch(`/api/assignments`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            assessmentId: created.assessmentId,
+            description: null,
+            deadline: scheduledIso,
+            allowLateSubmission,
+            allowResubmission,
+          }),
+        });
+
+        if (!assignmentRes.ok) {
+          const errData = await assignmentRes.json().catch(() => null);
+          throw new Error(
+            errData?.message ||
+              `The assessment was created, but setting up its assignment details failed (${assignmentRes.status}). Please try again.`
+          );
+        }
       }
 
       setShowCreateModal(false);
@@ -159,26 +192,39 @@ export default function SubmissionsView({ sectionId }) {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600' }}>Max Score</label>
-              <input
-                type="number"
-                value={maxScore}
-                onChange={(e) => setMaxScore(e.target.value)}
-                required
-                style={{ padding: '6px', width: '90px', fontSize: '0.85rem' }}
-              />
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600' }}>Due Date</label>
+              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600' }}>
+                {type === 'Assignment' ? 'Deadline' : 'Scheduled Date'}
+              </label>
               <input
                 type="datetime-local"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
+                required
                 style={{ padding: '6px', fontSize: '0.85rem' }}
               />
             </div>
           </div>
+
+          {type === 'Assignment' && (
+            <div style={{ display: 'flex', gap: '16px', marginBottom: '12px' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem' }}>
+                <input
+                  type="checkbox"
+                  checked={allowLateSubmission}
+                  onChange={(e) => setAllowLateSubmission(e.target.checked)}
+                />
+                Allow late submission
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem' }}>
+                <input
+                  type="checkbox"
+                  checked={allowResubmission}
+                  onChange={(e) => setAllowResubmission(e.target.checked)}
+                />
+                Allow resubmission
+              </label>
+            </div>
+          )}
 
           <button
             type="submit"

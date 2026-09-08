@@ -16,8 +16,13 @@ export default function GradebookViewC({ courseData }) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
-  // Final Grades Submission State
+  // Final Grade Submission State
+  const [showFinalGradeModal, setShowFinalGradeModal] = useState(false);
+  const [finalGradeEnrollmentId, setFinalGradeEnrollmentId] = useState('');
+  const [finalGradeReference, setFinalGradeReference] = useState(null);
+  const [letterGrade, setLetterGrade] = useState('');
   const [submittingFinal, setSubmittingFinal] = useState(false);
+  const [finalGradeError, setFinalGradeError] = useState('');
   const [finalSuccessMsg, setFinalSuccessMsg] = useState('');
 
   const sectionId = courseData?.sectionId || courseData?.id;
@@ -103,28 +108,54 @@ export default function GradebookViewC({ courseData }) {
     }
   };
 
-  const handleSubmitFinalGrades = async () => {
-    const confirmed = window.confirm(
-      'Are you sure you want to submit final grades? This action will finalize student marks for this section.'
-    );
-    if (!confirmed) return;
+  // There is no "finalize the whole section" endpoint - final grades are recorded
+  // one enrollment at a time (POST /api/enrollments/{id}/section-grade), which is
+  // also what marks that enrollment Complete and feeds GPA/transcript. Selecting a
+  // student loads their weighted score as a reference, not something the backend
+  // converts to a letter grade automatically.
+  const handleSelectFinalGradeStudent = async (enrollmentId) => {
+    setFinalGradeEnrollmentId(enrollmentId);
+    setFinalGradeReference(null);
+    setFinalGradeError('');
+    if (!enrollmentId) return;
+
+    try {
+      const res = await apiFetch(`/api/enrollments/${enrollmentId}/final-reference`);
+      if (res.ok) {
+        setFinalGradeReference(await res.json());
+      }
+    } catch {
+      // Reference score is only a hint for the instructor - not required to submit.
+    }
+  };
+
+  const handleSubmitFinalGrade = async (e) => {
+    e.preventDefault();
+    if (!finalGradeEnrollmentId || !letterGrade.trim()) return;
 
     setSubmittingFinal(true);
+    setFinalGradeError('');
     setFinalSuccessMsg('');
 
     try {
-      const res = await apiFetch(`/api/sections/${sectionId}/grades/submit-final`, {
+      const res = await apiFetch(`/api/enrollments/${finalGradeEnrollmentId}/section-grade`, {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ letterGrade: letterGrade.trim() }),
       });
 
       if (!res.ok) {
         const errData = await res.json().catch(() => null);
-        throw new Error(errData?.message || `Failed to submit final grades (${res.status})`);
+        throw new Error(errData?.message || `Failed to submit final grade (${res.status})`);
       }
 
-      setFinalSuccessMsg('Final grades successfully submitted!');
+      setFinalSuccessMsg('Final grade submitted successfully!');
+      setShowFinalGradeModal(false);
+      setFinalGradeEnrollmentId('');
+      setFinalGradeReference(null);
+      setLetterGrade('');
     } catch (err) {
-      alert(err.message || 'Could not submit final grades.');
+      setFinalGradeError(err.message || 'Failed to submit final grade.');
     } finally {
       setSubmittingFinal(false);
     }
@@ -155,11 +186,13 @@ export default function GradebookViewC({ courseData }) {
 
           <button
             className="btn-primary"
-            onClick={handleSubmitFinalGrades}
-            disabled={submittingFinal}
+            onClick={() => {
+              setShowFinalGradeModal(!showFinalGradeModal);
+              setFinalGradeError('');
+            }}
             style={{ padding: '8px 14px', fontSize: '0.8rem', cursor: 'pointer', border: 'none', background: '#28a745' }}
           >
-            {submittingFinal ? 'Submitting...' : 'Submit Final Grades'}
+            {showFinalGradeModal ? 'Cancel' : 'Set Final Grade'}
           </button>
         </div>
       </div>
@@ -168,6 +201,64 @@ export default function GradebookViewC({ courseData }) {
         <div style={{ padding: '10px', background: '#d4edda', color: '#155724', borderRadius: '4px', marginBottom: '16px', fontSize: '0.85rem' }}>
           {finalSuccessMsg}
         </div>
+      )}
+
+      {showFinalGradeModal && (
+        <form onSubmit={handleSubmitFinalGrade} style={{ background: '#f9f9f9', padding: '16px', borderRadius: '6px', marginBottom: '20px', border: '1px solid #e0e0e0' }}>
+          <h4 style={{ margin: '0 0 12px 0' }}>Set Final Grade</h4>
+          <p style={{ margin: '0 0 12px 0', fontSize: '0.8rem', color: '#666' }}>
+            This records the student's final letter grade for the course, marks their enrollment complete, and updates their GPA.
+          </p>
+
+          {finalGradeError && <p style={{ color: 'red', fontSize: '0.85rem', marginBottom: '10px' }}>{finalGradeError}</p>}
+
+          <div style={{ display: 'flex', gap: '12px', marginBottom: '12px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', marginBottom: '4px' }}>Select Student</label>
+              <select
+                value={finalGradeEnrollmentId}
+                onChange={(e) => handleSelectFinalGradeStudent(e.target.value)}
+                style={{ padding: '6px', fontSize: '0.85rem' }}
+                required
+              >
+                <option value="">-- Choose Student --</option>
+                {enrollments.map((enr) => (
+                  <option key={enr.id || enr.enrollmentId} value={enr.id || enr.enrollmentId}>
+                    {enr.studentName || enr.fullName || `Student ID: ${enr.studentId || enr.id}`}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', marginBottom: '4px' }}>Letter Grade</label>
+              <input
+                type="text"
+                value={letterGrade}
+                onChange={(e) => setLetterGrade(e.target.value)}
+                placeholder="e.g. AA, BB, FF"
+                style={{ padding: '6px', width: '100px', fontSize: '0.85rem' }}
+                required
+              />
+            </div>
+
+            {finalGradeReference && (
+              <p style={{ fontSize: '0.8rem', color: '#666', margin: 0 }}>
+                Reference: {finalGradeReference.weightedScore.toFixed(1)} weighted score
+                ({finalGradeReference.assessmentsGraded}/{finalGradeReference.assessmentsTotal} assessments graded) — for your own reference only, not converted automatically.
+              </p>
+            )}
+          </div>
+
+          <button
+            type="submit"
+            disabled={submittingFinal}
+            className="btn-primary"
+            style={{ padding: '8px 16px', fontSize: '0.85rem', border: 'none', cursor: 'pointer', background: '#28a745', color: '#fff', borderRadius: '4px' }}
+          >
+            {submittingFinal ? 'Submitting...' : 'Submit Final Grade'}
+          </button>
+        </form>
       )}
 
       {showGradeModal && (
