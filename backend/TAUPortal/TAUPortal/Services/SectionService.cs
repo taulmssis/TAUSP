@@ -24,6 +24,10 @@ namespace TAUPortal.Services
             _httpContextAccessor = httpContextAccessor;
         }
 
+        // CHANGED: maps Meetings onto the DTO too, ordered so the admin UI and
+        // any future consumer always sees a section's schedule in a stable,
+        // predictable order (Monday before Tuesday, earlier times first
+        // within the same day) rather than raw insertion order.
         private static SectionDto ToDto(Section s) => new(
             s.ID,
             s.SectionCode,
@@ -38,14 +42,50 @@ namespace TAUPortal.Services
                 st.Person.FirstName,
                 st.Person.LastName,
                 st.Role.ToString()
-            )).ToList());
+            )).ToList(),
+            s.Meetings
+                .OrderBy(m => m.DayOfWeek)
+                .ThenBy(m => m.StartTime)
+                .Select(m => new SectionMeetingDto(m.DayOfWeek, m.StartTime, m.EndTime))
+                .ToList());
 
+        // CHANGED: added .Include(s => s.Meetings) so ToDto above can always
+        // populate the new Meetings field, on every method that uses this
+        // base query (list, by-course, by-id, create/update's re-fetch, etc).
         private IQueryable<Section> BaseQuery() =>
             _context.Sections
                 .Include(s => s.Course)
                 .Include(s => s.Semester)
                 .Include(s => s.Enrollments)
-                .Include(s => s.Staff).ThenInclude(st => st.Person);
+                .Include(s => s.Staff).ThenInclude(st => st.Person)
+                .Include(s => s.Meetings);
+
+        // NEW: shared validation for a proposed list of weekly meeting times,
+        // used by both CreateSectionAsync and UpdateSectionAsync so the rule
+        // (every meeting's EndTime must be after its StartTime, and a section
+        // can't list the same day/time range twice) is enforced identically
+        // in both places instead of drifting apart.
+        private static string? ValidateMeetings(IReadOnlyList<SectionMeetingDto> meetings)
+        {
+            foreach (var m in meetings)
+            {
+                if (m.EndTime <= m.StartTime)
+                    return $"Meeting end time must be after start time ({m.DayOfWeek} {m.StartTime:HH\\:mm}-{m.EndTime:HH\\:mm}).";
+            }
+
+            for (int i = 0; i < meetings.Count; i++)
+            {
+                var a = meetings[i];
+                for (int j = i + 1; j < meetings.Count; j++)
+                {
+                    var b = meetings[j];
+                    if (a.DayOfWeek == b.DayOfWeek && a.StartTime < b.EndTime && b.StartTime < a.EndTime)
+                        return $"This section lists two overlapping meeting times on {a.DayOfWeek}.";
+                }
+            }
+
+            return null;
+        }
 
         public async Task<List<SectionDto>> GetSectionsAsync(CancellationToken cancellationToken = default)
             => await BaseQuery().Select(s => ToDto(s)).ToListAsync(cancellationToken);
@@ -114,6 +154,12 @@ namespace TAUPortal.Services
                     return Fail(ErrorType.Validation, $"Person(s) assigned as Instructor are not registered instructors: {string.Join(", ", notInstructors)}");
             }
 
+            // CHANGED: validate the proposed meeting times before touching the database.
+            var meetings = request.Meetings ?? new List<SectionMeetingDto>();
+            var meetingError = ValidateMeetings(meetings);
+            if (meetingError != null)
+                return Fail(ErrorType.Validation, meetingError);
+
             var section = new Section
             {
                 SectionCode = request.SectionCode,
@@ -124,6 +170,13 @@ namespace TAUPortal.Services
                 {
                     PersonID = s.PersonID,
                     Role = Enum.Parse<SectionRole>(s.Role)
+                }).ToList(),
+                // CHANGED: added - persists the meeting times supplied at creation.
+                Meetings = meetings.Select(m => new SectionMeeting
+                {
+                    DayOfWeek = m.DayOfWeek,
+                    StartTime = m.StartTime,
+                    EndTime = m.EndTime
                 }).ToList()
             };
 
@@ -162,8 +215,29 @@ namespace TAUPortal.Services
             if (duplicate)
                 return Fail(ErrorType.Conflict, "This section code already exists for this course and semester.");
 
+            // CHANGED: validate the proposed meeting times before changing anything.
+            var meetingError = ValidateMeetings(request.Meetings);
+            if (meetingError != null)
+                return Fail(ErrorType.Validation, meetingError);
+
             section.SectionCode = request.SectionCode;
             section.Capacity = request.Capacity;
+
+            // CHANGED: full replace - remove every existing meeting row for this
+            // section and insert the ones the admin submitted. Simpler and safer
+            // than diffing old vs. new rows, and the admin UI always submits the
+            // section's complete, edited meeting list (never a partial patch).
+            _context.SectionMeetings.RemoveRange(section.Meetings);
+            foreach (var m in request.Meetings)
+            {
+                _context.SectionMeetings.Add(new SectionMeeting
+                {
+                    SectionID = sectionId,
+                    DayOfWeek = m.DayOfWeek,
+                    StartTime = m.StartTime,
+                    EndTime = m.EndTime
+                });
+            }
 
             try
             {
@@ -185,7 +259,11 @@ namespace TAUPortal.Services
                 _httpContextAccessor.GetIpAddress(),
                 cancellationToken);
 
-            return new ServiceResult<SectionDto> { Success = true, Data = ToDto(section) };
+            // CHANGED: re-fetch instead of returning ToDto(section) directly - `section`
+            // was loaded via BaseQuery() before the RemoveRange/Add above, so its
+            // in-memory Meetings collection would still reflect the old rows.
+            var updated = await BaseQuery().FirstAsync(s => s.ID == sectionId, cancellationToken);
+            return new ServiceResult<SectionDto> { Success = true, Data = ToDto(updated) };
         }
 
         public async Task<ServiceResult<SectionDto>> AddStaffAsync(int sectionId, SectionAddStaffDto request, CancellationToken cancellationToken = default)

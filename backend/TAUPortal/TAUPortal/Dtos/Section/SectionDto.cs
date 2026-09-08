@@ -9,6 +9,7 @@
         string SemesterName,
         int Capacity,
         int EnrolledCount,
-        List<SectionStaffDto> Staff
+        List<SectionStaffDto> Staff,
+        List<SectionMeetingDto> Meetings
     );
 }

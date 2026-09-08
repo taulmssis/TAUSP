@@ -82,6 +82,40 @@ namespace TAUPortal.Services
             return instructor == null ? null : $"{instructor.Person.FirstName} {instructor.Person.LastName}";
         }
 
+        // NEW: true when any weekly meeting of `candidateMeetings` overlaps (same
+        // DayOfWeek, overlapping time range) with any meeting of any section in
+        // `enrolledSections`. Returns the conflicting course's code, or null if
+        // there's no conflict. Used two ways: as a soft, explanatory reason in
+        // GetAvailableSectionsForSelfAsync (so a clashing section already shows as
+        // ineligible before the student tries it), and as a hard block in
+        // CreateEnrollmentForSelfAsync (the eligibility list is only ever a UI
+        // hint - a student calling POST /api/enrollments directly must be stopped
+        // here too, not just steered away by the available-sections list).
+        private static string? FindScheduleConflict(
+            IEnumerable<SectionMeeting> candidateMeetings,
+            IEnumerable<Section> enrolledSections)
+        {
+            var candidates = candidateMeetings.ToList();
+
+            foreach (var enrolledSection in enrolledSections)
+            {
+                foreach (var existing in enrolledSection.Meetings)
+                {
+                    foreach (var candidate in candidates)
+                    {
+                        if (candidate.DayOfWeek != existing.DayOfWeek)
+                            continue;
+
+                        bool overlaps = candidate.StartTime < existing.EndTime && existing.StartTime < candidate.EndTime;
+                        if (overlaps)
+                            return enrolledSection.Course.CourseCode;
+                    }
+                }
+            }
+
+            return null;
+        }
+
         public async Task<ServiceResult<List<EnrollmentDto>>> GetEnrollmentsAsync(
             int page,
             int pageSize,
@@ -279,11 +313,16 @@ namespace TAUPortal.Services
 
             // Same "current semester load" CreateEnrollmentForSelfAsync computes, plus which
             // sections the student is already enrolled in this semester.
+            // CHANGED: added .Include(e => e.Section).ThenInclude(s => s.Meetings) so
+            // FindScheduleConflict (below) has something to compare candidate sections
+            // against - this was the only place activeEnrollments' sections didn't
+            // already carry their meeting times.
             var activeEnrollments = await _context.Enrollments
                 .Where(e => e.StudentID == student.ID
                     && e.Status == EnrollmentStatus.Enrolled
                     && e.Section.SemesterID == semesterId)
                 .Include(e => e.Section).ThenInclude(s => s.Course)
+                .Include(e => e.Section).ThenInclude(s => s.Meetings)
                 .ToListAsync(cancellationToken);
 
             var currentLoad = activeEnrollments.Sum(e => e.Section.Course.TAUCredits);
@@ -327,8 +366,19 @@ namespace TAUPortal.Services
                     var requiredCourseIds = section.Course.Prerequisites.Select(cp => cp.PreCourseID).ToList();
                     var missingPrereqs = requiredCourseIds.Except(completedCourseIds).ToList();
 
+                    // NEW: a schedule clash with an already-enrolled section is a hard
+                    // incompatibility (unlike the credit-limit/retake checks below, which
+                    // are policy limits), so it's checked right after prerequisites and
+                    // before those - the section is not actually available to overlap
+                    // with the credit budget it might have "fit" into.
+                    var conflictCourseCode = FindScheduleConflict(
+                        section.Meetings,
+                        activeEnrollments.Select(e => e.Section));
+
                     if (missingPrereqs.Count > 0)
                         reason = "You have not completed all prerequisite courses.";
+                    else if (conflictCourseCode != null)
+                        reason = $"This section's schedule conflicts with {conflictCourseCode}, which you're already enrolled in.";
                     else if (currentLoad + section.Course.TAUCredits > maxCredits)
                         reason = $"Enrolling would exceed your {maxCredits}-credit limit for this semester.";
                     else if (previousAttempts > 0 && totalRetakes >= university.MaxRetakes)
@@ -380,9 +430,12 @@ namespace TAUPortal.Services
                     $"SELECT 1 FROM \"Students\" WHERE \"ID\" = {student.ID} FOR UPDATE",
                     cancellationToken);
 
+                // CHANGED: added .Include(s => s.Meetings) so the schedule-conflict
+                // check below has this section's meeting times to compare with.
                 var section = await _context.Sections
                 .Include(s => s.Course).ThenInclude(c => c.Prerequisites).ThenInclude(cp => cp.PreCourse)
                 .Include(s => s.Enrollments)
+                .Include(s => s.Meetings)
                 .FirstOrDefaultAsync(s => s.ID == request.SectionID, cancellationToken);
 
                 if (section == null)
@@ -418,6 +471,29 @@ namespace TAUPortal.Services
                         await transaction.RollbackAsync(cancellationToken);
                         return Fail<EnrollmentDto>(ErrorType.Conflict, "You have not completed all prerequisite courses.");
                     }
+                }
+
+                // NEW: hard block on a schedule clash with a section the student is
+                // currently enrolled in this same semester. This is the actual
+                // enforcement - GetAvailableSectionsForSelfAsync's equivalent check
+                // is only a UI hint (marks the card ineligible before the student
+                // tries), so a request hitting this endpoint directly must be
+                // stopped here too.
+                var enrolledSectionsThisSemester = await _context.Enrollments
+                    .Where(e => e.StudentID == student.ID
+                        && e.Status == EnrollmentStatus.Enrolled
+                        && e.Section.SemesterID == section.SemesterID)
+                    .Include(e => e.Section).ThenInclude(s => s.Meetings)
+                    .Include(e => e.Section).ThenInclude(s => s.Course)
+                    .Select(e => e.Section)
+                    .ToListAsync(cancellationToken);
+
+                var conflictCourseCode = FindScheduleConflict(section.Meetings, enrolledSectionsThisSemester);
+                if (conflictCourseCode != null)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return Fail<EnrollmentDto>(ErrorType.Conflict,
+                        $"This section's schedule conflicts with {conflictCourseCode}, which you're already enrolled in.");
                 }
 
                 int previousAttempts = await _context.Enrollments

@@ -2,56 +2,99 @@ import React, { useState, useEffect } from 'react';
 import { apiFetch } from '../utils/api';
 
 const ROLES = ['Instructor', 'TeachingAssistant'];
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-function PersonSearchSelect({ people, value, onChange, role, width = '220px' }) {
-    const [query, setQuery] = useState('');
-    const [open, setOpen] = useState(false);
-
-    const selectedPerson = people.find((p) => String(p.personId) === String(value));
-    const placeholder = `Select ${role === 'Instructor' ? 'instructor' : 'student'}...`;
-
-    const sortedPeople = [...people].sort((a, b) => {
-        const lastCompare = a.lastName.localeCompare(b.lastName);
-        if (lastCompare !== 0) return lastCompare;
-        return a.firstName.localeCompare(b.firstName);
-    });
-
-    const filtered = sortedPeople.filter((p) =>
-        `${p.firstName} ${p.lastName}`.toLowerCase().includes(query.toLowerCase())
-    );
-
+// One weekly meeting-time row: a day picker + two <input type="time">.
+// Shared by both the create form and the edit modal so day/time editing
+// behaves identically in both places.
+function MeetingRow({ meeting, onChange, onRemove }) {
     return (
-        <div style={{ position: 'relative', width }}>
-            <input
-                type="text"
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '8px' }}>
+            <select
                 className="db-input"
-                style={{ width: '100%', boxSizing: 'border-box' }}
-                placeholder={placeholder}
-                value={open ? query : (selectedPerson ? `${selectedPerson.firstName} ${selectedPerson.lastName}` : '')}
-                onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
-                onFocus={() => { setQuery(''); setOpen(true); }}
-                onBlur={() => setTimeout(() => setOpen(false), 150)}
+                value={meeting.dayOfWeek}
+                onChange={(e) => onChange({ ...meeting, dayOfWeek: e.target.value })}
+                style={{ width: '130px' }}
+            >
+                {DAYS.map((d) => <option key={d} value={d}>{d}</option>)}
+            </select>
+            <input
+                type="time"
+                className="db-input"
+                value={meeting.startTime}
+                onChange={(e) => onChange({ ...meeting, startTime: e.target.value })}
+                required
             />
-            {open && (
-                <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: '#fff', border: '1px solid #ced4da', borderRadius: '4px', maxHeight: '220px', overflowY: 'auto', zIndex: 20, boxShadow: '0 4px 10px rgba(0,0,0,0.1)' }}>
-                    {filtered.length === 0 && (
-                        <div style={{ padding: '8px 12px', color: '#6c757d', fontSize: '0.82rem' }}>No matches</div>
-                    )}
-                    {filtered.map((p) => (
-                        <div
-                            key={p.personId}
-                            style={{ padding: '8px 12px', cursor: 'pointer', fontSize: '0.85rem' }}
-                            onMouseDown={() => { onChange(String(p.personId)); setQuery(''); setOpen(false); }}
-                            onMouseEnter={(e) => { e.currentTarget.style.background = '#f1f3f5'; }}
-                            onMouseLeave={(e) => { e.currentTarget.style.background = '#fff'; }}
-                        >
-                            {p.firstName} {p.lastName}
-                        </div>
-                    ))}
-                </div>
-            )}
+            <span style={{ color: '#6c757d' }}>to</span>
+            <input
+                type="time"
+                className="db-input"
+                value={meeting.endTime}
+                onChange={(e) => onChange({ ...meeting, endTime: e.target.value })}
+                required
+            />
+            <button
+                type="button"
+                onClick={onRemove}
+                title="Remove this meeting time"
+                style={{ background: 'none', border: 'none', color: '#dc3545', cursor: 'pointer', fontWeight: 'bold', fontSize: '1rem' }}
+            >
+                ×
+            </button>
         </div>
     );
+}
+
+// A small "add meeting time" list used by both the create form and the edit
+// modal. `meetings` is an array of { dayOfWeek, startTime, endTime } using
+// the same "HH:mm" string shape <input type="time"> reads/writes natively -
+// the caller (handleAdd / handleEditSave) converts that to/from the API's
+// TimeOnly ("HH:mm:ss") shape at the network boundary.
+function MeetingsEditor({ meetings, setMeetings }) {
+    const addRow = () =>
+        setMeetings([...meetings, { dayOfWeek: 'Monday', startTime: '09:00', endTime: '09:50' }]);
+
+    const updateRow = (index, next) =>
+        setMeetings(meetings.map((m, i) => (i === index ? next : m)));
+
+    const removeRow = (index) =>
+        setMeetings(meetings.filter((_, i) => i !== index));
+
+    return (
+        <div>
+            <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '6px', color: '#495057' }}>
+                Meeting Hours
+            </label>
+            {meetings.length === 0 && (
+                <p style={{ fontSize: '0.8rem', color: '#6c757d', margin: '0 0 8px' }}>
+                    No meeting times set yet - the section won't show up on students' calendars until you add at least one.
+                </p>
+            )}
+            {meetings.map((m, i) => (
+                <MeetingRow
+                    key={i}
+                    meeting={m}
+                    onChange={(next) => updateRow(i, next)}
+                    onRemove={() => removeRow(i)}
+                />
+            ))}
+            <button
+                type="button"
+                className="db-btn"
+                onClick={addRow}
+                style={{ background: '#e9ecef', color: '#212529' }}
+            >
+                + Add meeting time
+            </button>
+        </div>
+    );
+}
+
+function formatMeetingsForDisplay(meetings) {
+    if (!meetings || meetings.length === 0) return <span style={{ color: '#adb5bd' }}>No hours set</span>;
+    return meetings
+        .map((m) => `${m.dayOfWeek.slice(0, 3)} ${m.startTime.slice(0, 5)}-${m.endTime.slice(0, 5)}`)
+        .join(', ');
 }
 
 export default function SectionManagementA() {
@@ -70,10 +113,18 @@ export default function SectionManagementA() {
     const [newCapacity, setNewCapacity] = useState('');
     const [newStaffPersonId, setNewStaffPersonId] = useState('');
     const [newStaffRole, setNewStaffRole] = useState(ROLES[0]);
+    const [newMeetings, setNewMeetings] = useState([]);
 
     const [addStaffFor, setAddStaffFor] = useState(null);
     const [staffPersonId, setStaffPersonId] = useState('');
     const [staffRole, setStaffRole] = useState(ROLES[0]);
+
+    // Edit modal state - prefilled from the section being edited.
+    const [editingSection, setEditingSection] = useState(null);
+    const [editSectionCode, setEditSectionCode] = useState('');
+    const [editCapacity, setEditCapacity] = useState('');
+    const [editMeetings, setEditMeetings] = useState([]);
+    const [savingEdit, setSavingEdit] = useState(false);
 
     async function loadAll() {
         try {
@@ -115,6 +166,22 @@ export default function SectionManagementA() {
         });
     }
 
+    // "09:00" (from <input type="time">) -> "09:00:00" (TimeOnly's JSON shape).
+    const toApiMeetings = (meetings) =>
+        meetings.map((m) => ({
+            dayOfWeek: m.dayOfWeek,
+            startTime: `${m.startTime}:00`,
+            endTime: `${m.endTime}:00`,
+        }));
+
+    // "09:00:00" (TimeOnly's JSON shape) -> "09:00" (what <input type="time"> wants).
+    const fromApiMeetings = (meetings) =>
+        (meetings || []).map((m) => ({
+            dayOfWeek: m.dayOfWeek,
+            startTime: m.startTime.slice(0, 5),
+            endTime: m.endTime.slice(0, 5),
+        }));
+
     const handleAdd = async (e) => {
         e.preventDefault();
         try {
@@ -127,14 +194,19 @@ export default function SectionManagementA() {
                     semesterID: Number(newSemesterId),
                     capacity: Number(newCapacity),
                     staff: [{ personID: Number(newStaffPersonId), role: newStaffRole }],
+                    meetings: toApiMeetings(newMeetings),
                 }),
             });
-            if (!res.ok) throw new Error(`Status: ${res.status}`);
+            if (!res.ok) {
+                const data = await res.json().catch(() => null);
+                throw new Error(data?.message || `Status: ${res.status}`);
+            }
             setNewSectionCode('');
             setNewCourseId('');
             setNewSemesterId('');
             setNewCapacity('');
             setNewStaffPersonId('');
+            setNewMeetings([]);
             setShowAdd(false);
             await loadAll();
         } catch (err) {
@@ -150,6 +222,42 @@ export default function SectionManagementA() {
             await loadAll();
         } catch (err) {
             alert(`Could not delete section: ${err.message}`);
+        }
+    };
+
+    // Opens the edit modal, prefilled from the section's current values
+    // (SectionDto now includes Meetings, so this is real saved data, not
+    // a blank form).
+    const openEdit = (section) => {
+        setEditingSection(section);
+        setEditSectionCode(section.sectionCode);
+        setEditCapacity(String(section.capacity));
+        setEditMeetings(fromApiMeetings(section.meetings));
+    };
+
+    const handleEditSave = async (e) => {
+        e.preventDefault();
+        setSavingEdit(true);
+        try {
+            const res = await apiFetch(`/api/sections/${editingSection.id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    sectionCode: editSectionCode.trim(),
+                    capacity: Number(editCapacity),
+                    meetings: toApiMeetings(editMeetings),
+                }),
+            });
+            if (!res.ok) {
+                const data = await res.json().catch(() => null);
+                throw new Error(data?.message || `Status: ${res.status}`);
+            }
+            setEditingSection(null);
+            await loadAll();
+        } catch (err) {
+            alert(`Could not save section: ${err.message}`);
+        } finally {
+            setSavingEdit(false);
         }
     };
 
@@ -205,29 +313,36 @@ export default function SectionManagementA() {
             </p>
 
             {showAdd && (
-                <form onSubmit={handleAdd} style={{ display: 'flex', gap: '10px', marginBottom: '16px', flexWrap: 'wrap' }}>
-                    <input type="text" placeholder="Section code" value={newSectionCode} onChange={(e) => setNewSectionCode(e.target.value)} className="db-input" required style={{ width: '120px' }} />
-                    <select value={newCourseId} onChange={(e) => setNewCourseId(e.target.value)} className="db-input" required>
-                        <option value="">Select course...</option>
-                        {courses.map((c) => (
-                            <option key={c.id} value={c.id}>{c.courseCode} — {c.courseName}</option>
-                        ))}
-                    </select>
-                    <select value={newSemesterId} onChange={(e) => setNewSemesterId(e.target.value)} className="db-input" required>
-                        <option value="">Select semester...</option>
-                        {semesters.map((s) => (
-                            <option key={s.id} value={s.id}>{s.name}</option>
-                        ))}
-                    </select>
-                    <input type="number" placeholder="Capacity" value={newCapacity} onChange={(e) => setNewCapacity(e.target.value)} className="db-input" required style={{ width: '100px' }} />
-                    <select
-                        value={newStaffRole}
-                        onChange={(e) => { setNewStaffRole(e.target.value); setNewStaffPersonId(''); }}
-                        className="db-input"
-                    >
-                        {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
-                    </select>
-                    <PersonSearchSelect people={getEligiblePeople(newStaffRole)} value={newStaffPersonId} onChange={setNewStaffPersonId} role={newStaffRole} />
+                <form onSubmit={handleAdd} style={{ background: '#fff', border: '1px solid #dee2e6', borderRadius: '6px', padding: '16px', marginBottom: '16px' }}>
+                    <div style={{ display: 'flex', gap: '10px', marginBottom: '14px', flexWrap: 'wrap' }}>
+                        <input type="text" placeholder="Section code" value={newSectionCode} onChange={(e) => setNewSectionCode(e.target.value)} className="db-input" required style={{ width: '120px' }} />
+                        <select value={newCourseId} onChange={(e) => setNewCourseId(e.target.value)} className="db-input" required>
+                            <option value="">Select course...</option>
+                            {courses.map((c) => (
+                                <option key={c.id} value={c.id}>{c.courseCode} — {c.courseName}</option>
+                            ))}
+                        </select>
+                        <select value={newSemesterId} onChange={(e) => setNewSemesterId(e.target.value)} className="db-input" required>
+                            <option value="">Select semester...</option>
+                            {semesters.map((s) => (
+                                <option key={s.id} value={s.id}>{s.name}</option>
+                            ))}
+                        </select>
+                        <input type="number" placeholder="Capacity" value={newCapacity} onChange={(e) => setNewCapacity(e.target.value)} className="db-input" required style={{ width: '100px' }} />
+                        <select
+                            value={newStaffRole}
+                            onChange={(e) => { setNewStaffRole(e.target.value); setNewStaffPersonId(''); }}
+                            className="db-input"
+                        >
+                            {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                        </select>
+                        <PersonSearchSelect people={getEligiblePeople(newStaffRole)} value={newStaffPersonId} onChange={setNewStaffPersonId} role={newStaffRole} />
+                    </div>
+
+                    <div style={{ borderTop: '1px solid #e9ecef', paddingTop: '12px', marginBottom: '14px' }}>
+                        <MeetingsEditor meetings={newMeetings} setMeetings={setNewMeetings} />
+                    </div>
+
                     <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }}>Save</button>
                 </form>
             )}
@@ -240,6 +355,7 @@ export default function SectionManagementA() {
                             <th>Section</th>
                             <th>Semester</th>
                             <th>Capacity</th>
+                            <th>Meeting Hours</th>
                             <th>Staff</th>
                             <th></th>
                         </tr>
@@ -251,6 +367,9 @@ export default function SectionManagementA() {
                                 <td>{s.sectionCode}</td>
                                 <td>{s.semesterName}</td>
                                 <td>{s.enrolledCount}/{s.capacity}</td>
+                                <td style={{ fontSize: '0.8rem', color: '#495057' }}>
+                                    {formatMeetingsForDisplay(s.meetings)}
+                                </td>
                                 <td>
                                     {s.staff.map((st) => (
                                         <span key={st.personId} className="staff-pill">
@@ -260,7 +379,10 @@ export default function SectionManagementA() {
                                     ))}
                                     <button className="db-btn" style={{ background: '#7b2cbf', color: '#fff' }} onClick={() => setAddStaffFor(s.id)}>+ Staff</button>
                                 </td>
-                                <td>
+                                <td style={{ whiteSpace: 'nowrap' }}>
+                                    <button className="db-btn" style={{ background: '#3b7ddd', color: '#fff', marginRight: '6px' }} onClick={() => openEdit(s)}>
+                                        Edit
+                                    </button>
                                     <button className="db-btn" style={{ background: '#d9534f', color: '#fff' }} onClick={() => handleDelete(s.id)}>
                                         Delete
                                     </button>
@@ -268,7 +390,7 @@ export default function SectionManagementA() {
                             </tr>
                         ))}
                         {sections.length === 0 && (
-                            <tr><td colSpan="6" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>No sections.</td></tr>
+                            <tr><td colSpan="7" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>No sections.</td></tr>
                         )}
                     </tbody>
                 </table>
@@ -294,6 +416,102 @@ export default function SectionManagementA() {
                             <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }}>Add</button>
                         </div>
                     </form>
+                </div>
+            )}
+
+            {editingSection && (
+                <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
+                    <form onSubmit={handleEditSave} style={{ background: '#fff', padding: '20px', borderRadius: '6px', width: '420px', maxHeight: '85vh', overflowY: 'auto' }}>
+                        <h3 style={{ marginTop: 0 }}>
+                            Edit Section — {editingSection.courseName}
+                        </h3>
+                        <div style={{ display: 'flex', gap: '10px', marginBottom: '14px' }}>
+                            <div style={{ flex: 1 }}>
+                                <label style={{ display: 'block', fontSize: '0.8rem', color: '#495057', marginBottom: '4px' }}>Section code</label>
+                                <input
+                                    type="text"
+                                    className="db-input"
+                                    value={editSectionCode}
+                                    onChange={(e) => setEditSectionCode(e.target.value)}
+                                    style={{ width: '100%', boxSizing: 'border-box' }}
+                                    required
+                                />
+                            </div>
+                            <div style={{ width: '120px' }}>
+                                <label style={{ display: 'block', fontSize: '0.8rem', color: '#495057', marginBottom: '4px' }}>Capacity</label>
+                                <input
+                                    type="number"
+                                    className="db-input"
+                                    value={editCapacity}
+                                    onChange={(e) => setEditCapacity(e.target.value)}
+                                    style={{ width: '100%', boxSizing: 'border-box' }}
+                                    required
+                                />
+                            </div>
+                        </div>
+
+                        <div style={{ borderTop: '1px solid #e9ecef', paddingTop: '12px', marginBottom: '16px' }}>
+                            <MeetingsEditor meetings={editMeetings} setMeetings={setEditMeetings} />
+                        </div>
+
+                        <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                            <button type="button" className="db-btn" onClick={() => setEditingSection(null)}>Cancel</button>
+                            <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }} disabled={savingEdit}>
+                                {savingEdit ? 'Saving...' : 'Save Changes'}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
+        </div>
+    );
+}
+
+function PersonSearchSelect({ people, value, onChange, role, width = '220px' }) {
+    const [query, setQuery] = useState('');
+    const [open, setOpen] = useState(false);
+
+    const selectedPerson = people.find((p) => String(p.personId) === String(value));
+    const placeholder = `Select ${role === 'Instructor' ? 'instructor' : 'student'}...`;
+
+    const sortedPeople = [...people].sort((a, b) => {
+        const lastCompare = a.lastName.localeCompare(b.lastName);
+        if (lastCompare !== 0) return lastCompare;
+        return a.firstName.localeCompare(b.firstName);
+    });
+
+    const filtered = sortedPeople.filter((p) =>
+        `${p.firstName} ${p.lastName}`.toLowerCase().includes(query.toLowerCase())
+    );
+
+    return (
+        <div style={{ position: 'relative', width }}>
+            <input
+                type="text"
+                className="db-input"
+                style={{ width: '100%', boxSizing: 'border-box' }}
+                placeholder={placeholder}
+                value={open ? query : (selectedPerson ? `${selectedPerson.firstName} ${selectedPerson.lastName}` : '')}
+                onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
+                onFocus={() => { setQuery(''); setOpen(true); }}
+                onBlur={() => setTimeout(() => setOpen(false), 150)}
+            />
+            {open && (
+                <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: '#fff', border: '1px solid #ced4da', borderRadius: '4px', maxHeight: '220px', overflowY: 'auto', zIndex: 20, boxShadow: '0 4px 10px rgba(0,0,0,0.1)' }}>
+                    {filtered.length === 0 && (
+                        <div style={{ padding: '8px 12px', color: '#6c757d', fontSize: '0.82rem' }}>No matches</div>
+                    )}
+                    {filtered.map((p) => (
+                        <div
+                            key={p.personId}
+                            style={{ padding: '8px 12px', cursor: 'pointer', fontSize: '0.85rem' }}
+                            onMouseDown={() => { onChange(String(p.personId)); setQuery(''); setOpen(false); }}
+                            onMouseEnter={(e) => { e.currentTarget.style.background = '#f1f3f5'; }}
+                            onMouseLeave={(e) => { e.currentTarget.style.background = '#fff'; }}
+                        >
+                            {p.firstName} {p.lastName}
+                        </div>
+                    ))}
                 </div>
             )}
         </div>

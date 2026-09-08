@@ -562,9 +562,6 @@
     position: relative;
     animation: reg-pop-in 0.18s ease;
 }
-
-/* Close button: a clearly visible ✕ inside a bright circle, sitting on
-   top of the colored banner - no longer an empty white dot. */
 .reg-modal-close {
     position: absolute;
     top: 12px;

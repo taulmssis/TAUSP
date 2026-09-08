@@ -9,5 +9,6 @@ namespace TAUPortal.Dtos.Section
 
         [Range(1, 500)]
         public int Capacity { get; set; }
+        public List<SectionMeetingDto> Meetings { get; set; } = new();
     }
 }
