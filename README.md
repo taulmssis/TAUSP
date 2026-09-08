@@ -18,13 +18,14 @@ An evidence-driven assessment of what is actually implemented, integrated, and u
 - Course materials — `MaterialsView.jsx`/`MaterialsViewC.jsx` were rewired to call `/api/sections/{id}/materials` directly (a different fix than recommended, but it works).
 - Submission delete — `SubmissionsController` now has `[HttpDelete("{enrollmentId}")]`.
 
-**New features shipped, but confirmed broken by live testing (not just code review):**
-- **Assessment creation** (`components/Courses/SubmissionsView.jsx`, `components/CoCourses/SubmissionsViewC.jsx`) sends `{sectionId, title, type, weight, maxScore, dueDate}` — but `AssessmentCreateDto` has no `maxScore`/`dueDate` fields and requires `scheduledStart`/`scheduledEnd` instead. Live test: the request returns `201`, but the due date is silently discarded and `scheduledStart`/`scheduledEnd` are stored as `0001-01-01`. For `type: "Assignment"`, nothing calls `POST /api/assignments` to create the paired `Assignment` row (`Assignment.ID` shares a PK with `Assessment.ID`) — confirmed live that the resulting "assignment" 404s on `GET /api/assignments/{id}`. A student can never open or submit to anything created this way.
-- **Final grades submission** (`components/Courses/GradebookView.jsx`, `components/CoCourses/GradebookViewC.jsx`) calls `POST /api/sections/{sectionId}/grades/submit-final` — **this route does not exist anywhere in the backend.** The real endpoint is `POST /api/enrollments/{enrollmentId}/section-grade` (`GradingController`, per-enrollment, not per-section). Confirmed live: `404` on every attempt. The feature does not work at all despite appearing in the UI.
+**Shipped broken, then fixed same-day (2026-09-08, in this session):**
+- **Assessment creation** (`components/Courses/SubmissionsView.jsx`, `components/CoCourses/SubmissionsViewC.jsx`) sent `{maxScore, dueDate}` — `AssessmentCreateDto` has neither field and requires `scheduledStart`/`scheduledEnd` instead. `maxScore` was removed entirely (confirmed it has no backend representation anywhere at all, not just here). For `type: "Assignment"`, the form now also creates the paired `Assignment` row via `POST /api/assignments` (new checkboxes for `allowLateSubmission`/`allowResubmission`), since `Assignment.ID` shares a PK with `Assessment.ID` and nothing worked without it.
+- **Final grade submission** (`components/Courses/GradebookView.jsx`, `components/CoCourses/GradebookViewC.jsx`) called `POST /api/sections/{sectionId}/grades/submit-final`, a route that never existed. There is no "finalize the whole section" endpoint — grading is strictly per-enrollment. Replaced the single button with a per-student form calling the real `POST /api/enrollments/{id}/section-grade`, with the enrollment's weighted reference score (`GET .../final-reference`) shown as a non-binding hint.
+- **Verified live end-to-end, not just re-read:** created an assessment + assignment through the fixed flow, confirmed a student could open it (previously 404), submitted a final letter grade, and confirmed the student's transcript correctly computed `cumulativeGPA` from it. The full authoring → submission → grading → GPA/transcript pipeline is now genuinely reachable through the UI for the first time.
 
 **Still not done:** Faculty management (`adminPages/FacultyManagementA.jsx`) remains fully mock — unchanged since the original audit.
 
-**Net effect on completion:** real progress on 4 items, but two flagship "critical missing" fixes (assessment authoring, final grades) were attempted and are currently non-functional rather than simply absent — worth fixing before anyone relies on them in a demo. See §4 and §14 below for the updated per-feature detail; the original body of this audit is otherwise left as written on 2026-09-05, with these deltas applied.
+**Net effect on completion:** all four originally-identified critical gaps from this delta are now resolved and independently verified. See §4 and §14 below for the updated per-feature detail; the original body of this audit is otherwise left as written on 2026-09-05, with these deltas applied.
 
 ---
 
@@ -324,9 +325,9 @@ Running requires per-developer user-secrets (`ConnectionStrings:DefaultConnectio
 
 | # | Missing | Why it matters | Class | Type | Effort |
 |---|---|---|---|---|---|
-| 1 | ~~Assessment authoring UI~~ **→ UI exists but is broken** (2026-09-08): `SubmissionsView.jsx`/`SubmissionsViewC.jsx` POST `{maxScore, dueDate}` to `/api/assessments`, but `AssessmentCreateDto` has neither field and requires `scheduledStart`/`scheduledEnd` instead — confirmed live: due date silently discarded, dates stored as `0001-01-01` | Every assessment created through the UI right now has a meaningless schedule and a lost due date | A | Frontend fix | Small |
-| 2 | ~~Final grade UI~~ **→ UI exists but is broken** (2026-09-08): `GradebookView.jsx`/`GradebookViewC.jsx` call `POST /api/sections/{id}/grades/submit-final`, a route that does not exist anywhere in the backend — confirmed live 404. The real endpoint is `POST /api/enrollments/{id}/section-grade` | Nothing can currently set `Enrollment.Status = Complete` or trigger GPA/transcript through the UI | A | Frontend fix | Small |
-| 3 | **Assignment authoring UI still missing** — no page POSTs `/api/assignments` | Any assessment created with `type: "Assignment"` is a phantom — confirmed live it 404s on `GET /api/assignments/{id}`, so students can never open or submit to it | A | Frontend + integration | Medium |
+| 1 | ~~Assessment authoring UI~~ **→ Fixed 2026-09-08** — `SubmissionsView.jsx`/`SubmissionsViewC.jsx` had POSTed `{maxScore, dueDate}`, fields `AssessmentCreateDto` doesn't have; now send `scheduledStart`/`scheduledEnd` — confirmed live | — | — | — | Done |
+| 2 | ~~Final grade UI~~ **→ Fixed 2026-09-08** — `GradebookView.jsx`/`GradebookViewC.jsx` had called the nonexistent `POST /api/sections/{id}/grades/submit-final`; now a per-student form calls the real `POST /api/enrollments/{id}/section-grade` — confirmed live, including a correctly computed downstream `cumulativeGPA` on the transcript | — | — | — | Done |
+| 3 | ~~Assignment authoring UI~~ **→ Fixed 2026-09-08** — the same form now also calls `POST /api/assignments` when `type === "Assignment"`, creating the paired record the backend requires — confirmed live: `GET /api/assignments/{id}` returns 200 (previously 404) | — | — | — | Done |
 | 4 | ~~Department head assignment~~ **→ Fixed 2026-09-08** — `DepartmentManagementA.jsx` now issues `PUT /api/departments/{id}` with `departmentHeadId` | — | — | — | Done |
 | 5 | ~~Case-sensitive import fix~~ **→ Fixed 2026-09-08** — `CourseDetailsC.jsx` now imports from `CoCourses` correctly | — | — | — | Done |
 | 6 | ~~Submission DELETE endpoint~~ **→ Fixed 2026-09-08** — `SubmissionsController` now has `[HttpDelete("{enrollmentId}")]` | — | — | — | Done |
@@ -334,7 +335,6 @@ Running requires per-developer user-secrets (`ConnectionStrings:DefaultConnectio
 | 8 | **Assignment material upload UI** | Instructors cannot distribute course files | B | Frontend + integration | Medium |
 | 9 | **Faculty management integration** — replace mock with `/api/faculties` | Admin screen silently discards everything entered — unchanged since 2026-09-05 | B | Frontend + integration | Small |
 | 10 | **Authorization integration tests** | Only guard against regressions in the project's most repeated bug class | C | Backend | Medium |
-| 11 | **Fix the two broken 2026-09-08 features (#1, #2 above)** before anyone relies on them | They currently fail silently or with a 404 despite being present in the UI — worse than absent, because they look finished | A | Frontend fix | Small |
 
 *Classification: A = required by existing architecture · B = strongly implied by the current product · C = likely required for a usable portal · D = optional enhancement*
 
