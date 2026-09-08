@@ -173,7 +173,9 @@ namespace TAUPortal.Services
                     e.Student.Person.Country,
                     e.Student.Person.City,
                     e.Student.Person.Address,
-                    e.Student.Person.Gender))
+                    e.Student.Person.Gender,
+                    e.Student.YearOfStudy,
+                    e.Student.IsGraduated))
                 .ToListAsync(cancellationToken);
 
             return new ServiceResult<List<StudentDetailsDto>>
@@ -322,6 +324,54 @@ namespace TAUPortal.Services
             {
                 Success = true,
                 Data = instructorDetails
+            };
+        }
+
+        // NEW: backs GET /api/instructors/{id}/sections - the admin Instructor
+        // Management page's row-click detail window ("courses this instructor
+        // teaches, with hours"). Keyed directly by Instructor.ID (this is an
+        // admin looking up *any* instructor, not "my own" data), and includes
+        // Meetings so the frontend can format hours exactly like
+        // SectionManagementA.jsx already does for the same SectionMeetingDto shape.
+        public async Task<ServiceResult<List<InstructorSectionDto>>> GetSectionsForInstructorAsync(
+            int instructorId,
+            CancellationToken cancellationToken = default)
+        {
+            var instructor = await _context.Instructors
+                .AsNoTracking()
+                .FirstOrDefaultAsync(i => i.ID == instructorId, cancellationToken);
+
+            if (instructor == null)
+            {
+                return Fail<List<InstructorSectionDto>>(ErrorType.NotFound, "Instructor not found.");
+            }
+
+            var sections = await _context.Sections
+                .AsNoTracking()
+                .Where(s => s.Staff.Any(ss =>
+                    ss.PersonID == instructor.PersonID &&
+                    ss.Role == SectionRole.Instructor))
+                .OrderBy(s => s.Semester.StartDate)
+                    .ThenBy(s => s.Course.CourseCode)
+                .Select(s => new InstructorSectionDto(
+                    s.ID,
+                    s.Course.CourseCode,
+                    s.Course.CourseName,
+                    s.SectionCode,
+                    s.Semester.Name,
+                    s.Capacity,
+                    s.Enrollments.Count(),
+                    s.Meetings
+                        .OrderBy(m => m.DayOfWeek)
+                        .ThenBy(m => m.StartTime)
+                        .Select(m => new SectionMeetingDto(m.DayOfWeek, m.StartTime, m.EndTime))
+                        .ToList()))
+                .ToListAsync(cancellationToken);
+
+            return new ServiceResult<List<InstructorSectionDto>>
+            {
+                Success = true,
+                Data = sections
             };
         }
 
@@ -478,7 +528,9 @@ namespace TAUPortal.Services
                     s.Person.Country,
                     s.Person.City,
                     s.Person.Address,
-                    s.Person.Gender))
+                    s.Person.Gender,
+                    s.YearOfStudy,
+                    s.IsGraduated))
                 .ToListAsync(cancellationToken);
 
             return new ServiceResult<List<StudentDetailsDto>>

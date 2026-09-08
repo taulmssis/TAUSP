@@ -746,6 +746,9 @@ namespace TAUPortal.Migrations
                     b.Property<int>("DepartmentID")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("IsGraduated")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("PersonID")
                         .HasColumnType("integer");
 
@@ -753,6 +756,9 @@ namespace TAUPortal.Migrations
                         .IsRequired()
                         .HasMaxLength(8)
                         .HasColumnType("character varying(8)");
+
+                    b.Property<int>("YearOfStudy")
+                        .HasColumnType("integer");
 
                     b.HasKey("ID");
 

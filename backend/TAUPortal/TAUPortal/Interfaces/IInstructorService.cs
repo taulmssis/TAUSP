@@ -43,7 +43,10 @@ namespace TAUPortal.Interfaces
             InstructorUpdateDto request,
             CancellationToken cancellationToken = default);
         Task<ServiceResult<InstructorDetailsDto>> DeleteInstructorAsync(
-            int instructorId, 
+            int instructorId,
+            CancellationToken cancellationToken = default);
+        Task<ServiceResult<List<InstructorSectionDto>>> GetSectionsForInstructorAsync(
+            int instructorId,
             CancellationToken cancellationToken = default);
     }
 }

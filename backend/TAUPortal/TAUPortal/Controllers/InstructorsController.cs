@@ -41,11 +41,17 @@ namespace TAUPortal.Controllers
             return Ok(result.Data);
         }
 
-        // NOTE: "me", "me/sections", "me/sections/{id}/students" and all
-        // "me/managed-department/..." actions used to live here. They duplicated
-        // InstructorMeController (api/instructors/me/...) one-for-one, so they were removed
-        // from this controller - it is now Admin-only instructor management, and
-        // InstructorMeController is the single home for "my own data" endpoints.
+        [Authorize(Roles = "Admin")]
+        [HttpGet("{id}/sections")]
+        public async Task<IActionResult> GetInstructorSections(int id, CancellationToken cancellationToken)
+        {
+            var result = await _instructorService.GetSectionsForInstructorAsync(id, cancellationToken);
+
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return Ok(result.Data);
+        }
 
         // POST: api/instructors/create
         [Authorize(Roles = "Admin")]

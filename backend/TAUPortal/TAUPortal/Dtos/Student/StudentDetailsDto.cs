@@ -2,9 +2,8 @@
 
 namespace TAUPortal.Dtos.Student
 {
-    public record StudentDetailsDto( 
+    public record StudentDetailsDto(
 
-        // DTO Model for Student 
         int Id,
         string StudentNumber,
         string FirstName,
@@ -22,6 +21,8 @@ namespace TAUPortal.Dtos.Student
         string? Country,
         string? City,
         string? Address,
-        Gender Gender
+        Gender Gender,
+        int YearOfStudy,
+        bool IsGraduated
         );
 }

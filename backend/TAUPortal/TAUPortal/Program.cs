@@ -102,6 +102,7 @@ builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, AuditingAut
 builder.Services.AddScoped<StudentNumberSequenceService>();
 builder.Services.AddScoped<IUniversityService, UniversityService>();
 builder.Services.AddScoped<IUniversityGpaPolicyService, UniversityGpaPolicyService>();
+builder.Services.AddScoped<IStudentPromotionService, StudentPromotionService>();
 
 builder.Services.AddCors(options =>
 {

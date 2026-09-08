@@ -1,8 +1,12 @@
-﻿namespace TAUPortal.Dtos.Student
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace TAUPortal.Dtos.Student
 {
     public record StudentUpdateDto(
         DateOnly? AdmissionDate,
         int? DepartmentID,
-        decimal? CurrentCGPA
+        decimal? CurrentCGPA,
+        [Range(1, 4)] int? YearOfStudy,
+        bool? IsGraduated
         );
 }

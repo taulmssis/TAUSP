@@ -40,7 +40,9 @@ namespace TAUPortal.Services
                 s.Person.Country,
                 s.Person.City,
                 s.Person.Address,
-                s.Person.Gender
+                s.Person.Gender,
+                s.YearOfStudy,
+                s.IsGraduated
             );
 
         private static readonly Func<Student, StudentDetailsDto> ToDto =
@@ -107,7 +109,7 @@ namespace TAUPortal.Services
         }
 
         public async Task<ServiceResult<StudentDetailsDto>> CreateStudentAsync(
-            
+
             StudentCreateDto request,
             CancellationToken cancellationToken = default)
         {
@@ -147,6 +149,7 @@ namespace TAUPortal.Services
                 AdmissionDate = request.AdmissionDate,
                 DepartmentID = request.DepartmentId,
                 CurrentCGPA = request.CurrentCGPA,
+                YearOfStudy = request.YearOfStudy,
                 Person = person,
                 Department = department
             };
@@ -204,6 +207,15 @@ namespace TAUPortal.Services
 
             if (request.CurrentCGPA.HasValue)
                 student.CurrentCGPA = request.CurrentCGPA.Value;
+
+            // CHANGED: added. Lets an admin manually correct/override the year
+            // StudentPromotionService set (or undo a wrong automatic graduation)
+            // from the Student Management edit form.
+            if (request.YearOfStudy.HasValue)
+                student.YearOfStudy = request.YearOfStudy.Value;
+
+            if (request.IsGraduated.HasValue)
+                student.IsGraduated = request.IsGraduated.Value;
 
             try
             {
@@ -267,3 +279,5 @@ namespace TAUPortal.Services
 
     }
 }
+
+

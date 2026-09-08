@@ -13,15 +13,20 @@ namespace TAUPortal.Services
         private readonly TAUPortalDbContext _context;
         private readonly IAuditLogService _auditLogService;
         private readonly IHttpContextAccessor _httpContextAccessor;
+        // NEW: runs the start-of-Fall-semester promotion rules the moment a
+        // Fall semester becomes active - see MaybePromoteForFallActivationAsync.
+        private readonly IStudentPromotionService _studentPromotionService;
 
         public SemesterService(
             TAUPortalDbContext context,
             IAuditLogService auditLogService,
-            IHttpContextAccessor httpContextAccessor)
+            IHttpContextAccessor httpContextAccessor,
+            IStudentPromotionService studentPromotionService)
         {
             _context = context;
             _auditLogService = auditLogService;
             _httpContextAccessor = httpContextAccessor;
+            _studentPromotionService = studentPromotionService;
         }
 
         private static SemesterDto ToDto(Semester s) =>
@@ -80,6 +85,14 @@ namespace TAUPortal.Services
                 _httpContextAccessor.GetIpAddress(),
                 cancellationToken);
 
+            // A brand-new semester created already-active and named "Fall ..."
+            // counts as that Fall semester starting - run promotion the same as
+            // activating an existing one.
+            if (semester.IsActive)
+            {
+                await MaybePromoteForFallActivationAsync(semester, cancellationToken);
+            }
+
             return new ServiceResult<SemesterDto> { Success = true, Data = ToDto(semester) };
         }
 
@@ -93,7 +106,13 @@ namespace TAUPortal.Services
             if (duplicateName)
                 return Fail(ErrorType.Conflict, "A semester with this name already exists.");
 
-            if (request.IsActive && !semester.IsActive)
+            // Captured before IsActive is overwritten below - this is the
+            // "rising edge" (was inactive, is becoming active) that both
+            // deactivates the previously-active semester and, further down,
+            // decides whether to run Fall promotion.
+            bool isActivating = request.IsActive && !semester.IsActive;
+
+            if (isActivating)
             {
                 var currentlyActive = await _context.Semesters
                     .FirstOrDefaultAsync(s => s.IsActive && s.ID != semesterId, cancellationToken);
@@ -128,6 +147,11 @@ namespace TAUPortal.Services
                 _httpContextAccessor.GetIpAddress(),
                 cancellationToken);
 
+            if (isActivating)
+            {
+                await MaybePromoteForFallActivationAsync(semester, cancellationToken);
+            }
+
             return new ServiceResult<SemesterDto> { Success = true, Data = ToDto(semester) };
         }
 
@@ -157,6 +181,37 @@ namespace TAUPortal.Services
                 cancellationToken);
 
             return new ServiceResult<SemesterDto> { Success = true, Data = dto };
+        }
+
+        // NEW: TAUSP's academic year runs on Fall-semester boundaries - the
+        // moment a semester whose Name contains "Fall" becomes the active one,
+        // every non-graduated student is promoted a year (held back instead if
+        // their last two consecutive semester GPAs were both below 1.8; marked
+        // graduated instead of promoted past year 4). See
+        // StudentPromotionService for the actual rule.
+        //
+        // Detecting "Fall" from the semester's free-text Name is a pragmatic
+        // choice matching how Semester is already modeled here (just
+        // Name/StartDate/EndDate/IsActive, no Season/Term enum) - it relies on
+        // whoever creates semesters naming Fall ones consistently (e.g.
+        // "Fall 2026"). If that's not reliable enough in practice, the fix is
+        // to add a proper Season field to Semester and switch this check to
+        // read that instead - ask and I'll do that version.
+        private async Task MaybePromoteForFallActivationAsync(Semester semester, CancellationToken cancellationToken)
+        {
+            if (!semester.Name.Contains("Fall", StringComparison.OrdinalIgnoreCase))
+                return;
+
+            var summary = await _studentPromotionService.PromoteStudentsAsync(cancellationToken);
+
+            await _auditLogService.LogAsync(
+                AuditEventType.StudentsPromotedForSemester,
+                _httpContextAccessor.GetUserId(),
+                $"Fall semester '{semester.Name}' (ID {semester.ID}) activated - " +
+                $"{summary.Promoted} promoted, {summary.HeldBack} held back (low CGPA), " +
+                $"{summary.Graduated} graduated, of {summary.TotalConsidered} non-graduated students considered.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
         }
 
         private static ServiceResult<SemesterDto> Fail(ErrorType errorType, string message)
