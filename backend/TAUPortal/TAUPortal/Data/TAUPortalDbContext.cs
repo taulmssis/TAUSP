@@ -383,8 +383,7 @@ namespace TAUPortal.Data
 
             modelBuilder.Entity<Student>()
                 .Property(s => s.StudentNumber)
-                .HasMaxLength(9)
-                .IsFixedLength();
+                .HasMaxLength(8);
 
             modelBuilder.Entity<Student>()
                 .HasIndex(s => s.StudentNumber)

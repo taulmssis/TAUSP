@@ -751,9 +751,8 @@ namespace TAUPortal.Migrations
 
                     b.Property<string>("StudentNumber")
                         .IsRequired()
-                        .HasMaxLength(9)
-                        .HasColumnType("character(9)")
-                        .IsFixedLength();
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
 
                     b.HasKey("ID");
 
