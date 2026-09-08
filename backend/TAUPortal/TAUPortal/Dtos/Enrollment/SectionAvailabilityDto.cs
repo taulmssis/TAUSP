@@ -8,6 +8,9 @@
         int Capacity,
         int EnrolledCount,
         bool IsEligible,
-        string? IneligibilityReason
+        string? IneligibilityReason,
+        decimal Credits,
+        string? Instructor,
+        string? Schedule
     );
 }

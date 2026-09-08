@@ -1,0 +1,755 @@
+.reg-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    height: 54px;
+    background: var(--topbar-bg);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 28px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.reg-topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.reg-topbar-logo {
+    height: 30px;
+    width: 30px;
+    object-fit: contain;
+    border-radius: 6px;
+    background: #fff;
+    padding: 2px;
+}
+
+.reg-topbar-word {
+    font-weight: 700;
+    font-size: 1rem;
+    letter-spacing: 0.01em;
+}
+
+.reg-topbar-tag {
+    font-size: 0.78rem;
+    color: rgba(255, 255, 255, 0.75);
+}
+
+/* ---------------- Page shell ----------------
+   Distance from the window edges + a centered, max-width column so
+   content doesn't stretch across the full viewport on wide screens. */
+.reg-page {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    max-width: 1180px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 28px 24px 48px;
+}
+
+/* ---------------- Accent color system ----------------
+   Same hue family as .banner-* course cards in index.css. The former
+   "gray" accent (a washed, muddy tone) is replaced with a clean cyan so
+   no card or modal reads as dull. */
+.reg-accent-purple {
+    --reg-accent: #8c83d6;
+    --reg-accent-2: #6a5fc4;
+    --reg-accent-soft: #f3f1fc;
+}
+
+.reg-accent-teal {
+    --reg-accent: #14c38e;
+    --reg-accent-2: #0c9169;
+    --reg-accent-soft: #e8faf3;
+}
+
+.reg-accent-blue {
+    --reg-accent: #6366f1;
+    --reg-accent-2: #4547d1;
+    --reg-accent-soft: #eef0ff;
+}
+
+.reg-accent-yellow {
+    --reg-accent: #f7a825;
+    --reg-accent-2: #d6860a;
+    --reg-accent-soft: #fef6e6;
+}
+
+.reg-accent-cyan {
+    --reg-accent: #22b6e6;
+    --reg-accent-2: #0284c7;
+    --reg-accent-soft: #e6f7fd;
+}
+
+.reg-accent-rose {
+    --reg-accent: #fb5273;
+    --reg-accent-2: #d92c4a;
+    --reg-accent-soft: #fef0f3;
+}
+
+.reg-accent-indigo {
+    --reg-accent: #7a6580;
+    --reg-accent-2: #493a4c;
+    --reg-accent-soft: #f6eff7;
+}
+
+/* ---------------- Header ---------------- */
+.reg-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    background: linear-gradient(135deg, var(--sidebar-bg), #ffffff 70%);
+    border: 1px solid var(--border-color);
+    border-left: 5px solid var(--topbar-bg);
+    border-radius: 12px;
+    padding: 18px 24px;
+    box-shadow: 0 2px 8px rgba(100, 80, 103, 0.08);
+}
+
+.reg-header-text {
+    flex: 1 1 260px;
+}
+
+/* Main titles: a neutral dark shade of the app's own brand color, never
+   the alert red - red is reserved for warnings/errors/Drop Course below. */
+.reg-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 6px;
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: #3c3140;
+    line-height: 1.2;
+}
+
+.reg-title-icon {
+    color: var(--topbar-bg);
+    flex-shrink: 0;
+}
+
+.reg-subtitle {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+.reg-credit-card {
+    position: relative;
+    display: flex;
+    align-items: baseline;
+    gap: 22px;
+    background: #fff;
+    padding: 14px 20px 16px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+.reg-credit-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 70px;
+}
+
+    .reg-credit-stat + .reg-credit-stat {
+        border-left: 1px solid var(--border-color);
+        padding-left: 22px;
+    }
+
+.reg-credit-label {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    line-height: 1;
+}
+
+.reg-credit-value {
+    font-size: 1.15rem;
+    color: #3c3140;
+    line-height: 1.3;
+}
+
+/* "Used" is informational, not a warning - keep it neutral dark, not red.
+   "Available" stays green (a positive/OK signal, not the reserved red). */
+.reg-credit-used .reg-credit-value {
+    color: #3c3140;
+}
+
+.reg-credit-remaining .reg-credit-value {
+    color: #0c9169;
+}
+
+.reg-credit-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 4px;
+    background: #eee;
+    border-radius: 0 0 10px 10px;
+    overflow: hidden;
+}
+
+.reg-credit-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #14c38e, #6366f1);
+    transition: width 0.3s ease;
+}
+
+/* ---------------- Alerts (the only place bright red is used, plus
+   Drop Course below) ---------------- */
+.reg-alert {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 0.88rem;
+}
+
+.reg-alert-error {
+    background: #fde8e8;
+    color: #ba122b;
+    border: 1px solid #f8b4b4;
+}
+
+.reg-alert-warning {
+    background: #fffbeb;
+    color: #b45309;
+    border: 1px solid #fde68a;
+}
+
+.reg-alert-success {
+    background: #def7ec;
+    color: #03543f;
+    border: 1px solid #84e1bc;
+}
+
+.reg-modal-alert {
+    margin-top: 14px;
+}
+
+/* ---------------- Section wrapper ---------------- */
+.reg-section {
+    border-radius: 12px;
+}
+
+.reg-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+    /* Section headers: bolder and larger than body text, no longer flat. */
+    .reg-section-head .block-title {
+        margin-bottom: 0;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-size: 1.12rem;
+        font-weight: 800;
+        color: #3c3140;
+    }
+
+.reg-section-icon {
+    color: var(--topbar-bg);
+    flex-shrink: 0;
+}
+
+/* Pill counter sits directly next to the header text, e.g.
+   "My Registered Courses  1" - not stranded on the far right. */
+.reg-count-pill {
+    background: var(--sidebar-bg);
+    color: var(--topbar-bg);
+    font-weight: 700;
+    font-size: 0.76rem;
+    border-radius: 999px;
+    padding: 2px 10px;
+    margin-left: 2px;
+}
+
+.reg-search-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.reg-search-icon {
+    position: absolute;
+    left: 14px;
+    color: var(--text-muted);
+    pointer-events: none;
+}
+
+.reg-search-input {
+    padding: 8px 14px 8px 34px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    font-size: 0.85rem;
+    min-width: 250px;
+    background: var(--card-bg);
+    transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+    .reg-search-input:focus {
+        outline: none;
+        border-color: var(--topbar-bg);
+        background: #fff;
+        box-shadow: 0 0 0 3px rgba(100, 80, 103, 0.12);
+    }
+
+/* ---------------- Empty state ---------------- */
+.reg-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 36px 20px;
+    border: 1.5px dashed var(--border-color);
+    border-radius: 10px;
+    background: var(--card-bg);
+    text-align: center;
+}
+
+.reg-empty-icon {
+    width: 52px;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--sidebar-bg);
+    color: var(--topbar-bg);
+    margin-bottom: 6px;
+}
+
+.reg-empty-title {
+    margin: 0;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--text-main);
+    max-width: 42ch;
+}
+
+.reg-empty-hint {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    max-width: 44ch;
+}
+
+.reg-refresh-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+    padding: 7px 16px;
+    border: 1px solid var(--topbar-bg);
+    color: var(--topbar-bg);
+    background: #fff;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.15s ease;
+}
+
+    .reg-refresh-btn:hover:not(:disabled) {
+        background: var(--topbar-bg);
+        color: #fff;
+    }
+
+    .reg-refresh-btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+/* ---------------- Card grid ---------------- */
+.reg-card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 16px;
+}
+
+.reg-card {
+    position: relative;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    overflow: hidden;
+    cursor: pointer;
+    font: inherit;
+    color: inherit;
+    padding: 0;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+    .reg-card:hover,
+    .reg-card:focus-visible {
+        transform: translateY(-3px);
+        box-shadow: 0 10px 22px rgba(0, 0, 0, 0.14);
+        outline: none;
+    }
+
+.reg-card-locked {
+    opacity: 0.85;
+}
+
+.reg-card-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 12px 14px;
+    background: linear-gradient(135deg, var(--reg-accent, #6366f1), var(--reg-accent-2, #4547d1));
+    color: #fff;
+}
+
+.reg-card-code {
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    background: rgba(255, 255, 255, 0.26);
+    border-radius: 999px;
+    padding: 4px 10px;
+}
+
+.reg-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px 14px 16px;
+    background: var(--reg-accent-soft, var(--card-bg));
+    flex: 1;
+}
+
+.reg-card-name {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text-main);
+    line-height: 1.32;
+}
+
+.reg-card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+}
+
+    .reg-card-meta span {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .reg-card-meta svg {
+        color: var(--reg-accent, var(--topbar-bg));
+    }
+
+.reg-status-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 2px solid rgba(255, 255, 255, 0.6);
+}
+
+    .reg-status-dot.reg-status-open {
+        background: #22c55e;
+    }
+
+    .reg-status-dot.reg-status-low {
+        background: #fbbf24;
+    }
+
+    .reg-status-dot.reg-status-full {
+        background: #ef4444;
+    }
+
+.reg-seat-pill {
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+}
+
+    .reg-seat-pill.reg-seat-open {
+        background: #dcfce7;
+        color: #15803d;
+    }
+
+    .reg-seat-pill.reg-seat-low {
+        background: #fef3c7;
+        color: #b45309;
+    }
+
+    .reg-seat-pill.reg-seat-full {
+        background: #fee2e2;
+        color: #b91c1c;
+    }
+
+.reg-ineligible-note {
+    font-size: 0.74rem;
+    color: #b45309;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    background: #fffbeb;
+    border-radius: 6px;
+    padding: 5px 8px;
+}
+
+.reg-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    border-radius: 999px;
+    padding: 3px 9px;
+    background: rgba(255, 255, 255, 0.92);
+    color: #15803d;
+}
+
+.reg-registered-card .reg-card-banner {
+    background: linear-gradient(135deg, #14c38e, #0c9169);
+}
+
+/* ---------------- Modal ---------------- */
+.reg-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 2000;
+    animation: reg-fade-in 0.15s ease;
+}
+
+.reg-modal-card {
+    background: #fff;
+    border-radius: 16px;
+    width: 100%;
+    max-width: 440px;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    position: relative;
+    animation: reg-pop-in 0.18s ease;
+}
+
+/* Close button: a clearly visible ✕ inside a bright circle, sitting on
+   top of the colored banner - no longer an empty white dot. */
+.reg-modal-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: #fff;
+    border: none;
+    border-radius: 50%;
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: var(--text-main);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    z-index: 2;
+    transition: transform 0.12s ease, background 0.12s ease;
+}
+
+    .reg-modal-close:hover {
+        background: #f3f3f3;
+        transform: scale(1.06);
+    }
+
+/* A cleaner, single-hue gradient (no muddy neutral tone) for the modal
+   header banner. */
+.reg-modal-banner {
+    background: linear-gradient(150deg, var(--reg-accent, var(--topbar-bg)), var(--reg-accent-2, var(--topbar-bg)));
+    color: #fff;
+    padding: 24px 46px 20px 22px;
+    border-radius: 16px 16px 0 0;
+}
+
+.reg-modal-code {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    background: rgba(255, 255, 255, 0.26);
+    padding: 3px 10px;
+    border-radius: 999px;
+    margin-bottom: 8px;
+}
+
+.reg-modal-title-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.reg-modal-title {
+    margin: 0;
+    font-size: 1.2rem;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+/* Status badge, shown exactly once, next to the title in the header. */
+.reg-modal-status {
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.reg-modal-body {
+    padding: 18px 22px 4px;
+}
+
+.reg-detail-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.reg-detail-block {
+    display: flex;
+    gap: 9px;
+    align-items: flex-start;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 10px 12px;
+}
+
+.reg-detail-block-span {
+    grid-column: 1 / -1;
+}
+
+.reg-detail-icon {
+    color: var(--reg-accent, var(--topbar-bg));
+    margin-top: 3px;
+    flex-shrink: 0;
+    display: inline-flex;
+}
+
+.reg-detail-label {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
+    margin-bottom: 2px;
+}
+
+.reg-detail-value {
+    font-weight: 600;
+    color: var(--text-main);
+    font-size: 0.9rem;
+    word-break: break-word;
+}
+
+/* Action row: same 22px horizontal padding as the detail grid above it
+   (reg-modal-body), so the Drop Course / Register button lines up with
+   the grid's edge instead of sitting in its own, differently-margined
+   strip. */
+.reg-modal-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 22px 24px;
+}
+
+/* When there's only one action (Drop Course) it goes flush to the right
+   edge of that same 22px-padded row, matching the grid boundary above. */
+.reg-modal-actions-end {
+    justify-content: flex-end;
+}
+
+@keyframes reg-fade-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes reg-pop-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.98);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* ---------------- Responsive ---------------- */
+@media (max-width: 640px) {
+    .reg-page {
+        padding: 20px 14px 40px;
+    }
+
+    .reg-topbar {
+        padding: 0 16px;
+    }
+
+    .reg-header {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .reg-credit-card {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .reg-card-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .reg-detail-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .reg-search-input {
+        min-width: 0;
+        width: 100%;
+    }
+
+    .reg-search-wrap {
+        width: 100%;
+    }
+}

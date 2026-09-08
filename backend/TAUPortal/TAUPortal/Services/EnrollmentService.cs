@@ -25,6 +25,21 @@ namespace TAUPortal.Services
             _httpContextAccessor = httpContextAccessor;
         }
 
+        // CHANGED: added CourseCode and Credits to the shared projection. Both are
+        // simple single-hop scalar reads off Section.Course (CourseCode, TAUCredits),
+        // so EF Core translates them into the same SQL join it already does for
+        // CourseName/SectionCode - no behavior change for any of the six call sites
+        // below, they just get two extra populated fields for free.
+        //
+        // Schedule and Instructor are NOT set here (left null via the DTO's
+        // defaults) because they come from one-to-many navigations (Meetings,
+        // Staff) that need in-memory formatting (DayOfWeek/TimeOnly text,
+        // picking the Instructor-role staff member) which isn't reliably
+        // translatable inside a single EF expression tree. They're filled in
+        // afterward, only in GetEnrollmentsByStudentAsync (see below) - the
+        // method behind the student's own "My Registered Courses" list - so
+        // the other five consumers of ProjectToDto (admin listing, gradebook,
+        // create/withdraw responses) are completely unaffected.
         private static readonly Expression<Func<Enrollment, EnrollmentDto>> ProjectToDto =
             e => new EnrollmentDto(
                 e.ID,
@@ -37,10 +52,35 @@ namespace TAUPortal.Services
                 e.Status.ToString(),
                 e.EnrollDate,
                 e.AttemptNo,
-                e.UpdatedAt
+                e.UpdatedAt,
+                e.Section.Course.CourseCode,
+                e.Section.Course.TAUCredits
             );
 
         private static readonly Func<Enrollment, EnrollmentDto> ToDto = ProjectToDto.Compile();
+
+        // NEW: shared formatting helpers used by GetAvailableSectionsForSelfAsync and
+        // GetEnrollmentsByStudentAsync so "Class Hours" and "Instructor" are built the
+        // same way in both places. Both operate on already-materialized (in-memory)
+        // collections, so ordinary TimeOnly/DayOfWeek formatting is safe here - this
+        // is plain C#, not an IQueryable being translated to SQL.
+        private static string? FormatSchedule(IEnumerable<SectionMeeting> meetings)
+        {
+            var text = string.Join(
+                ", ",
+                meetings
+                    .OrderBy(m => m.DayOfWeek)
+                    .ThenBy(m => m.StartTime)
+                    .Select(m => $"{m.DayOfWeek.ToString()[..3]} {m.StartTime:HH:mm}-{m.EndTime:HH:mm}"));
+
+            return text.Length == 0 ? null : text;
+        }
+
+        private static string? FormatInstructor(IEnumerable<SectionStaff> staff)
+        {
+            var instructor = staff.FirstOrDefault(st => st.Role == SectionRole.Instructor);
+            return instructor == null ? null : $"{instructor.Person.FirstName} {instructor.Person.LastName}";
+        }
 
         public async Task<ServiceResult<List<EnrollmentDto>>> GetEnrollmentsAsync(
             int page,
@@ -112,6 +152,37 @@ namespace TAUPortal.Services
                 .Select(ProjectToDto)
                 .ToListAsync(cancellationToken);
 
+            // CHANGED: this method backs GET /api/students/me/enrollment, which is what
+            // the redesigned Registration/Enrollment page's "My Registered Courses"
+            // cards and credit-limit stat read. Schedule/Instructor aren't in
+            // ProjectToDto (see comment above it), so fetch them here in one extra
+            // batched query keyed by the distinct SectionIDs already in the result,
+            // instead of once per row, and merge with `with` (records support
+            // non-destructive updates, so this doesn't touch the other fields).
+            if (enrollments.Count > 0)
+            {
+                var sectionIds = enrollments.Select(e => e.SectionID).Distinct().ToList();
+
+                var sections = await _context.Sections
+                    .AsNoTracking()
+                    .Where(s => sectionIds.Contains(s.ID))
+                    .Include(s => s.Meetings)
+                    .Include(s => s.Staff).ThenInclude(st => st.Person)
+                    .ToListAsync(cancellationToken);
+
+                var byId = sections.ToDictionary(s => s.ID);
+
+                enrollments = enrollments
+                    .Select(e => byId.TryGetValue(e.SectionID, out var section)
+                        ? e with
+                        {
+                            Schedule = FormatSchedule(section.Meetings),
+                            Instructor = FormatInstructor(section.Staff)
+                        }
+                        : e)
+                    .ToList();
+            }
+
             return new ServiceResult<List<EnrollmentDto>>
             {
                 Success = true,
@@ -163,11 +234,17 @@ namespace TAUPortal.Services
             if (student == null)
                 return Fail<List<SectionAvailabilityDto>>(ErrorType.Forbidden, "No student record is associated with this account.");
 
+            // CHANGED: added .Include(s => s.Meetings) and .Include(s => s.Staff)
+            // .ThenInclude(st => st.Person) so Schedule and Instructor can be built
+            // below for the section-detail modal on the redesigned Available
+            // Sections cards. Everything else about this query is unchanged.
             var sections = await _context.Sections
                 .Where(s => s.SemesterID == semesterId)
                 .Include(s => s.Course).ThenInclude(c => c.Prerequisites)
                 .Include(s => s.Course).ThenInclude(c => c.Department).ThenInclude(d => d.University)
                 .Include(s => s.Enrollments)
+                .Include(s => s.Meetings)
+                .Include(s => s.Staff).ThenInclude(st => st.Person)
                 .ToListAsync(cancellationToken);
 
             if (sections.Count == 0)
@@ -179,15 +256,15 @@ namespace TAUPortal.Services
                 };
             }
 
-            // Same "completed prerequisites" lookup CreateEnrollmentForSelfAsync uses, computed 
-            // once here instead of once per candidate section. 
+            // Same "completed prerequisites" lookup CreateEnrollmentForSelfAsync uses, computed
+            // once here instead of once per candidate section.
             var completedCourseIds = await _context.Enrollments
                 .Where(e => e.StudentID == student.ID && e.Status == EnrollmentStatus.Complete)
                 .Select(e => e.Section.CourseID)
                 .ToListAsync(cancellationToken);
 
-            // Same "how many times have I taken this course" lookup, keyed by course this time 
-            // since we're checking many candidate sections instead of one. 
+            // Same "how many times have I taken this course" lookup, keyed by course this time
+            // since we're checking many candidate sections instead of one.
             var attemptCountsByCourse = await _context.Enrollments
                 .Where(e => e.StudentID == student.ID)
                 .GroupBy(e => e.Section.CourseID)
@@ -200,8 +277,8 @@ namespace TAUPortal.Services
                         e.AttemptNo > 1,
                         cancellationToken);
 
-            // Same "current semester load" CreateEnrollmentForSelfAsync computes, plus which 
-            // sections the student is already enrolled in this semester. 
+            // Same "current semester load" CreateEnrollmentForSelfAsync computes, plus which
+            // sections the student is already enrolled in this semester.
             var activeEnrollments = await _context.Enrollments
                 .Where(e => e.StudentID == student.ID
                     && e.Status == EnrollmentStatus.Enrolled
@@ -213,7 +290,7 @@ namespace TAUPortal.Services
             var activeRetakesThisSemester = activeEnrollments.Count(e => e.AttemptNo > 1);
             var alreadyEnrolledSectionIds = activeEnrollments.Select(e => e.SectionID).ToHashSet();
 
-            // Same GPA-banded policy lookup, batched per distinct university instead of per section. 
+            // Same GPA-banded policy lookup, batched per distinct university instead of per section.
             var universityIds = sections.Select(s => s.Course.Department.University.ID).Distinct().ToList();
             var policies = await _context.UniversityGpaPolicies
                 .Where(p => universityIds.Contains(p.UniversityID))
@@ -269,7 +346,10 @@ namespace TAUPortal.Services
                     section.Capacity,
                     enrolledCount,
                     reason == null,
-                    reason
+                    reason,
+                    section.Course.TAUCredits,
+                    FormatInstructor(section.Staff),
+                    FormatSchedule(section.Meetings)
                 ));
             }
 
@@ -346,7 +426,7 @@ namespace TAUPortal.Services
                     e.Section.CourseID == section.CourseID,
                     cancellationToken);
 
-                // Total number of retakes this student has used across all courses and all semesters. 
+                // Total number of retakes this student has used across all courses and all semesters.
                 int totalRetakes = await _context.Enrollments
                     .CountAsync(e =>
                         e.StudentID == student.ID &&
@@ -382,7 +462,7 @@ namespace TAUPortal.Services
 
                 if (previousAttempts > 0)
                 {
-                    // MaxRetakes = lifetime limit across ALL courses and ALL semesters. 
+                    // MaxRetakes = lifetime limit across ALL courses and ALL semesters.
                     if (totalRetakes >= university.MaxRetakes)
                     {
                         await transaction.RollbackAsync(cancellationToken);
@@ -391,7 +471,7 @@ namespace TAUPortal.Services
                             $"You have reached the maximum of {university.MaxRetakes} lifetime retakes.");
                     }
 
-                    // MaxRetakesPerSemester = limit across ALL courses in this semester. 
+                    // MaxRetakesPerSemester = limit across ALL courses in this semester.
                     var activeRetakesThisSemester = await _context.Enrollments
                         .CountAsync(e =>
                         e.StudentID == student.ID

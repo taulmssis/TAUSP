@@ -11,6 +11,10 @@
         string Status,
         DateOnly EnrollDate,
         int AttemptNo,
-        DateTime UpdatedAt
+        DateTime UpdatedAt,
+        string? CourseCode = null,
+        decimal? Credits = null,
+        string? Schedule = null,
+        string? Instructor = null
     );
 }
