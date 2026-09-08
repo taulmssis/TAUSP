@@ -23,10 +23,11 @@ An evidence-driven assessment of what is actually implemented, integrated, and u
 - **Final grade submission** (`components/Courses/GradebookView.jsx`, `components/CoCourses/GradebookViewC.jsx`) called `POST /api/sections/{sectionId}/grades/submit-final`, a route that never existed. There is no "finalize the whole section" endpoint — grading is strictly per-enrollment. Replaced the single button with a per-student form calling the real `POST /api/enrollments/{id}/section-grade`, with the enrollment's weighted reference score (`GET .../final-reference`) shown as a non-binding hint.
 - **Verified live end-to-end, not just re-read:** created an assessment + assignment through the fixed flow, confirmed a student could open it (previously 404), submitted a final letter grade, and confirmed the student's transcript correctly computed `cumulativeGPA` from it. The full authoring → submission → grading → GPA/transcript pipeline is now genuinely reachable through the UI for the first time.
 - **Faculty management** (`adminPages/FacultyManagementA.jsx`) was 100% client-side mock, including a "dean" field with zero backend representation. Rewrote it against the real `/api/faculties` CRUD endpoints and dropped the fictional field. Verified live: create, rename, and delete all confirmed against a running backend and browser session.
+- **Assignment material upload UI** — the backend (`POST`/`DELETE /api/assignments/{id}/materials`, `GET .../file`) was complete and authorized but had no frontend caller anywhere. Added an upload/delete panel to `SubmissionsView.jsx`/`SubmissionsViewC.jsx` (instructor/coordinator side) and a materials list to `AssignmentDetailsPage.jsx` (student side, which already fetched this data but never rendered it). Verified live: uploaded a file as an instructor, confirmed it downloads from both the instructor's and a student's session, confirmed a student's upload attempt correctly 403s, confirmed delete via the API.
 
-**Still not done:** Assignment material upload UI (`/api/assignments/{id}/materials` has no caller) — the last item on the original Critical Missing list.
+**Every item on the original (2026-09-05) Critical Missing Functionality list is now resolved and independently verified live** — not just re-read from the code.
 
-**Net effect on completion:** all five originally-identified critical gaps from this delta are now resolved and independently verified. See §4 and §14 below for the updated per-feature detail; the original body of this audit is otherwise left as written on 2026-09-05, with these deltas applied.
+**Net effect on completion:** all six originally-identified critical gaps from this delta are now resolved. See §4 and §14 below for the updated per-feature detail; the original body of this audit is otherwise left as written on 2026-09-05, with these deltas applied.
 
 ---
 
@@ -73,11 +74,11 @@ Module weight in the project total: Auth 15, Enrollment 12, Courses/Sections 12,
 
 | Dimension | Score (09-05 → 09-08) | Basis |
 |---|---|---|
-| **Overall project completion** | 70% → **77%** | Weighted feature model above |
+| **Overall project completion** | 70% → **79%** | Weighted feature model above |
 | Backend completion | 85% → **87%** | Submission DELETE endpoint added; gaps are tests, deny-by-default authz |
-| Frontend completion | 60% → **71%** | Dept-head assignment, course materials, assessment/assignment authoring, final-grade submission, and faculty management are all genuinely wired and verified working end-to-end |
+| Frontend completion | 60% → **73%** | Dept-head assignment, course materials, assessment/assignment authoring, final-grade submission, faculty management, and assignment material upload are all genuinely wired and verified working end-to-end |
 | Database completion | 90% | Unchanged |
-| Integration completion | 55% → **64%** | Department sections/students, materials, submission-delete, assessment/assignment creation, final-grade → GPA/transcript, and faculty management are all newly working and verified live |
+| Integration completion | 55% → **67%** | Department sections/students, materials, submission-delete, assessment/assignment creation, final-grade → GPA/transcript, faculty management, and assignment materials are all newly working and verified live |
 | Security readiness | 80% | Unchanged |
 | Production readiness | 35% → **48%** | The cross-platform build breaker — the one confirmed reason the repo failed to build for some contributors — is fixed. Still no tests/CI. |
 
@@ -333,7 +334,7 @@ Running requires per-developer user-secrets (`ConnectionStrings:DefaultConnectio
 | 5 | ~~Case-sensitive import fix~~ **→ Fixed 2026-09-08** — `CourseDetailsC.jsx` now imports from `CoCourses` correctly | — | — | — | Done |
 | 6 | ~~Submission DELETE endpoint~~ **→ Fixed 2026-09-08** — `SubmissionsController` now has `[HttpDelete("{enrollmentId}")]` | — | — | — | Done |
 | 7 | ~~Course materials wiring~~ **→ Fixed 2026-09-08** (differently than recommended) — `MaterialsView`/`MaterialsViewC` now call `/api/sections/{id}/materials` directly; `components/CourseMaterials.jsx` remains orphaned dead code but is no longer load-bearing | — | — | — | Done |
-| 8 | **Assignment material upload UI** | Instructors cannot distribute course files | B | Frontend + integration | Medium |
+| 8 | ~~Assignment material upload UI~~ **→ Fixed 2026-09-08** — `SubmissionsView.jsx`/`SubmissionsViewC.jsx` now call `POST`/`DELETE /api/assignments/{id}/materials`; `AssignmentDetailsPage.jsx` now renders and downloads the `materials` list it already fetched but never displayed | — | — | — | Done |
 | 9 | ~~Faculty management integration~~ **→ Fixed 2026-09-08** — `FacultyManagementA.jsx` now calls the real `/api/faculties` CRUD endpoints; the fictional "dean" field (never existed on the backend model) was dropped | — | — | — | Done |
 | 10 | **Authorization integration tests** | Only guard against regressions in the project's most repeated bug class | C | Backend | Medium |
 
