@@ -16,7 +16,7 @@ function CourseCard({ title, code, dept, color, onClick }) {
   );
 }
 
-export default function DashboardPage({ setActivePage, setSelectedCourse }) {
+export default function DashboardPage({ setActivePage }) {
   const [courses, setCourses] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -70,7 +70,6 @@ export default function DashboardPage({ setActivePage, setSelectedCourse }) {
               <p className="muted-text">No courses found.</p>
             ) : (
               courses.map((course, index) => {
-                const sectionIdVal = course.sectionId || course.sectionID;
                 const courseNameVal = course.courseName || course.title;
                 const sectionCodeVal = course.sectionCode || course.code;
 
@@ -81,16 +80,8 @@ export default function DashboardPage({ setActivePage, setSelectedCourse }) {
                     code={sectionCodeVal}
                     color={index % 2 === 0 ? 'gray' : 'purple'}
                     onClick={() => {
-                      if (setSelectedCourse) {
-                        setSelectedCourse({
-                          enrollmentId: course.enrollmentId,
-                          sectionId: sectionIdVal,
-                          courseName: courseNameVal,
-                          sectionCode: sectionCodeVal,
-                        });
-                      }
                       if (setActivePage) {
-                        setActivePage('example1');
+                        setActivePage('course-detail', { enrollmentId: course.enrollmentId });
                       }
                     }}
                   />

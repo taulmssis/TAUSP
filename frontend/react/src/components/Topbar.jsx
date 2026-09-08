@@ -1,12 +1,18 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { logoutUser } from '../utils/auth';
 import { useAuth } from '../context/AuthContext';
+import { useAnnouncements } from '../utils/useAnnouncements';
+import { formatRelativeTime, isRecent } from '../utils/time';
 
 export default function Topbar({ setActivePage }) {
   const { currentUser: student, loading } = useAuth();
+  const { announcements } = useAnnouncements();
 
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+
+  const recentCount = announcements.filter((a) => isRecent(a.createdAt)).length;
+  const previewAnnouncements = announcements.slice(0, 3);
 
   const topbarRef = useRef(null);
 
@@ -76,7 +82,7 @@ export default function Topbar({ setActivePage }) {
             }}
           ></i>
 
-          <span className="notification-badge">2</span>
+          {recentCount > 0 && <span className="notification-badge">{recentCount}</span>}
 
           {isNotifOpen && (
             <div className="custom-dropdown-menu notification-menu">
@@ -87,51 +93,39 @@ export default function Topbar({ setActivePage }) {
 
               <div className="dropdown-divider" />
 
-              <a
-                className="notification-item"
-                href="#"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setIsNotifOpen(false);
-                  setActivePage('Notifications');
-                }}
-              >
-                <div className="notification-title">
-                  Assignment Deadline Extended
+              {previewAnnouncements.length === 0 ? (
+                <div className="notification-item" style={{ color: '#888' }}>
+                  No notifications yet.
                 </div>
+              ) : (
+                previewAnnouncements.map((item, i) => (
+                  <React.Fragment key={item.id}>
+                    <a
+                      className="notification-item"
+                      href="#"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setIsNotifOpen(false);
+                        setActivePage('Notifications');
+                      }}
+                    >
+                      <div className="notification-title">
+                        {item.title}
+                      </div>
 
-                <div className="notification-text">
-                  CNGB 111 Homework 2 deadline updated.
-                </div>
+                      <div className="notification-text">
+                        {item.content}
+                      </div>
 
-                <span className="notification-time">
-                  10m ago
-                </span>
-              </a>
+                      <span className="notification-time">
+                        {formatRelativeTime(item.createdAt)}
+                      </span>
+                    </a>
 
-              <div className="dropdown-divider" />
-
-              <a
-                className="notification-item"
-                href="#"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setIsNotifOpen(false);
-                  setActivePage('Notifications');
-                }}
-              >
-                <div className="notification-title">
-                  Exam Schedule Announced
-                </div>
-
-                <div className="notification-text">
-                  Midterm exam schedule for Fall 2026 is now available.
-                </div>
-
-                <span className="notification-time">
-                  2h ago
-                </span>
-              </a>
+                    {i < previewAnnouncements.length - 1 && <div className="dropdown-divider" />}
+                  </React.Fragment>
+                ))
+              )}
 
               <div className="dropdown-divider" />
 
