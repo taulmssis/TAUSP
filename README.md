@@ -27,7 +27,9 @@ An evidence-driven assessment of what is actually implemented, integrated, and u
 
 **Every item on the original (2026-09-05) Critical Missing Functionality list is now resolved and independently verified live** — not just re-read from the code.
 
-**Net effect on completion:** all six originally-identified critical gaps from this delta are now resolved. See §4 and §14 below for the updated per-feature detail; the original body of this audit is otherwise left as written on 2026-09-05, with these deltas applied.
+**Beyond the critical list — closed the same day (2026-09-08):** four backend controllers were fully built, authorized, and completely unreachable from the UI. Added matching admin pages: `SemesterManagementA.jsx`, `UniversityManagementA.jsx`, `GpaPolicyManagementA.jsx` (CRUD against `SemesterController`/`UniversitiesController`/`UniversityGpaPoliciesController`), and `AuditLogViewerA.jsx` (filterable, paginated, against `AuditController`). Also fixed a real navigation bug found along the way: `FacultyManagementA.jsx` (wired to the real API earlier the same day) had a route and a nav-switch case but no sidebar link at all — an admin could only reach it by typing the URL directly. Verified live: created/edited/deleted a semester, a university, and a GPA policy tied to that university, and confirmed the audit log correctly lists, filters, and paginates the real trail these actions generated. Caught and fixed a field-casing bug in the process — some backend DTOs serialize an all-caps `ID` suffix as `universityID`/`userID` (capital ID) rather than the `universityId`/`userId` most of the codebase uses, which the pages initially read wrong and would have silently shown as blank.
+
+**Net effect on completion:** all six originally-identified critical gaps are resolved, plus four previously-orphaned admin/reporting endpoints are now wired up. See §4, §14, and §15 below for the updated per-feature detail; the original body of this audit is otherwise left as written on 2026-09-05, with these deltas applied.
 
 ---
 
@@ -74,11 +76,11 @@ Module weight in the project total: Auth 15, Enrollment 12, Courses/Sections 12,
 
 | Dimension | Score (09-05 → 09-08) | Basis |
 |---|---|---|
-| **Overall project completion** | 70% → **79%** | Weighted feature model above |
+| **Overall project completion** | 70% → **81%** | Weighted feature model above |
 | Backend completion | 85% → **87%** | Submission DELETE endpoint added; gaps are tests, deny-by-default authz |
-| Frontend completion | 60% → **73%** | Dept-head assignment, course materials, assessment/assignment authoring, final-grade submission, faculty management, and assignment material upload are all genuinely wired and verified working end-to-end |
+| Frontend completion | 60% → **76%** | Dept-head assignment, course materials, assessment/assignment authoring, final-grade submission, faculty management, assignment material upload, and semester/university/GPA-policy/audit-log admin pages are all genuinely wired and verified working end-to-end |
 | Database completion | 90% | Unchanged |
-| Integration completion | 55% → **67%** | Department sections/students, materials, submission-delete, assessment/assignment creation, final-grade → GPA/transcript, faculty management, and assignment materials are all newly working and verified live |
+| Integration completion | 55% → **70%** | Every controller flagged as "orphaned — never called by any frontend file" in the original audit (except two low-priority reporting endpoints, see §12) is now wired up and verified live |
 | Security readiness | 80% | Unchanged |
 | Production readiness | 35% → **48%** | The cross-platform build breaker — the one confirmed reason the repo failed to build for some contributors — is fixed. Still no tests/CI. |
 
@@ -298,7 +300,7 @@ Deleting a material or submission row removes DB metadata but never deletes the 
 - **Orphaned but current:** `components/CourseMaterials.jsx` (real, integrated, imported nowhere), `pages/RegistrationPage.jsx` (unrouted).
 - **Superseded mock UI still wired in:** `components/Courses/MaterialsView.jsx` and `components/CoCourses/MaterialsViewC.jsx` are rendered by `CourseDetailsT.jsx`/`CourseDetailsC.jsx` in place of the real component.
 - **Likely-dead pages:** `pages/Example1Page.jsx`; `pages/NotificationPage.jsx` was deleted upstream while `NotificationsPage.jsx` remains — verify before removing.
-- **Orphaned endpoints** (exist, authorized, never called by any frontend file): all of `FacultiesController`, `UniveristyController`, `UniversityGpaPolicyController`, `AuditController`; assessment/assignment create-update-delete; `GradingController`'s `final-reference` and `section-grade`; `/students/me/enrollment/available`; `/instructors/me/department/courses` and `/department/instructors`; `CalendarController`'s parameterised route (the `/me` variant is used instead).
+- **Orphaned endpoints (as of 2026-09-05; most since fixed — see Update block above):** ~~all of `FacultiesController`, `UniveristyController`, `UniversityGpaPolicyController`, `AuditController`; assessment/assignment create-update-delete; `GradingController`'s `final-reference` and `section-grade`~~ **→ all fixed 2026-09-08**, each now has an admin page or is called from the fixed authoring/grading flows. Still orphaned: `/students/me/enrollment/available`; `/instructors/me/department/courses` and `/department/instructors`; `CalendarController`'s parameterised route (the `/me` variant is used instead).
 - **Stale branches** (`front+back_end`, `feature/registration-page`, `feature/Smthidk`) are 298–316 commits behind `main` and contain a competing `MaterialsController` registering identical routes — merging any of them would break routing.
 
 ---
@@ -348,8 +350,8 @@ Running requires per-developer user-secrets (`ConnectionStrings:DefaultConnectio
 - **Section meeting CRUD** — calendar reads meetings that can only be inserted by hand. *(Class B · Backend + frontend · Medium)*
 - **Course prerequisite CRUD** — enrollment eligibility depends on data with no management API. *(Class B · Backend + frontend · Medium)*
 - **Pagination** on students/users/courses/sections/instructors list endpoints. *(Class C · Backend + frontend · Medium)*
-- **Semester / university / GPA-policy admin UI.** *(Class B · Frontend · Medium)*
-- **Audit log viewer** for `AuditController`. *(Class C · Frontend · Small)*
+- ~~Semester / university / GPA-policy admin UI.~~ **→ Fixed 2026-09-08** — `SemesterManagementA.jsx`, `UniversityManagementA.jsx`, `GpaPolicyManagementA.jsx`.
+- ~~Audit log viewer~~ for `AuditController`. **→ Fixed 2026-09-08** — `AuditLogViewerA.jsx`, filterable and paginated.
 - **Forwarded-headers configuration** for correct client IPs behind a proxy. *(Class C · Backend · Small)*
 - **Stale `GPARecord` cleanup** in `TranscriptService.RecomputeGpaAsync`. *(Class A · Backend · Small)*
 - **Decide `RegistrationPage.jsx`'s fate** — wire it up or delete it. *(Class D · Frontend · Small)*
