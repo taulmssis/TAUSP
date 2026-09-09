@@ -8,6 +8,7 @@
         string? UniversityEmail,  
         string? Phone,
         DateOnly BirthDate,
-        string DepartmentName
+        string DepartmentName,
+        int DepartmentID
     );
 }

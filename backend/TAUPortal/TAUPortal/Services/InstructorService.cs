@@ -31,7 +31,8 @@ namespace TAUPortal.Services
                 i.Person.User != null ? i.Person.User.UniversityEmail : null,
                 i.Person.Phone,
                 i.Person.BirthDate,
-                i.Department.DepartmentName
+                i.Department.DepartmentName,
+                i.DepartmentID
             );
 
         private static readonly Func<Instructor, InstructorDetailsDto> ToDto = ProjectToDto.Compile();
@@ -239,7 +240,8 @@ namespace TAUPortal.Services
                     person.User?.UniversityEmail,
                     person.Phone,
                     person.BirthDate,
-                    department.DepartmentName)
+                    department.DepartmentName,
+                    department.ID)
             };
         }
 

@@ -61,6 +61,8 @@ export default function PortalLayout({
     ? 'GpaPolicyManagementA'
     : location.pathname.startsWith('/admin/audit-log')
     ? 'AuditLogViewerA'
+    : location.pathname.startsWith('/admin/announcements')
+    ? 'AnnouncementsPageA'
     : '';
 
   return (

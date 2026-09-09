@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { apiFetch } from '../utils/api';
 import { useAnnouncements } from '../utils/useAnnouncements';
+import AnnouncementComposer from '../components/AnnouncementComposer';
 
 export default function MyCoursesT({
   setActivePage,
@@ -12,43 +13,6 @@ export default function MyCoursesT({
 
   const { announcements, error: announcementsError, reload: reloadAnnouncements } = useAnnouncements();
   const [isPosting, setIsPosting] = useState(false);
-  const [newTitle, setNewTitle] = useState('');
-  const [newContent, setNewContent] = useState('');
-  const [postError, setPostError] = useState(null);
-  const [posting, setPosting] = useState(false);
-
-  const handlePostAnnouncement = async (e) => {
-    e.preventDefault();
-    setPosting(true);
-    setPostError(null);
-    try {
-      const res = await apiFetch('/api/announcements', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: newTitle,
-          content: newContent,
-          audienceScope: 'All',
-          sectionID: null,
-          departmentID: null
-        }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        throw new Error(data?.message || `Status: ${res.status}`);
-      }
-
-      setNewTitle('');
-      setNewContent('');
-      setIsPosting(false);
-      reloadAnnouncements();
-    } catch (err) {
-      setPostError(err.message || 'Failed to post announcement');
-    } finally {
-      setPosting(false);
-    }
-  };
 
   useEffect(() => {
     const fetchMySections = async () => {
@@ -226,75 +190,15 @@ export default function MyCoursesT({
               ))}
 
             {isPosting ? (
-              <form
-                onSubmit={handlePostAnnouncement}
-                style={{
-                  marginTop: '10px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '8px'
-                }}
-              >
-                {postError && (
-                  <p style={{ color: 'red', fontSize: '0.8rem' }}>{postError}</p>
-                )}
-                <input
-                  type="text"
-                  placeholder="Title"
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  required
-                  style={{
-                    padding: '6px',
-                    fontSize: '0.85rem',
-                    borderRadius: '4px',
-                    border: '1px solid #ccc'
+              <div style={{ marginTop: '10px' }}>
+                <AnnouncementComposer
+                  onPosted={() => {
+                    setIsPosting(false);
+                    reloadAnnouncements();
                   }}
+                  onCancel={() => setIsPosting(false)}
                 />
-                <textarea
-                  placeholder="Content"
-                  value={newContent}
-                  onChange={(e) => setNewContent(e.target.value)}
-                  required
-                  rows={3}
-                  style={{
-                    padding: '6px',
-                    fontSize: '0.85rem',
-                    borderRadius: '4px',
-                    border: '1px solid #ccc'
-                  }}
-                />
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button
-                    type="submit"
-                    className="btn-primary"
-                    disabled={posting}
-                    style={{
-                      padding: '8px',
-                      fontSize: '0.8rem',
-                      borderRadius: '4px',
-                      cursor: 'pointer',
-                      border: 'none'
-                    }}
-                  >
-                    {posting ? 'Posting...' : 'Post'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsPosting(false)}
-                    style={{
-                      padding: '8px',
-                      fontSize: '0.8rem',
-                      borderRadius: '4px',
-                      cursor: 'pointer',
-                      border: '1px solid #ccc',
-                      background: '#fff'
-                    }}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </form>
+              </div>
             ) : (
               <div>
                 <button

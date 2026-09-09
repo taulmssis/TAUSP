@@ -12,6 +12,7 @@ const NAV_ITEMS = [
   { page: 'UniversityManagementA', label: 'Universities' },
   { page: 'GpaPolicyManagementA', label: 'GPA Policies' },
   { page: 'AuditLogViewerA', label: 'Audit Log' },
+  { page: 'AnnouncementsPageA', label: 'Announcements' },
 ];
 
 export default function SidebarMainA({ activePage, setActivePage }) {

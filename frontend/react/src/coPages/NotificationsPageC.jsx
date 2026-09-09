@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAnnouncements } from '../utils/useAnnouncements';
-import { apiFetch } from '../utils/api';
+import AnnouncementComposer from '../components/AnnouncementComposer';
 
 function formatRelativeTime(dateString) {
   if (!dateString) return '';
@@ -20,48 +20,18 @@ function formatRelativeTime(dateString) {
 export default function NotificationsPageC() {
   const { announcements, loading, error, reload } = useAnnouncements();
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [formData, setFormData] = useState({ title: '', content: '', audienceScope: 0 });
-  const [submitting, setSubmitting] = useState(false);
-
-  const handleCreate = async (e) => {
-    e.preventDefault();
-    setSubmitting(true);
-    try {
-      const res = await apiFetch('/api/announcements', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: formData.title,
-          content: formData.content,
-          audienceScope: Number(formData.audienceScope),
-          sectionID: null,
-          departmentID: null,
-        }),
-      });
-
-      if (res.ok) {
-        setShowCreateModal(false);
-        setFormData({ title: '', content: '', audienceScope: 0 });
-        reload();
-      }
-    } catch (err) {
-      console.error('Failed to create announcement', err);
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   return (
     <main className="content full-width">
-      <div 
-        className="page-header" 
+      <div
+        className="page-header"
         style={{ marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
       >
         <div>
           <h1>Coordinator Notifications & Announcements</h1>
           <p>Track student submissions, course changes, and faculty updates.</p>
         </div>
-        <button 
+        <button
           className='btn-primary'
           onClick={() => setShowCreateModal(true)}
           style={{ padding: '8px 16px', borderRadius: '4px', cursor: 'pointer' }}
@@ -108,31 +78,16 @@ export default function NotificationsPageC() {
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
           backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center'
         }}>
-          <form 
-            onSubmit={handleCreate} 
-            style={{ background: '#fff', padding: '24px', borderRadius: '8px', width: '400px', display: 'flex', flexDirection: 'column', gap: '12px' }}
-          >
-            <h3>Create Announcement</h3>
-            <input 
-              type="text" 
-              placeholder="Title" 
-              value={formData.title} 
-              onChange={(e) => setFormData({ ...formData, title: e.target.value })} 
-              required 
+          <div style={{ background: '#fff', padding: '24px', borderRadius: '8px', width: '400px' }}>
+            <h3 style={{ marginTop: 0 }}>Create Announcement</h3>
+            <AnnouncementComposer
+              onPosted={() => {
+                setShowCreateModal(false);
+                reload();
+              }}
+              onCancel={() => setShowCreateModal(false)}
             />
-            <textarea 
-              placeholder="Content" 
-              value={formData.content} 
-              onChange={(e) => setFormData({ ...formData, content: e.target.value })} 
-              required 
-            />
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-              <button type="button" onClick={() => setShowCreateModal(false)}>Cancel</button>
-              <button type="submit" disabled={submitting}>
-                {submitting ? 'Posting...' : 'Post'}
-              </button>
-            </div>
-          </form>
+          </div>
         </div>
       )}
     </main>

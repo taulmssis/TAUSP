@@ -74,6 +74,7 @@ export function useHandleSetActivePage() {
       case 'UniversityManagementA': navigate('/admin/universities'); break;
       case 'GpaPolicyManagementA': navigate('/admin/gpa-policies'); break;
       case 'AuditLogViewerA': navigate('/admin/audit-log'); break;
+      case 'AnnouncementsPageA': navigate('/admin/announcements'); break;
 
       default: navigate('/dashboard'); break;
     }

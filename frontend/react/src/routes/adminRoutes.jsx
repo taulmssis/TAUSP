@@ -15,6 +15,7 @@ import SemesterManagementA from '../adminPages/SemesterManagementA';
 import UniversityManagementA from '../adminPages/UniversityManagementA';
 import GpaPolicyManagementA from '../adminPages/GpaPolicyManagementA';
 import AuditLogViewerA from '../adminPages/AuditLogViewerA';
+import AnnouncementsPageA from '../adminPages/AnnouncementsPageA';
 
 // Admin portal routes, extracted from App.jsx so the root router file doesn't
 // have to carry every role's route table inline. Called as a plain function
@@ -123,6 +124,14 @@ export default function getAdminRoutes({ userRole, handleSetActivePage }) {
                         element={
                           <ProtectedRoute allowedRoles={['admin']} userRole={userRole}>
                             <AuditLogViewerA />
+                          </ProtectedRoute>
+                        }
+                      />,
+    <Route key="admin/announcements"
+                        path="admin/announcements"
+                        element={
+                          <ProtectedRoute allowedRoles={['admin']} userRole={userRole}>
+                            <AnnouncementsPageA />
                           </ProtectedRoute>
                         }
                       />
