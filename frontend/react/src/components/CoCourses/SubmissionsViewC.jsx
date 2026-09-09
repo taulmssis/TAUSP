@@ -5,6 +5,7 @@ export default function SubmissionsViewC({ sectionId }) {
   const [assignments, setAssignments] = useState([]);
   const [assignmentId, setAssignmentId] = useState(null);
   const [submissions, setSubmissions] = useState([]);
+  const [submissionsError, setSubmissionsError] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -49,10 +50,15 @@ export default function SubmissionsViewC({ sectionId }) {
 
   useEffect(() => {
     if (!assignmentId) return;
+    setSubmissions([]);
+    setSubmissionsError('');
     apiFetch(`/api/assignments/${assignmentId}/submissions`, { method: 'GET' })
-      .then((res) => res.json())
-      .then(setSubmissions)
-      .catch((err) => setError(err.message));
+      .then(async (res) => {
+        const data = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(data?.message || `Status: ${res.status}`);
+        setSubmissions(Array.isArray(data) ? data : []);
+      })
+      .catch((err) => setSubmissionsError(err.message || 'Could not load submissions.'));
   }, [assignmentId]);
 
   const loadMaterials = async () => {
@@ -380,6 +386,8 @@ export default function SubmissionsViewC({ sectionId }) {
 
       {assignments.length === 0 ? (
         <p style={{ color: '#666', marginTop: '12px' }}>No assignments created for this section yet.</p>
+      ) : submissionsError ? (
+        <p style={{ color: 'red', marginTop: '12px' }}>Couldn't load submissions: {submissionsError}</p>
       ) : (
         <table className="enroll-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
