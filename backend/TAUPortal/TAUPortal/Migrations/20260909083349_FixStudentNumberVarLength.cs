@@ -10,13 +10,20 @@ namespace TAUPortal.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            // StudentNumber was a fixed-length character(9) column, but every value
-            // GenerateStudentNumber produces is exactly 8 digits, so Postgres silently
-            // right-padded every stored value with one trailing space. Any Username
-            // built from that value (e.g. "u26010025 ") inherited the same space,
-            // making it impossible for the affected student to ever type a matching
-            // username. Trim both columns before narrowing the type so existing
-            // accounts are repaired, not just newly-created ones.
+            // StudentNumber was a fixed-length character(9) column. Every value
+            // StudentNumberHelper.GenerateStudentNumber actually produces is exactly
+            // 8 digits, so Postgres silently right-padded those values with one
+            // trailing space to fill the 9th slot. Any Username built from a padded
+            // value (e.g. "u26010025 ") inherited the same invisible space, making
+            // it impossible for the affected student to ever type a matching
+            // username. Trim both columns so any padded accounts are repaired, not
+            // just newly-created ones.
+            //
+            // Three real accounts (student IDs 2, 3, 4) had genuine 9-digit numbers
+            // predating this generator - those were hand-corrected to the current
+            // 8-digit format (with matching Username updates and a StudentNumberSequences
+            // bump) in a prior step of this same migration effort, so this AlterColumn
+            // no longer needs to truncate anything.
             migrationBuilder.Sql(@"UPDATE ""Students"" SET ""StudentNumber"" = RTRIM(""StudentNumber"");");
             migrationBuilder.Sql(@"UPDATE ""Users"" SET ""Username"" = RTRIM(""Username"") WHERE ""Username"" <> RTRIM(""Username"");");
 

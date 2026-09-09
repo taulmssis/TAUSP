@@ -381,6 +381,12 @@ namespace TAUPortal.Data
                 .HasMaxLength(100).IsRequired();
             });
 
+            // 8 matches what StudentNumberHelper.GenerateStudentNumber actually
+            // produces (2-digit year + 2-digit dept + 3-digit sequence + 1 check
+            // digit). No IsFixedLength() here - that was the actual bug: Postgres
+            // was silently right-padding every 8-char value to fill a fixed-length
+            // character(9) column, and the trailing space leaked into usernames
+            // built from it.
             modelBuilder.Entity<Student>()
                 .Property(s => s.StudentNumber)
                 .HasMaxLength(8);

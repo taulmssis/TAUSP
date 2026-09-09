@@ -12,7 +12,7 @@ using TAUPortal.Data;
 namespace TAUPortal.Migrations
 {
     [DbContext(typeof(TAUPortalDbContext))]
-    [Migration("20260908173145_FixStudentNumberVarLength")]
+    [Migration("20260909083349_FixStudentNumberVarLength")]
     partial class FixStudentNumberVarLength
     {
         /// <inheritdoc />
