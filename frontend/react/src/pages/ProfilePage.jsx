@@ -49,7 +49,7 @@ export default function ProfilePage({ activePage, setActivePage }) {
 
               <div>
                 <dt>Semester</dt>
-                <dd>Spring 2026 (mock btw)</dd>
+                <dd>{student?.currentSemester ?? '—'}</dd>
               </div>
 
               <div>
