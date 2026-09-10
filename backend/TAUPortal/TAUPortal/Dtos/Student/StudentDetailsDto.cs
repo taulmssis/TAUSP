@@ -1,16 +1,13 @@
-﻿using TAUPortal.Models.Enums;
+using TAUPortal.Models.Enums;
 
 namespace TAUPortal.Dtos.Student
 {
     public record StudentDetailsDto( 
-
-        // DTO Model for Student 
         int Id,
         string StudentNumber,
         string FirstName,
         string LastName,
         string FatherName,
-        //string? Username,
         string? UniversityEmail,
         string? PersonalEmail,
         string? Phone,
@@ -22,6 +19,7 @@ namespace TAUPortal.Dtos.Student
         string? Country,
         string? City,
         string? Address,
-        Gender Gender
-        );
+        Gender Gender,
+        string? CurrentSemester
+    );
 }
