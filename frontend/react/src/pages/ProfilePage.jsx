@@ -44,7 +44,7 @@ export default function ProfilePage({ activePage, setActivePage }) {
 
               <div>
                 <dt>Enrollment status</dt>
-                <dd>Active</dd>
+                <dd>Active (mock)</dd>
               </div>
 
               <div>
@@ -59,7 +59,7 @@ export default function ProfilePage({ activePage, setActivePage }) {
 
               <div>
                 <dt>Advisor</dt>
-                <dd>Backendi varmi?</dd>
+                <dd>Backendi varmi?</dd> 
               </div>
               
             </dl>
