@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
 using TAUPortal.Data;
 using TAUPortal.Dtos.Student;
@@ -14,22 +14,22 @@ namespace TAUPortal.Services
     {
         private readonly TAUPortalDbContext _context;
         private readonly StudentNumberSequenceService _sequenceService;
+
         public StudentService(TAUPortalDbContext context, StudentNumberSequenceService sequenceService)
         {
             _context = context;
             _sequenceService = sequenceService;
         }
 
-        private static readonly Expression<Func<Student, StudentDetailsDto>> ProjectToDto =
+        // Project directly into DTO, incorporating the active semester name as a subquery
+        private static Expression<Func<Student, StudentDetailsDto>> ProjectToDto(TAUPortalDbContext db) =>
             s => new StudentDetailsDto(
                 s.ID,
                 s.StudentNumber,
                 s.Person.FirstName,
                 s.Person.LastName,
                 s.Person.FatherName,
-                s.Person.User != null
-                    ? s.Person.User.UniversityEmail
-                    : null,
+                s.Person.User != null ? s.Person.User.UniversityEmail : null,
                 s.Person.PersonalEmail,
                 s.Person.Phone,
                 s.Person.BirthDate,
@@ -40,11 +40,9 @@ namespace TAUPortal.Services
                 s.Person.Country,
                 s.Person.City,
                 s.Person.Address,
-                s.Person.Gender
+                s.Person.Gender,
+                db.Semesters.Where(sem => sem.IsActive).Select(sem => sem.Name).FirstOrDefault()
             );
-
-        private static readonly Func<Student, StudentDetailsDto> ToDto =
-            ProjectToDto.Compile();
 
         public async Task<ServiceResult<List<StudentDetailsDto>>> GetStudentsAsync(
             CancellationToken cancellationToken = default)
@@ -52,7 +50,7 @@ namespace TAUPortal.Services
             var students = await _context.Students
                 .AsNoTracking()
                 .OrderBy(s => s.ID)
-                .Select(ProjectToDto)
+                .Select(ProjectToDto(_context))
                 .ToListAsync(cancellationToken);
 
             return new ServiceResult<List<StudentDetailsDto>>
@@ -69,7 +67,7 @@ namespace TAUPortal.Services
             var student = await _context.Students
                 .AsNoTracking()
                 .Where(s => s.ID == studentId)
-                .Select(ProjectToDto)
+                .Select(ProjectToDto(_context))
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (student == null)
@@ -91,7 +89,7 @@ namespace TAUPortal.Services
             var student = await _context.Students
                 .AsNoTracking()
                 .Where(s => s.PersonID == personId)
-                .Select(ProjectToDto)
+                .Select(ProjectToDto(_context))
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (student == null)
@@ -107,7 +105,6 @@ namespace TAUPortal.Services
         }
 
         public async Task<ServiceResult<StudentDetailsDto>> CreateStudentAsync(
-            
             StudentCreateDto request,
             CancellationToken cancellationToken = default)
         {
@@ -162,10 +159,16 @@ namespace TAUPortal.Services
                 return Fail<StudentDetailsDto>(ErrorType.Conflict, "Could not create student due to a data conflict.");
             }
 
+            var createdStudentDto = await _context.Students
+                .AsNoTracking()
+                .Where(s => s.ID == student.ID)
+                .Select(ProjectToDto(_context))
+                .FirstAsync(cancellationToken);
+
             return new ServiceResult<StudentDetailsDto>
             {
                 Success = true,
-                Data = ToDto(student)
+                Data = createdStudentDto
             };
         }
 
@@ -218,10 +221,16 @@ namespace TAUPortal.Services
                 return Fail<StudentDetailsDto>(ErrorType.Conflict, "Could not update student due to a data conflict.");
             }
 
+            var updatedStudentDto = await _context.Students
+                .AsNoTracking()
+                .Where(s => s.ID == student.ID)
+                .Select(ProjectToDto(_context))
+                .FirstAsync(cancellationToken);
+
             return new ServiceResult<StudentDetailsDto>
             {
                 Success = true,
-                Data = ToDto(student)
+                Data = updatedStudentDto
             };
         }
 
@@ -229,22 +238,22 @@ namespace TAUPortal.Services
             int studentId,
             CancellationToken cancellationToken = default)
         {
-            var student = await _context.Students
-                .Include(s => s.Person)
-                    .ThenInclude(p => p.User)
-                .Include(s => s.Department)
-                .FirstOrDefaultAsync(
-                    s => s.ID == studentId,
-                    cancellationToken);
+            var studentDto = await _context.Students
+                .AsNoTracking()
+                .Where(s => s.ID == studentId)
+                .Select(ProjectToDto(_context))
+                .FirstOrDefaultAsync(cancellationToken);
 
-            if (student == null)
+            if (studentDto == null)
             {
                 return Fail<StudentDetailsDto>(ErrorType.NotFound, "Student not found.");
             }
 
-            var studentDetails = ToDto(student);
-
-            _context.Students.Remove(student);
+            var student = await _context.Students.FindAsync(new object[] { studentId }, cancellationToken);
+            if (student != null)
+            {
+                _context.Students.Remove(student);
+            }
 
             try
             {
@@ -258,12 +267,11 @@ namespace TAUPortal.Services
             return new ServiceResult<StudentDetailsDto>
             {
                 Success = true,
-                Data = studentDetails
+                Data = studentDto
             };
         }
 
         private static ServiceResult<T> Fail<T>(ErrorType errorType, string? message)
             => new() { Success = false, ErrorType = errorType, ErrorMessage = message };
-
     }
 }
