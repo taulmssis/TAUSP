@@ -80,17 +80,6 @@ export default function ProfilePage({ activePage, setActivePage }) {
           className="quick-link"
           onClick={(e) => {
             e.preventDefault();
-            setActivePage('advisor');
-          }}
-        >
-          <h4>Advisor</h4>
-        </a>
-
-        <a
-          href="#"
-          className="quick-link"
-          onClick={(e) => {
-            e.preventDefault();
             setActivePage('PersonalInfo');
           }}
         >
