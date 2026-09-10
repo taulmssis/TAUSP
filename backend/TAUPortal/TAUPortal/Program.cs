@@ -43,6 +43,37 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             IssuerSigningKey = new SymmetricSecurityKey(
                 Encoding.UTF8.GetBytes(jwtSettings.Key))
         };
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var userIdClaim = context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                var tokenVersionClaim = context.Principal?.FindFirst("TokenVersion")?.Value;
+
+                if (userIdClaim is null || tokenVersionClaim is null ||
+                    !int.TryParse(userIdClaim, out var userId) ||
+                    !int.TryParse(tokenVersionClaim, out var tokenVersion))
+                {
+                    context.Fail("Invalid token.");
+                    return;
+                }
+
+                var dbContextFactory = context.HttpContext.RequestServices
+                    .GetRequiredService<IDbContextFactory<TAUPortalDbContext>>();
+
+                await using var db = await dbContextFactory.CreateDbContextAsync();
+
+                var currentTokenVersion = await db.Users
+                    .Where(u => u.ID == userId)
+                    .Select(u => (int?)u.TokenVersion)
+                    .FirstOrDefaultAsync();
+
+                if (currentTokenVersion is null || currentTokenVersion.Value != tokenVersion)
+                {
+                    context.Fail("Token has been revoked.");
+                }
+            }
+        };
     });
 
 builder.Services.AddAuthorization(options =>
@@ -110,7 +141,8 @@ builder.Services.AddCors(options =>
         policy
             .WithOrigins("http://localhost:5173")
             .AllowAnyHeader()
-            .AllowAnyMethod();
+            .AllowAnyMethod()
+            .AllowCredentials();
     });
 });
 

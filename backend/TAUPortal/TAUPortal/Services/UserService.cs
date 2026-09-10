@@ -272,7 +272,14 @@ namespace TAUPortal.Services
             }
 
             if (request.IsActive.HasValue)
+            {
+                if (previousIsActive && !request.IsActive.Value)
+                {
+                    user.TokenVersion++;
+                }
+
                 user.IsActive = request.IsActive.Value;
+            }
 
             try
             {

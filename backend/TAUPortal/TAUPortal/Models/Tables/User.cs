@@ -29,6 +29,8 @@ namespace TAUPortal.Models.Tables
 
         public DateTime? LockedUntil { get; set; }
 
+        public int TokenVersion { get; set; }
+
         public Role Role { get; set; } = null!;
 
         public ICollection<Announcement> Announcements { get; set; } = new List<Announcement>();

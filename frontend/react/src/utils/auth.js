@@ -1,13 +1,12 @@
-export function saveTokens({ accessToken, refreshToken, expiresAt, roleName }) {
+export function saveTokens({ accessToken, expiresAt, roleName }) {
   localStorage.setItem('accessToken', accessToken);
-  localStorage.setItem('refreshToken', refreshToken);
   if (expiresAt) localStorage.setItem('expiresAt', expiresAt);
   if (roleName) localStorage.setItem('userRole', roleName.toLowerCase());
 }
 
 export function clearTokens() {
   localStorage.removeItem('accessToken');
-  localStorage.removeItem('refreshToken');
+  localStorage.removeItem('refreshToken'); // cleans up any stale value from before this change
   localStorage.removeItem('expiresAt');
   localStorage.removeItem('userRole');
 }
@@ -17,21 +16,15 @@ export const getAccessToken = () => {
 };
 
 export async function logoutUser() {
-  const refreshToken = localStorage.getItem('refreshToken');
-
   try {
-    if (refreshToken) {
-      // Use direct fetch instead of apiFetch to prevent triggering unnecessary token refresh calls
-      await fetch('/api/auth/logout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken }),
-      });
-    }
+    // Cookie is sent automatically by the browser — nothing to read or pass here anymore.
+    await fetch('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'include',
+    });
   } catch (err) {
     console.warn('Backend logout failed or token expired, proceeding with client cleanup:', err);
   } finally {
-    // ALWAYS clear client storage and redirect
     clearTokens();
     if (window.location.pathname !== '/login') {
       window.location.href = '/login';

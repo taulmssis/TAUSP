@@ -121,6 +121,13 @@ namespace TAUPortal.Services
                 if (justLocked)
                 {
                     user.LockedUntil = DateTime.UtcNow.AddHours(24);
+                    user.TokenVersion++;
+
+                    await _context.RefreshTokens
+                        .Where(rt => rt.UserID == user.ID && rt.RevokedAt == null)
+                        .ExecuteUpdateAsync(
+                            setters => setters.SetProperty(rt => rt.RevokedAt, DateTime.UtcNow),
+                            cancellationToken);
                 }
 
                 await _context.SaveChangesAsync(cancellationToken);
@@ -155,7 +162,8 @@ namespace TAUPortal.Services
                 new Claim(ClaimTypes.NameIdentifier, user.ID.ToString()),
                 new Claim(JwtRegisteredClaimNames.Name, user.Username),
                 new Claim(ClaimTypes.Role, user.Role.RoleName.ToString()),
-                new Claim("PersonID", user.PersonID.ToString())
+                new Claim("PersonID", user.PersonID.ToString()),
+                new Claim("TokenVersion", user.TokenVersion.ToString())
             };
 
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.Key));
@@ -392,7 +400,10 @@ namespace TAUPortal.Services
                             user.Role.RoleName.ToString()),
                         new Claim(
                             "PersonID",
-                            user.PersonID.ToString())
+                            user.PersonID.ToString()),
+                        new Claim(
+                            "TokenVersion",
+                            user.TokenVersion.ToString())
                         };
 
                     var key = new SymmetricSecurityKey(
@@ -562,6 +573,8 @@ namespace TAUPortal.Services
                 return Fail<bool>(ErrorType.Validation, passwordError);
 
             user.PasswordHash = _passwordService.HashPassword(request.NewPassword);
+
+            user.TokenVersion++;
 
             try
             {

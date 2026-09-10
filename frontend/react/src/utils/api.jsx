@@ -4,17 +4,9 @@ import { saveTokens, clearTokens } from './auth';
 let refreshPromise = null;
 
 async function doRefresh() {
-  const refreshToken = localStorage.getItem('refreshToken');
-
-  // If no refresh token exists, immediately fail without making a network request
-  if (!refreshToken) {
-    throw new Error('No refresh token available');
-  }
-
   const res = await fetch('/api/auth/refresh', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ refreshToken }),
+    credentials: 'include',
   });
 
   if (!res.ok) {

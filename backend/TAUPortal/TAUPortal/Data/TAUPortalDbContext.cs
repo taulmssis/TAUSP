@@ -593,7 +593,27 @@ namespace TAUPortal.Data
             modelBuilder.Entity<Announcement>()
                 .Property(a => a.CreatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP");
-        
+
+            // Concurrency Tokens
+            var concurrencyTokenEntities = new[]
+            {
+                typeof(Person), typeof(User), typeof(Student), typeof(Instructor),
+                typeof(University), typeof(UniversityGpaPolicy), typeof(Department),
+                typeof(Faculty), typeof(Course), typeof(Semester), typeof(Section),
+                typeof(Enrollment), typeof(Assessment), typeof(AssessmentResult),
+                typeof(Assignment), typeof(StudentSubmission), typeof(Announcement),
+                typeof(SectionGrade)
+            };
+
+            foreach (var entityType in concurrencyTokenEntities)
+            {
+                modelBuilder.Entity(entityType)
+                    .Property<uint>("xmin")
+                    .HasColumnType("xid")
+                    .ValueGeneratedOnAddOrUpdate()
+                    .IsConcurrencyToken();
+            }
+
         }
     }
 }

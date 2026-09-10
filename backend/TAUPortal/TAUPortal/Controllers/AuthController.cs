@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -31,22 +32,43 @@ namespace TAUPortal.Controllers
             if (!result.Success)
                 return this.ToActionResult(result);
 
-            return Ok(result.Data);
+            SetRefreshTokenCookie(result.Data!.RefreshToken);
+
+            return Ok(new
+            {
+                accessToken = result.Data.AccessToken,
+                expiresAt = result.Data.ExpiresAt,
+                roleName = result.Data.RoleName
+            });
         }
 
         [AllowAnonymous]
         [HttpPost("refresh")]
         [EnableRateLimiting("RefreshLimiter")]
         public async Task<IActionResult> Refresh(
-            RefreshTokenRequestDto request,
             CancellationToken cancellationToken = default)
         {
-            var result = await _authService.RefreshAsync(request.RefreshToken, cancellationToken);
+            var refreshToken = Request.Cookies["refreshToken"];
+
+            if (string.IsNullOrEmpty(refreshToken))
+                return Unauthorized();
+
+            var result = await _authService.RefreshAsync(refreshToken, cancellationToken);
 
             if (!result.Success)
+            {
+                ClearRefreshTokenCookie();
                 return this.ToActionResult(result);
+            }
 
-            return Ok(result.Data);
+            SetRefreshTokenCookie(result.Data!.RefreshToken);
+
+            return Ok(new
+            {
+                accessToken = result.Data.AccessToken,
+                expiresAt = result.Data.ExpiresAt,
+                roleName = result.Data.RoleName
+            });
         }
 
         [Authorize]
@@ -76,16 +98,40 @@ namespace TAUPortal.Controllers
         [Authorize]
         [HttpPost("logout")]
         public async Task<IActionResult> Logout(
-            RefreshTokenRequestDto request,
             CancellationToken cancellationToken = default)
         {
-            var result = await _authService.LogoutAsync(request.RefreshToken, cancellationToken);
+            var refreshToken = Request.Cookies["refreshToken"];
 
-            if (!result.Success)
+            ServiceResult<bool>? result = null;
+
+            if (!string.IsNullOrEmpty(refreshToken))
+            {
+                result = await _authService.LogoutAsync(refreshToken, cancellationToken);
+            }
+
+            ClearRefreshTokenCookie();
+
+            if (result is { Success: false })
                 return this.ToActionResult(result);
+
             return NoContent();
         }
 
+        private void SetRefreshTokenCookie(string refreshToken)
+        {
+            Response.Cookies.Append("refreshToken", refreshToken, new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = Request.IsHttps,
+                SameSite = SameSiteMode.Strict,
+                Path = "/api/auth",
+                Expires = DateTimeOffset.UtcNow.AddDays(1)
+            });
+        }
 
+        private void ClearRefreshTokenCookie()
+        {
+            Response.Cookies.Delete("refreshToken", new CookieOptions { Path = "/api/auth" });
+        }
     }
 }

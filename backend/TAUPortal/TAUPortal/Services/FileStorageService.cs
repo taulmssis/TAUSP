@@ -8,6 +8,31 @@ namespace TAUPortal.Services
     {
         private const long DefaultMaxFileSizeBytes = 100L * 1024 * 1024;
 
+
+        private static readonly Dictionary<string, byte[][]> MagicBytesByExtension = new(StringComparer.OrdinalIgnoreCase)
+        {
+            [".pdf"] = new[] { new byte[] { 0x25, 0x50, 0x44, 0x46 } },                               // %PDF
+            [".png"] = new[] { new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A } },
+            [".jpg"] = new[] { new byte[] { 0xFF, 0xD8, 0xFF } },
+            [".jpeg"] = new[] { new byte[] { 0xFF, 0xD8, 0xFF } },
+            [".gif"] = new[] { new byte[] { 0x47, 0x49, 0x46, 0x38 } },                               // GIF8
+            [".bmp"] = new[] { new byte[] { 0x42, 0x4D } },                                           // BM
+            [".zip"] = new[] { new byte[] { 0x50, 0x4B, 0x03, 0x04 }, new byte[] { 0x50, 0x4B, 0x05, 0x06 }, new byte[] { 0x50, 0x4B, 0x07, 0x08 } },
+            [".docx"] = new[] { new byte[] { 0x50, 0x4B, 0x03, 0x04 } },                              // OOXML = zip container
+            [".pptx"] = new[] { new byte[] { 0x50, 0x4B, 0x03, 0x04 } },
+            [".xlsx"] = new[] { new byte[] { 0x50, 0x4B, 0x03, 0x04 } },
+            [".doc"] = new[] { new byte[] { 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1 } },        // legacy OLE compound file
+            [".ppt"] = new[] { new byte[] { 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1 } },
+            [".xls"] = new[] { new byte[] { 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1 } },
+            [".rar"] = new[] { new byte[] { 0x52, 0x61, 0x72, 0x21, 0x1A, 0x07 } },                    // "Rar!"
+            [".7z"] = new[] { new byte[] { 0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C } },
+        };
+
+        private static readonly HashSet<string> TextExtensionsWithoutSignature = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ".txt", ".csv", ".md", ".json", ".xml", ".py", ".java", ".c", ".cpp",
+            ".h", ".hpp", ".cs", ".js", ".ts", ".sql", ".ipynb"
+        };
         private static readonly HashSet<string> DefaultAllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
         {
             ".pdf", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx", ".txt", ".csv",
@@ -46,6 +71,40 @@ namespace TAUPortal.Services
             var extension = Path.GetExtension(file.FileName);
             if (string.IsNullOrEmpty(extension) || !_allowedExtensions.Contains(extension))
                 return Fail($"Files of type '{extension}' are not allowed.");
+
+            if (MagicBytesByExtension.TryGetValue(extension, out var signatures))
+            {
+                var header = new byte[16];
+                int bytesRead;
+
+                await using (var headerStream = file.OpenReadStream())
+                {
+                    bytesRead = await headerStream.ReadAsync(header.AsMemory(0, header.Length));
+                }
+
+                var matchesSignature = signatures.Any(sig =>
+                    bytesRead >= sig.Length && header.AsSpan(0, sig.Length).SequenceEqual(sig));
+
+                if (!matchesSignature)
+                {
+                    return Fail($"The file's content doesn't match its '{extension}' extension.");
+                }
+            }
+            else if (TextExtensionsWithoutSignature.Contains(extension))
+            {
+                var buffer = new byte[8192];
+                int bytesRead;
+
+                await using (var probeStream = file.OpenReadStream())
+                {
+                    bytesRead = await probeStream.ReadAsync(buffer.AsMemory(0, buffer.Length));
+                }
+
+                if (buffer.AsSpan(0, bytesRead).Contains((byte)0))
+                {
+                    return Fail($"The file's content doesn't look like a valid '{extension}' text file.");
+                }
+            }
 
             var targetDir = Path.Combine(_basePath, folder);
             Directory.CreateDirectory(targetDir);
