@@ -49,13 +49,19 @@ export default function ProfilePage({ activePage, setActivePage }) {
 
               <div>
                 <dt>Semester</dt>
-                <dd>Spring 2026</dd>
+                <dd>Spring 2026 (mock btw)</dd>
               </div>
 
               <div>
                 <dt>Email</dt>
                 <dd>{email}</dd>
               </div>
+
+              <div>
+                <dt>Advisor</dt>
+                <dd>Backendi varmi?</dd>
+              </div>
+              
             </dl>
           ) : (
             <p className="error-text">Couldn't load profile details.</p>
