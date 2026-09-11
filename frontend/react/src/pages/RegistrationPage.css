@@ -52,49 +52,27 @@
 }
 
 /* ---------------- Accent color system ----------------
-   Same hue family as .banner-* course cards in index.css. The former
-   "gray" accent (a washed, muddy tone) is replaced with a clean cyan so
-   no card or modal reads as dull. */
+   Exactly the .banner-* course-card colors from index.css (flat, no
+   gradients - matching how course cards look everywhere else in the
+   portal), so these cards read as part of the same app. */
 .reg-accent-purple {
     --reg-accent: #8c83d6;
-    --reg-accent-2: #6a5fc4;
     --reg-accent-soft: #f3f1fc;
 }
 
 .reg-accent-teal {
-    --reg-accent: #14c38e;
-    --reg-accent-2: #0c9169;
+    --reg-accent: #10b981;
     --reg-accent-soft: #e8faf3;
 }
 
 .reg-accent-blue {
     --reg-accent: #6366f1;
-    --reg-accent-2: #4547d1;
     --reg-accent-soft: #eef0ff;
 }
 
 .reg-accent-yellow {
-    --reg-accent: #f7a825;
-    --reg-accent-2: #d6860a;
+    --reg-accent: #f59e0b;
     --reg-accent-soft: #fef6e6;
-}
-
-.reg-accent-cyan {
-    --reg-accent: #22b6e6;
-    --reg-accent-2: #0284c7;
-    --reg-accent-soft: #e6f7fd;
-}
-
-.reg-accent-rose {
-    --reg-accent: #fb5273;
-    --reg-accent-2: #d92c4a;
-    --reg-accent-soft: #fef0f3;
-}
-
-.reg-accent-indigo {
-    --reg-accent: #7a6580;
-    --reg-accent-2: #493a4c;
-    --reg-accent-soft: #f6eff7;
 }
 
 /* ---------------- Header ---------------- */
@@ -104,7 +82,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 18px;
-    background: linear-gradient(135deg, var(--sidebar-bg), #ffffff 70%);
+    background: var(--sidebar-bg);
     border: 1px solid var(--border-color);
     border-left: 5px solid var(--topbar-bg);
     border-radius: 12px;
@@ -116,8 +94,9 @@
     flex: 1 1 260px;
 }
 
-/* Main titles: a neutral dark shade of the app's own brand color, never
-   the alert red - red is reserved for warnings/errors/Drop Course below. */
+/* Main titles: same dark heading color used for h1/h2 elsewhere in the
+   portal (--text-main), never the alert red - red is reserved for
+   warnings/errors/Drop Course below. */
 .reg-title {
     display: flex;
     align-items: center;
@@ -125,7 +104,7 @@
     margin: 0 0 6px;
     font-size: 1.5rem;
     font-weight: 800;
-    color: #3c3140;
+    color: var(--text-main);
     line-height: 1.2;
 }
 
@@ -174,18 +153,18 @@
 
 .reg-credit-value {
     font-size: 1.15rem;
-    color: #3c3140;
+    color: var(--text-main);
     line-height: 1.3;
 }
 
 /* "Used" is informational, not a warning - keep it neutral dark, not red.
    "Available" stays green (a positive/OK signal, not the reserved red). */
 .reg-credit-used .reg-credit-value {
-    color: #3c3140;
+    color: var(--text-main);
 }
 
 .reg-credit-remaining .reg-credit-value {
-    color: #0c9169;
+    color: #059669;
 }
 
 .reg-credit-bar {
@@ -201,7 +180,7 @@
 
 .reg-credit-bar-fill {
     height: 100%;
-    background: linear-gradient(90deg, #14c38e, #6366f1);
+    background: var(--topbar-bg);
     transition: width 0.3s ease;
 }
 
@@ -229,9 +208,9 @@
 }
 
 .reg-alert-success {
-    background: #def7ec;
-    color: #03543f;
-    border: 1px solid #84e1bc;
+    background: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
 }
 
 .reg-modal-alert {
@@ -262,7 +241,7 @@
         gap: 9px;
         font-size: 1.12rem;
         font-weight: 800;
-        color: #3c3140;
+        color: var(--text-main);
     }
 
 .reg-section-icon {
@@ -420,7 +399,7 @@
     justify-content: space-between;
     gap: 8px;
     padding: 12px 14px;
-    background: linear-gradient(135deg, var(--reg-accent, #6366f1), var(--reg-accent-2, #4547d1));
+    background: var(--reg-accent, #6366f1);
     color: #fff;
 }
 
@@ -535,7 +514,7 @@
 }
 
 .reg-registered-card .reg-card-banner {
-    background: linear-gradient(135deg, #14c38e, #0c9169);
+    background: #10b981;
 }
 
 /* ---------------- Modal ---------------- */
@@ -586,10 +565,10 @@
         transform: scale(1.06);
     }
 
-/* A cleaner, single-hue gradient (no muddy neutral tone) for the modal
-   header banner. */
+/* Flat accent color, matching the flat course-card banners above and
+   every other colored header block in the portal (no gradients). */
 .reg-modal-banner {
-    background: linear-gradient(150deg, var(--reg-accent, var(--topbar-bg)), var(--reg-accent-2, var(--topbar-bg)));
+    background: var(--reg-accent, var(--topbar-bg));
     color: #fff;
     padding: 24px 46px 20px 22px;
     border-radius: 16px 16px 0 0;
