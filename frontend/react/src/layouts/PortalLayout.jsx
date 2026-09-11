@@ -19,6 +19,8 @@ export default function PortalLayout({
   handleSetActivePage,
   courseSection,
   setCourseSection,
+  teacherCourseSection,
+  setTeacherCourseSection,
   children,
 }) {
   const location = useLocation();
@@ -27,7 +29,7 @@ export default function PortalLayout({
   const isCoordinator = userRole === 'coordinator' || userRole === 'departmenthead';
   const isAdmin = userRole === 'admin';
   const isCourseDetailC = location.pathname === '/coordinator/course-details';
-  const isCourseDetailT = location.pathname === '/teacher/course-details';
+  const isCourseDetailT = location.pathname.startsWith('/teacher/course-details');
 
   const coordinatorActivePage = location.pathname.startsWith('/coordinator/my-courses')
     ? 'MyCoursesC'
@@ -79,7 +81,9 @@ export default function PortalLayout({
 
       <div className="layout">
         {isTeacher ? (
-          isCourseDetailT && <SidebarT setActivePage={handleSetActivePage} />
+          isCourseDetailT && (
+            <SidebarT activeSection={teacherCourseSection} setActiveSection={setTeacherCourseSection} />
+          )
         ) : isCoordinator ? (
           isCourseDetailC ? (
             <SidebarC activeSection={courseSection} setActiveSection={setCourseSection} />

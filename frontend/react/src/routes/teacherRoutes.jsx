@@ -12,7 +12,7 @@ import CourseDetailsT from '../tePages/CourseDetailsT';
 // have to carry every role's route table inline. Called as a plain function
 // (not rendered as a component) so React Router's <Routes> sees a flat array
 // of <Route> elements, exactly as if they were written inline.
-export default function getTeacherRoutes({ userRole, handleSetActivePage, selectedCourse, setSelectedCourse }) {
+export default function getTeacherRoutes({ userRole, handleSetActivePage, selectedCourse, setSelectedCourse, teacherCourseSection }) {
   return [
     <Route key="teacher/my-courses"
                         path="teacher/my-courses"
@@ -42,12 +42,12 @@ export default function getTeacherRoutes({ userRole, handleSetActivePage, select
                         }
                       />,
     <Route key="teacher/course-details"
-                        path="teacher/course-details"
+                        path="teacher/course-details/:sectionId"
                         element={
                           <ProtectedRoute allowedRoles={['teacher']} userRole={userRole}>
                             <CourseDetailsT
-                              courseData={selectedCourse}
                               onBack={() => handleSetActivePage('MyCoursesT')}
+                              activeSection={teacherCourseSection}
                             />
                           </ProtectedRoute>
                         }

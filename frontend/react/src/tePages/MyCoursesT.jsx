@@ -52,8 +52,7 @@ export default function MyCoursesT({
   }, []);
 
   const handleCourseClick = (course) => {
-    setSelectedCourse(course);
-    setActivePage('CourseDetailsT');
+    setActivePage('CourseDetailsT', { sectionId: course.id });
   };
 
   return (

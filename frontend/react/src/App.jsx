@@ -26,6 +26,7 @@ export default function App() {
   const [selectedAssignment, setSelectedAssignment] = useState(null);
   const [selectedCourse, setSelectedCourse] = useState(null);
   const [courseSection, setCourseSection] = useState('submissionsC');
+  const [teacherCourseSection, setTeacherCourseSection] = useState('submissions');
 
   const handleSetUserRole = (role) => {
     const normalizedRole = role.toLowerCase();
@@ -77,6 +78,8 @@ export default function App() {
               handleSetActivePage={handleSetActivePage}
               courseSection={courseSection}
               setCourseSection={setCourseSection}
+              teacherCourseSection={teacherCourseSection}
+              setTeacherCourseSection={setTeacherCourseSection}
             >
               <Routes>
                 {/* Fallback Redirect inside Layout */}
@@ -91,7 +94,7 @@ export default function App() {
                 />
 
                 {getStudentRoutes({ userRole, handleSetActivePage })}
-                {getTeacherRoutes({ userRole, handleSetActivePage, selectedCourse, setSelectedCourse })}
+                {getTeacherRoutes({ userRole, handleSetActivePage, selectedCourse, setSelectedCourse, teacherCourseSection, setTeacherCourseSection })}
                 {getCoordinatorRoutes({ userRole, handleSetActivePage, selectedCourse, setSelectedCourse, courseSection })}
                 {getAdminRoutes({ userRole, handleSetActivePage })}
 

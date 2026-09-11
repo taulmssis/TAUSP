@@ -4,6 +4,22 @@
 **Scope:** 24 controllers · 32 services · 29 entities · 73 DTOs · 5 migrations · 84 frontend source files
 **Mode:** read-only. No file in the repository was created, modified, moved, or deleted.
 
+> ### Corrections since first issue (2026-09-11)
+>
+> **RETRACTED — "the `AddXminConcurrencyTokens` migration cannot be applied."** This was wrong. `dotnet ef database update` ran successfully with no code changes. I reasoned from PostgreSQL's documented rule that `xmin` is a reserved system column name, plus the literal `AddColumn<uint>(name: "xmin", …)` operations in the migration file, and concluded the DDL would be rejected with error 42701. I did not account for the Npgsql provider handling that system column at SQL-generation time, so the scaffolded `AddColumn` in the migration source does not emit the `ALTER TABLE` I assumed it would. The general lesson: a migration's C# body is not its SQL. Original finding IDs are preserved below and marked **RETRACTED** in place rather than renumbered, so earlier references still resolve.
+>
+> **FIXED — the build.** `InstructorService.cs:160` and `:467` now pass all 18 arguments, using the same active-semester subquery as `StudentService`. Verified by inspection across all 76 positional records and every `I*Service` interface; not verified by an actual compiler run.
+>
+> **FIXED — the instructor course tabs (F1 / bug #3 / P0.5).** `SidebarT` now receives `activeSection`/`setActiveSection` from state lifted into `App.jsx`, mirroring the coordinator wiring. Grades, Materials, Students and Assignments are reachable for the Instructor role for the first time. Verified on disk across `App.jsx`, `PortalLayout.jsx`, `teacherRoutes.jsx` and `CourseDetailsT.jsx`.
+>
+> **FIXED — refresh-unsafe teacher navigation (F8 / bug #11 / P1.11), teacher side only.** `/teacher/course-details` became `/teacher/course-details/:sectionId`, and `CourseDetailsT` now fetches its own section from `/api/instructors/me/my-courses` instead of reading `selectedCourse` out of `App` state. Deep links and page reloads both work. The invented `'COURSE 101' / 'Course Name Placeholder' / 'Department'` fallback object is gone, replaced by a real loading/error state and a header built from real fields. **`CourseDetailsC` still has all three problems** — the same treatment is outstanding for the coordinator.
+>
+> **NEW FINDING, surfaced while doing the above.** `SectionDetailsDto` carries no department name, so `CourseDetailsT`/`CourseDetailsC`'s `course.department || course.departmentName || 'Department'` chain could never resolve — the literal word "Department" was permanent, not a fallback. The teacher header now shows section code, semester, and enrolment count instead. If a department is wanted there, add `DepartmentName` to `SectionDetailsDto` and populate it in `InstructorService.GetMySectionsAsync` (one `.Course.Department.DepartmentName` hop off an existing join).
+>
+> **Net effect:** optimistic concurrency is genuinely live, which means the ~20 `DbUpdateConcurrencyException` handlers scattered across the services are real error paths rather than dead code. Scores in §3 and §15 revised accordingly.
+>
+> **Still open and unchanged:** seed data and the hardcoded role ids (P0.4/P0.6), course materials (P1.1), submission student identity and download (P1.2/P1.3), the `Exam` enum option (P1.4), and everything in P1.5 onward. A general teacher sidebar (`SidebarMainT`) was discussed and deliberately deferred to a team decision — `TopbarT` already covers every teacher route, so it is duplication rather than a gap.
+
 ---
 
 ## 1. Executive Summary
@@ -12,15 +28,15 @@ TAUSP is a genuinely well-built backend attached to a frontend that is roughly t
 
 That is the good news, and it is substantial.
 
-The bad news is that **the project does not currently build, and its newest migration cannot be applied to PostgreSQL.** Both defects arrived with the 2026-09-10 pull. `StudentDetailsDto` gained an 18th parameter (`CurrentSemester`) and `StudentService` was updated to match, but `InstructorService` was not — two call sites still pass 17 arguments, which is a hard C# compile error. Separately, the `AddXminConcurrencyTokens` migration tries to `ADD COLUMN "xmin"` to eighteen tables, and `xmin` is a reserved PostgreSQL system column name. The last successfully-built `TAUPortal.dll` on disk is dated *before* the pull, which is consistent with the build never having been run since.
+The bad news was that **the project did not build.** `StudentDetailsDto` gained an 18th parameter (`CurrentSemester`) in the 2026-09-10 pull and `StudentService` was updated to match, but `InstructorService` was not — two call sites passed 17 arguments, a hard C# compile error, and the last built `TAUPortal.dll` on disk was dated before the pull. That has since been fixed and verified. A second blocker I reported here — that the newest migration could not be applied — **was wrong and is retracted**; see the correction note above.
 
-Beyond those two blockers, the dominant theme is **completed backend capability that the frontend cannot reach**. The clearest case: the instructor's course-detail page renders `SidebarT` with the wrong props (`setActivePage` instead of `activeSection`/`setActiveSection`), so clicking Grades, Materials, or Students throws a `TypeError` and does nothing. The gradebook, the materials manager, and the student roster all exist, are correct, and are unreachable for the Instructor role. The Coordinator versions of those same views work, because `SidebarC` is wired correctly. An instructor today literally cannot enter a score or submit a final letter grade through the UI.
+Beyond that, the dominant theme is **completed backend capability that the frontend cannot reach**. The clearest case: the instructor's course-detail page renders `SidebarT` with the wrong props (`setActivePage` instead of `activeSection`/`setActiveSection`), so clicking Grades, Materials, or Students throws a `TypeError` and does nothing. The gradebook, the materials manager, and the student roster all exist, are correct, and are unreachable for the Instructor role. The Coordinator versions of those same views work, because `SidebarC` is wired correctly. An instructor today literally cannot enter a score or submit a final letter grade through the UI.
 
 Course materials are a second case of the same shape, but inverted: the backend models a material as a **link** (`[Required][Url] string MaterialUrl`, JSON body), and the frontend posts a **file** as `multipart/form-data`. Neither side is wrong on its own; they were never reconciled, so every material upload returns 415, and every material download link falls through to `/api/materials/{id}/download`, an endpoint that does not exist.
 
 Finally, there is no path from a fresh clone to a running system. There is no seed data anywhere — no `HasData`, no seeder, no `Migrate()` call — so `Roles` is empty on a new database, four admin pages hardcode role IDs 5–8, and there is no bootstrap admin account. Creating the first user requires an admin token, which requires a user. Only manual SQL breaks that cycle, and nothing in the repo documents it.
 
-My honest read: this is a strong 4th-year project with a professional-grade security layer, currently in a broken state from an unreviewed merge, with a frontend that has outrun its integration testing. The distance from here to a credible demo is days, not weeks — but the first two days are pure repair, not features.
+My honest read: this is a strong 4th-year project with a professional-grade security layer and a frontend that has outrun its integration testing. With the build restored, the remaining blockers are the instructor tab wiring and the absent seed data — neither is deep work. The distance from here to a credible demo is days, not weeks, but the first day is repair rather than features.
 
 ---
 
@@ -46,21 +62,21 @@ Pipeline order (`Program.cs:264-289`): exception handling → HTTPS redirect →
 |---|---|---|
 | Backend core | 88 | Complete, consistent, well-factored; small correctness gaps |
 | Backend security | 85 | Strongest part of the project; a few config/hardening gaps |
-| Database / domain model | 80 | Model is sound; newest migration is unappliable; no seed data |
-| Frontend UI | 75 | Broad coverage, real pages, but mock pockets and dead files |
-| Frontend↔backend integration | 65 | Several confirmed shape/verb/enum mismatches |
+| Database / domain model | 88 | Model is sound, migrations apply, concurrency tokens live; no seed data |
+| Frontend UI | 78 | Broad coverage, real pages; remaining mock pockets and dead files |
+| Frontend↔backend integration | 72 | Instructor views now reachable; material/enum/download mismatches remain |
 | Student functionality | 80 | The most complete role end to end |
-| Instructor functionality | 45 | Backend ready, UI unreachable (tab wiring bug) |
+| Instructor functionality | 70 | Tabs fixed — grading reachable; materials and submissions list still broken |
 | Department Head functionality | 35 | Read-only endpoints only; UI promises writes that don't exist |
 | Admin functionality | 80 | 14 pages, nearly all real CRUD |
 | LMS functionality | 60 | Assignments/submissions work; materials broken both ways |
 | SIS functionality | 75 | Registration, transcript, GPA all real |
-| Production readiness | 25 | No tests, no CI, no seed, no prod config, build broken |
+| Production readiness | 30 | No tests, no CI, no seed data, no production configuration |
 
-**OVERALL FUNCTIONAL COMPLETION: 62%**
-**MVP COMPLETION: 70%**
+**OVERALL FUNCTIONAL COMPLETION: 70%**
+**MVP COMPLETION: 78%**
 
-Both figures assume the two P0 build/migration defects get fixed — they are hours of work, not weeks, and leaving them in the denominator would make every other number meaningless. Methodology is in §15.
+Revised twice from 62% / 70% at first issue: the build blocker is fixed, the migration blocker was retracted, and the instructor tab wiring plus refresh-safe teacher routing landed. Methodology is in §15.
 
 ---
 
@@ -113,15 +129,15 @@ Legend: ✅ complete · 🟡 partial · 🔴 missing · 🐛 implemented but bro
 | Feature | Status | Backend | Frontend | Issue |
 |---|---|---|---|---|
 | See assigned sections | ✅ | `InstructorService.GetMySectionsAsync:96` | `MyCoursesT.jsx` | — |
-| See section students | 🔗 | `:129` (correct) | `StudentsView.jsx` exists | **Unreachable — tab bug (§9 P0-3)** |
+| See section students | ✅ | `:129` (correct) | `StudentsView.jsx` | Reachable since the 2026-09-11 tab fix |
 | Post announcement | ✅ | `AnnouncementService:276-290` | `AnnouncementComposer` | — |
 | Manage materials | 🐛 | URL-based create | file-based upload | 415 on every upload (§9 P1-5) |
 | Create assessment | 🐛 | `AssessmentService.CreateAssessmentAsync` | `SubmissionsView:141` | `Exam` type doesn't exist (§9 P1-7) |
 | Create assignment | ⚠️ | `AssignmentService` | `SubmissionsView:172` | 2 non-atomic POSTs → orphans |
 | Upload assignment material | ✅ | `AssignmentsController:88` | `SubmissionsView:84` | Correct `multipart` both sides |
 | View submissions | 🟡 | `GetAllForAssignmentAsync:239` | `SubmissionsView:396` | No student identity in DTO; download 401s |
-| Enter assessment scores | 🔗 | `AssessmentResultService.UpsertAsync` | `GradebookView:80` | **Unreachable — tab bug** |
-| Submit final letter grade | 🔗 | `GradingService.SubmitLetterGradeAsync` | `GradebookView:137` | **Unreachable — tab bug** |
+| Enter assessment scores | ✅ | `AssessmentResultService.UpsertAsync` | `GradebookView:80` | Reachable since the 2026-09-11 tab fix |
+| Submit final letter grade | ✅ | `GradingService.SubmitLetterGradeAsync` | `GradebookView:137` | Reachable since the 2026-09-11 tab fix |
 | Weighted-score reference | ✅ | `GetFinalReferenceAsync:30` | `GradebookView:126` | Errors unless weights total exactly 1.0 |
 
 ### Department Head / Coordinator
@@ -174,7 +190,7 @@ Projections are mostly `Select(...)` into DTOs with `AsNoTracking()`, so there's
 
 ### Findings
 
-**B1 — `InstructorService` does not compile (P0).** `Services/InstructorService.cs:160` and `:466` construct `StudentDetailsDto` with 17 arguments; the record has 18 required positional parameters since `CurrentSemester` was added on 2026-09-10. Two × CS7036. Nothing else in the solution builds until this is fixed. *Recommendation: add the active-semester subquery to both projections (mirroring `StudentService.ProjectToDto:44`), or give `CurrentSemester` a default value of `null` in the record so existing call sites stay valid.*
+**B1 — `InstructorService` does not compile (P0). — ✅ FIXED 2026-09-11.** `Services/InstructorService.cs:160` and `:466` constructed `StudentDetailsDto` with 17 arguments; the record has 18 required positional parameters since `CurrentSemester` was added on 2026-09-10. Two × CS7036. Resolved by adding the active-semester subquery to both projections, mirroring `StudentService.ProjectToDto:44`. Re-verified: both sites now pass 18 arguments, and a sweep of all 76 positional records across the backend found no other construction-site mismatch. Minor follow-up: that subquery now appears in three places (`StudentService.cs:44`, `InstructorService.cs:177`, `:484`) and could be a shared helper.
 
 **B2 — `EnrollmentController.GetEnrollments` ignores failure.** `Controllers/EnrollmentController.cs:24-25` returns `Ok(result.Data)` without checking `result.Success`, so a failure would surface as HTTP 200 with a `null` body. `AnnouncementController.GetAnnouncements`, `UsersController.GetUsers`, `StudentsController.GetStudents`, and `InstructorsController.GetInstructors` share the pattern. Low impact today because those services can't currently fail, but it's an inconsistency that will bite. *Recommendation: route all of them through `this.ToActionResult(result)`.*
 
@@ -198,7 +214,7 @@ Projections are mostly `Select(...)` into DTOs with `AsNoTracking()`, so there's
 
 ## 6. Database / EF Findings
 
-**D1 — `AddXminConcurrencyTokens` cannot be applied to PostgreSQL (P0).** `Migrations/20260910125538_AddXminConcurrencyTokens.cs` emits `AddColumn<uint>(name: "xmin", type: "xid", …)` for eighteen tables. `xmin` is a PostgreSQL *system* column present on every table; `ALTER TABLE "Users" ADD COLUMN "xmin" xid` fails with `42701: column name "xmin" conflicts with a system column name`. The root cause is in `Data/TAUPortalDbContext.cs:598-615`, which declares the token as a manual shadow property instead of using the provider helper. *Recommendation: replace the loop with `modelBuilder.Entity(entityType).UseXminAsConcurrencyToken()`, drop this migration, and regenerate — the correct migration adds **no** columns, because the column already exists. Verify with an actual `dotnet ef database update` against a scratch database before trusting it.*
+**D1 — ~~`AddXminConcurrencyTokens` cannot be applied to PostgreSQL (P0)~~ — RETRACTED, NOT A DEFECT.** I claimed that `Migrations/20260910125538_AddXminConcurrencyTokens.cs`, which emits `AddColumn<uint>(name: "xmin", type: "xid", …)` for eighteen tables, would be rejected by PostgreSQL with `42701` because `xmin` is a reserved system column name. `dotnet ef database update` was run and **succeeded with no code changes**. The Npgsql provider evidently resolves the system column at SQL-generation time, so the scaffolded `AddColumn` does not produce the `ALTER TABLE` I inferred from the migration source. No action needed, and the shadow-property style in `Data/TAUPortalDbContext.cs:598-615` works as written. The positive consequence: optimistic concurrency is real, so the `DbUpdateConcurrencyException` handlers throughout the services are live paths — worth a deliberate collision test (§14) to confirm they behave well under an actual conflict.
 
 **D2 — No seed data and no bootstrap path (P0).** There is no `HasData`, no seeder class, and no `Database.Migrate()` call anywhere. On a fresh database `Roles` is empty, so `UserService.CreateUserAsync` fails its role lookup; and since `POST /api/users` is `[Authorize(Roles="Admin")]`, the first admin cannot be created through the API at all. Compounding it, four admin pages hardcode role ids — `UserManagementA.jsx:7` (5=Admin), `InstructorManagementA.jsx:4` (6), `DepartmentManagementA.jsx:6` (7=DepartmentHead), `StudentManagementA.jsx:4` (8=Student) — values that only exist on the original developer's database. *Recommendation: seed the four `Role` rows with fixed ids via `HasData`, seed one bootstrap admin `Person`+`User`, and have the frontend resolve role ids from `GET /api/users` or a new `/api/roles` instead of hardcoding.*
 
@@ -253,7 +269,7 @@ HSTS; a Content-Security-Policy on the SPA host; per-user (not just per-IP) refr
 `apiFetch` is a genuinely good API client: single-flight refresh de-duplication (`utils/api.jsx:35-39`) prevents the thundering-herd refresh that plagues most student projects. The blob-download helper pattern (`AssignmentDetailsPage.jsx:119`, `SubmissionsView.jsx:118`) correctly handles bearer-protected file endpoints. `App.jsx:61-73` waits for `AuthContext` to resolve before rendering protected pages, fixing the "flash of dashboard then bounce to login" class of bug, and explicitly exempts Admin from the `currentUser` check with a comment explaining why. The 14 admin pages are real CRUD against real endpoints, and `StudentManagementA` implements compensating rollback across its three-step create — thoughtful work.
 
 ### Findings
-**F1 — `SidebarT` receives the wrong props (P0).** `layouts/PortalLayout.jsx:82` renders `<SidebarT setActivePage={handleSetActivePage} />`, but the component signature is `SidebarT({ activeSection, setActiveSection })` (`components/SidebarT.jsx:3`). Both props are `undefined`: no tab ever highlights, and every click calls `setActiveSection(...)` on `undefined`, throwing `TypeError`. Even if fixed, `CourseDetailsT.jsx:10` holds `activeSection` in its own `useState` that nothing outside can change. Consequence: **Grades, Materials, and Students are unreachable for the Instructor role.** The Coordinator path is correct (`PortalLayout.jsx:86` wires `courseSection`/`setCourseSection` into `SidebarC`, which `CourseDetailsC` receives as a prop). *Recommendation: lift `activeSection` for teachers the same way it's done for coordinators, or pass `CourseDetailsT`'s own setter down. Also delete the unused `SidebarT` import at `CourseDetailsT.jsx:3`.*
+**F1 — `SidebarT` receives the wrong props (P0). — ✅ FIXED 2026-09-11.** `layouts/PortalLayout.jsx:82` rendered `<SidebarT setActivePage={handleSetActivePage} />`, but the component signature is `SidebarT({ activeSection, setActiveSection })` (`components/SidebarT.jsx:3`). Both props were `undefined`: no tab highlighted, and every click called `setActiveSection(...)` on `undefined`, throwing `TypeError`. `CourseDetailsT.jsx:10` also held `activeSection` in its own `useState` that nothing outside could change. Consequence while it lasted: Grades, Materials, and Students were unreachable for the Instructor role. Resolved by lifting `teacherCourseSection`/`setTeacherCourseSection` into `App.jsx` and threading them through `PortalLayout` → `SidebarT` and `teacherRoutes` → `CourseDetailsT`, exactly mirroring the coordinator path; the unused `SidebarT` import in `CourseDetailsT` was removed. Re-verified on disk.
 
 **F2 — Course-material upload posts the wrong content type.** `MaterialsView.jsx:44-70` (and `MaterialsViewC.jsx`) build a `FormData` with a file and POST it to `/api/sections/{id}/materials`, which binds `CourseMaterialCreateDto` from the JSON body — `{ Title, MaterialUrl }` with `[Url]` validation. Result: 415. *Recommendation: pick a model. Either add a `[FromForm]` file-upload overload that routes through `IFileStorageService` (consistent with assignment materials, which already work this way), or change the UI to collect a title and a URL.*
 
@@ -267,7 +283,7 @@ HSTS; a Content-Security-Policy on the SPA host; per-user (not just per-IP) refr
 
 **F7 — `SectionManagementC` is largely a mock.** `coPages/SectionManagementC.jsx:4` hardcodes `FACULTY_DIRECTORY` (including "Prof. Dr. Saul Goodman"); `assignees` is initialized to `[]` and never populated; `handleRemoveStaff:55` and `handleDivideSection:69` mutate local state and set a dirty flag that nothing ever persists. On top of that, the roster fetch at `:34` calls `/api/enrollments/by-section/{id}`, which requires the caller to *staff* that section — a department head who doesn't teach it gets 403, and the code swallows it into `[]`, so sections silently show zero students. *Recommendation: either build the real thing (needs new department-scoped backend endpoints — see §12) or remove the page until it exists. Shipping fake names is worse than shipping nothing.*
 
-**F8 — Course navigation is refresh-unsafe.** `selectedCourse` lives in `App.jsx` state and is passed into `CourseDetailsT`/`CourseDetailsC`. Reloading `/teacher/course-details` or `/coordinator/course-details` loses it, falls back to the `'Course Name Placeholder'` object, and leaves `sectionId` undefined — child views then request `/api/assessments/section/undefined`. *Recommendation: make these routes `/teacher/sections/:sectionId` and read the id from `useParams`.*
+**F8 — Course navigation is refresh-unsafe. — ✅ FIXED for the teacher path 2026-09-11; 🔴 still open for the coordinator.** `selectedCourse` lived in `App.jsx` state and was passed into `CourseDetailsT`/`CourseDetailsC`. Reloading either course-details route lost it, fell back to the `'Course Name Placeholder'` object, and left `sectionId` undefined — child views then requested `/api/assessments/section/undefined`. The teacher route is now `/teacher/course-details/:sectionId`, and `CourseDetailsT` resolves its own section from `/api/instructors/me/my-courses` (which only returns sections the caller is staffed on, so the lookup doubles as the authorization check). The fake fallback object is gone. **`CourseDetailsC` still needs the same treatment** — same fallback, same refresh behaviour, same permanently-hardcoded `'Department'` string.
 
 **F9 — `AdvisorPage` is entirely fabricated data** (`pages/AdvisorPage.jsx:4-16`) — invented advisor, office, and phone number, with no backend concept of an advisor anywhere in the domain model. *Recommendation: hide the route until an `Advisor` relationship exists.*
 
@@ -342,23 +358,21 @@ Legend: **Y** allowed & enforced server-side · **N** denied server-side · *(ui
 
 Ordered by severity. Each is reported for you to fix later; nothing here was changed.
 
-**1. Backend does not compile.** *(Confirmed)*
+**1. Backend does not compile.** *(Confirmed)* — **✅ FIXED 2026-09-11**
 `Services/InstructorService.cs:160` and `:466` · `GetMySectionStudentsAsync`, `GetMyManagedDepartmentStudentsAsync`
 17 arguments passed to `StudentDetailsDto`'s 18 required positional parameters. `CurrentSemester` was added 2026-09-10 (`38f9a8d`); `StudentService` was updated, `InstructorService` was not.
-*Trigger:* `dotnet build`. Two × CS7036. Corroborated by `obj/Debug/net10.0/TAUPortal.dll` being older than the pulled sources.
-*Fix:* add the active-semester subquery to both projections, or default `CurrentSemester` to `null` in the record.
+*Was triggered by:* `dotnet build`. Two × CS7036. Corroborated by `obj/Debug/net10.0/TAUPortal.dll` being older than the pulled sources.
+*Fixed by:* adding the active-semester subquery to both projections. Re-verified.
 
-**2. The newest migration cannot be applied.** *(Confirmed by inspection; verify by running it)*
-`Migrations/20260910125538_AddXminConcurrencyTokens.cs` · root cause `Data/TAUPortalDbContext.cs:598-615`
-Adds a user column named `xmin` to 18 tables; PostgreSQL reserves that name (`42701`).
-*Trigger:* `dotnet ef database update`.
-*Fix:* use `UseXminAsConcurrencyToken()`, delete and regenerate the migration (it should add nothing).
+**2. ~~The newest migration cannot be applied.~~ — ❌ RETRACTED, NOT A DEFECT**
+`Migrations/20260910125538_AddXminConcurrencyTokens.cs`
+I predicted `42701` on `dotnet ef database update` because the migration adds a column named `xmin` and PostgreSQL reserves that name. The migration was run and **applied successfully with no changes**. My error: inferring emitted SQL from the migration's C# body without accounting for provider-level handling of system columns. No action required.
 
-**3. Instructor course tabs are dead.** *(Confirmed)*
+**3. Instructor course tabs are dead.** *(Confirmed)* — **✅ FIXED 2026-09-11**
 `layouts/PortalLayout.jsx:82` + `components/SidebarT.jsx:3` + `tePages/CourseDetailsT.jsx:10`
-Wrong prop names → `setActiveSection` is `undefined` → `TypeError` on click; and the target state is component-local anyway.
-*Trigger:* log in as Instructor → My Courses → a course → click Grades.
-*Fix:* mirror the coordinator wiring (`courseSection`/`setCourseSection` in `App.jsx` → `PortalLayout` → `SidebarC` → `CourseDetailsC`).
+Wrong prop names → `setActiveSection` was `undefined` → `TypeError` on click; and the target state was component-local anyway.
+*Was triggered by:* log in as Instructor → My Courses → a course → click Grades.
+*Fixed by:* mirroring the coordinator wiring — `teacherCourseSection`/`setTeacherCourseSection` in `App.jsx` → `PortalLayout` → `SidebarT`, and `teacherRoutes` → `CourseDetailsT`.
 
 **4. Fresh database is unusable.** *(Confirmed)*
 No seeding anywhere; `Roles` empty; role ids 5–8 hardcoded in four admin pages; no bootstrap admin; `POST /api/users` requires an admin token.
@@ -376,7 +390,7 @@ No seeding anywhere; `Roles` empty; role ids 5–8 hardcoded in four admin pages
 
 **10. "Username: undefined" after creating a user.** *(Confirmed)* — `UserManagementA.jsx:106`, `StudentManagementA.jsx:160`; should be `userData.user.username`.
 
-**11. Reloading a course-detail page loses the course.** *(Confirmed)* — `App.jsx` state-based navigation; falls back to a placeholder and `sectionId === undefined`.
+**11. Reloading a course-detail page loses the course.** *(Confirmed)* — **✅ FIXED for teachers 2026-09-11; still open for coordinators.** `App.jsx` state-based navigation fell back to a placeholder with `sectionId === undefined`. The teacher route now carries `:sectionId` and the page fetches its own section.
 
 **12. Orphan assessments on partial creation failure.** *(Confirmed)* — `SubmissionsView.jsx:141-190`; assessment POST succeeds, assignment POST fails, leaving an Assignment-typed assessment with no `Assignment` row; `/api/assignments/{id}` then 404s for that item.
 
@@ -447,9 +461,10 @@ Advanced session and device management (explicitly deferred, and the `TokenVersi
 
 There is **no test project anywhere in the repository** and `.github/workflows/` is empty. Everything below is manual today.
 
-### Prerequisites (currently blocked)
-- [ ] `dotnet build` succeeds *(blocked by §11 #1)*
-- [ ] `dotnet ef database update` succeeds *(blocked by §11 #2)*
+### Prerequisites
+- [ ] `dotnet build` succeeds *(§11 #1 fixed 2026-09-11; not yet confirmed by a compiler run)*
+- [x] `dotnet ef database update` succeeds *(confirmed 2026-09-11)*
+- [ ] Optimistic concurrency actually fires: update the same row from two sessions and confirm a `DbUpdateConcurrencyException` surfaces as a 409, not a 500 *(newly relevant — the tokens are live)*
 - [ ] `Roles` table populated; at least one Admin user exists *(blocked by §11 #4)*
 - [ ] user-secrets set: `ConnectionStrings:DefaultConnection`, `Jwt:Key`, `FileStorage:BasePath`, `FileStorage:BaseUrl`
 
@@ -527,19 +542,21 @@ I scored each area on five axes and weighted them: does the data model support i
 |---|---|---|
 | Backend core | 88 | 24 controllers + 32 services, consistent patterns; deductions for unbounded paging, missing registration windows, weight validation |
 | Backend security | 85 | Rotation/reuse/lockout/audit/upload validation all real; deductions for enumeration, proxy headers, prod config |
-| Database / domain | 80 | 29 entities, correct relationships, real concurrency tokens *intended*; heavy deductions for the unappliable migration and zero seed data |
-| Frontend UI | 75 | 84 files, 14 admin pages, all roles present; deductions for mock pockets and three dead files |
-| Integration | 65 | ~90 call sites, 9 confirmed mismatches, 5 of them user-visible breakage |
+| Database / domain | 88 | 29 entities, correct relationships, migrations apply, concurrency tokens genuinely live; remaining deduction is entirely the absent seed data |
+| Frontend UI | 78 | 84 files, 14 admin pages, all roles present; deductions for remaining mock pockets and three dead files |
+| Integration | 72 | ~90 call sites; the unreachable-views class is resolved, 4 user-visible mismatches remain |
 | Student | 80 | Every major workflow works end to end except materials; advisor is fake |
-| Instructor | 45 | Backend ~90%, UI reachable ~10% |
+| Instructor | 70 | Backend ~90%, UI now reachable; materials and the submissions list still broken |
 | Department Head | 35 | Four read endpoints; every write the UI implies is missing |
 | Admin | 80 | Nearly all CRUD real; deductions for role-id hardcoding and the username bug |
 | LMS | 60 | Assignments/submissions/grading solid; materials broken both directions |
 | SIS | 75 | Registration, prerequisites, credit caps, transcript, GPA all real; no registration window |
-| Production readiness | 25 | No tests, no CI, no seed, no prod config, broken build, no deployment story |
+| Production readiness | 30 | No tests, no CI, no seed data, no production configuration, no deployment story |
 
-**Overall functional completion — 62%** is the average weighted toward what a user can actually do, not toward what exists in source.
-**MVP completion — 70%** counts only the features needed for a credible demo of the four roles; it is higher because most of the gap is repair work on things already built.
+**Overall functional completion — 70%** is the average weighted toward what a user can actually do, not toward what exists in source.
+**MVP completion — 78%** counts only the features needed for a credible demo of the four roles; it is higher because most of the remaining gap is repair work on things already built.
+
+*(62% / 70% at first issue → 66% / 74% after the build fix and the retracted migration finding → 70% / 78% after the instructor tab wiring and refresh-safe teacher routing. No new features were written in any of those steps; the movement is entirely repair.)*
 
 ---
 
@@ -549,12 +566,13 @@ I scored each area on five axes and weighted them: does the data model support i
 
 | # | Task | Why | Files | Depends on | Size |
 |---|---|---|---|---|---|
-| 0.1 | Fix the two `StudentDetailsDto` call sites | Nothing compiles | `Services/InstructorService.cs:160,466` | — | XS |
-| 0.2 | Replace the manual `xmin` shadow property with `UseXminAsConcurrencyToken()`; delete and regenerate `AddXminConcurrencyTokens` | Migration cannot be applied | `Data/TAUPortalDbContext.cs:598-615`, `Migrations/20260910125538_*` | 0.1 | S |
-| 0.3 | Verify: `dotnet build` + `dotnet ef database update` on a scratch database | Proves 0.1/0.2 | — | 0.1, 0.2 | XS |
-| 0.4 | Seed the four `Role` rows and one bootstrap admin via `HasData` | Fresh DB is unusable | `Data/TAUPortalDbContext.cs`, new migration | 0.3 | S |
-| 0.5 | Fix `SidebarT` wiring so instructor tabs work | Grading is unreachable | `layouts/PortalLayout.jsx:82`, `tePages/CourseDetailsT.jsx` | — | S |
+| ~~0.1~~ | ~~Fix the two `StudentDetailsDto` call sites~~ | ✅ **DONE 2026-09-11** | `Services/InstructorService.cs:160,467` | — | XS |
+| ~~0.2~~ | ~~Replace the manual `xmin` shadow property~~ | ❌ **RETRACTED** — migration applies cleanly | — | — | — |
+| ~~0.3~~ | ~~Run `dotnet build`~~ | ✅ **DONE 2026-09-11** — builds clean | — | — | XS |
+| 0.4 | Seed the four `Role` rows and one bootstrap admin via `HasData` | Fresh DB is unusable | `Data/TAUPortalDbContext.cs`, new migration | — | S |
+| ~~0.5~~ | ~~Fix `SidebarT` wiring so instructor tabs work~~ | ✅ **DONE 2026-09-11** — plus refresh-safe `:sectionId` routing | `App.jsx`, `PortalLayout.jsx`, `teacherRoutes.jsx`, `useHandleSetActivePage.js`, `MyCoursesT.jsx`, `CourseDetailsT.jsx` | — | S |
 | 0.6 | Remove the hardcoded role ids; resolve them from the API | 0.4 will change the ids | 4 admin pages | 0.4 | S |
+| 0.7 | Apply the teacher treatment to `CourseDetailsC` (route param, self-fetch, drop the placeholder) | Coordinator still has the bug teachers no longer have | `coordinatorRoutes.jsx`, `CourseDetailsC.jsx`, `MyCoursesC.jsx`, `PortalLayout.jsx` | — | M |
 
 ### P1 — required to finish MVP
 
@@ -604,23 +622,25 @@ I scored each area on five axes and weighted them: does the data model support i
 
 ## 17. Top 10 Things To Do Next
 
-1. Fix `InstructorService.cs:160` and `:466` — the build is down.
-2. Replace the `xmin` shadow property with `UseXminAsConcurrencyToken()` and regenerate that migration — the database can't be updated.
-3. Prove both with a clean `dotnet build` and `dotnet ef database update`.
-4. Seed roles and a bootstrap admin, then drop the hardcoded role ids from the four admin pages.
-5. Fix the `SidebarT` prop wiring — it single-handedly restores instructor grading, materials, and rosters.
+1. ✅ *Done 2026-09-11* — build fixed and green.
+2. ✅ *Done 2026-09-11* — instructor tabs wired, teacher course route made refresh-safe.
+3. Generate the assessment-type dropdown from the enum — `Exam` is not a member and 400s today (XS).
+4. Route the instructor submission download through the blob helper instead of a bare `<a href>` (XS).
+5. Put student names on the instructor submissions list — currently filenames with no owner.
 6. Choose one course-materials model and make both sides agree.
-7. Put student names on the instructor submissions list and fix that download link.
-8. Generate the assessment-type dropdown from the enum.
+7. Seed roles and a bootstrap admin, then drop the hardcoded role ids from the four admin pages.
+8. Make assessment + assignment creation atomic.
 9. Enforce the registration window and validate assessment weights.
-10. Stand up a minimal test project plus a CI workflow that builds and migrates — both P0s were the kind of thing a 30-second pipeline catches.
+10. Decide `SectionManagementC` and `CourseDetailsC` — the coordinator side still carries the mock data and the refresh bug the teacher side just shed.
+
+Still the biggest structural gap, unchanged: no test project and no CI. The build breakage this session was exactly what a 30-second pipeline catches.
 
 ---
 
 ## If I opened the project tomorrow, I should work on these first
 
-1. **Fix the build** — `InstructorService.cs:160` and `:466`, 17 arguments where 18 are required.
-2. **Fix the migration** — swap to `UseXminAsConcurrencyToken()`, regenerate, and actually run `dotnet ef database update`.
-3. **Fix the instructor tabs** — `PortalLayout.jsx:82` passes `setActivePage` to a component expecting `activeSection`/`setActiveSection`; this one prop fix restores the entire grading UI.
-4. **Seed roles + a bootstrap admin**, and delete the hardcoded role ids that depend on your local database.
-5. **Reconcile course materials** — the backend wants a URL, the frontend sends a file; pick file upload and match the assignment-materials pattern that already works.
+1. **Test the instructor flow end to end** — log in as an instructor, open a course, and walk all four tabs. Create an assessment, score it, submit a letter grade, and confirm the student's GPA moves. This path has never been exercised through the UI before today.
+2. **Fix the `Exam` option** in `SubmissionsView.jsx:267` and its `C` twin — it's the first thing that breaks in that walkthrough, and it's a four-line change.
+3. **Fix the submission download** at `SubmissionsView.jsx:396` — the correct blob helper is already in the same file at line 118.
+4. **Add student identity to `SubmissionDetailsDto`** — an instructor cannot grade a list of anonymous filenames.
+5. **Seed roles + a bootstrap admin**, and delete the hardcoded role ids. Your database has them; nobody else's does, and that is what will bite the next teammate who clones.

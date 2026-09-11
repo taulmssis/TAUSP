@@ -47,7 +47,13 @@ export function useHandleSetActivePage() {
       // Teacher Pages
       case 'MyCoursesT': navigate('/teacher/my-courses'); break;
       case 'ProfilePageT': navigate('/teacher/profile'); break;
-      case 'CourseDetailsT': navigate('/teacher/course-details'); break;
+      case 'CourseDetailsT':
+        if (params.sectionId) {
+          navigate(`/teacher/course-details/${params.sectionId}`);
+        } else {
+          navigate('/teacher/my-courses');
+        }
+        break;
       case 'ChangePasswordT': navigate('/teacher/change-password'); break;
       case 'NotificationsT': navigate('/teacher/notifications'); break;
 
