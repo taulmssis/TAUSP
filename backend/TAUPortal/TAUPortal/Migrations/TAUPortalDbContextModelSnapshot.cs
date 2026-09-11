@@ -89,6 +89,33 @@ namespace TAUPortal.Migrations
                     b.ToTable("Announcements");
                 });
 
+            modelBuilder.Entity("TAUPortal.Models.Tables.AnnouncementRead", b =>
+                {
+                    b.Property<int>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("ID"));
+
+                    b.Property<int>("AnnouncementID")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("StudentID")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ID");
+
+                    b.HasIndex("StudentID");
+
+                    b.HasIndex("AnnouncementID", "StudentID")
+                        .IsUnique();
+
+                    b.ToTable("AnnouncementReads");
+                });
+
             modelBuilder.Entity("TAUPortal.Models.Tables.Assessment", b =>
                 {
                     b.Property<int>("ID")
@@ -1079,6 +1106,25 @@ namespace TAUPortal.Migrations
                     b.Navigation("Section");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("TAUPortal.Models.Tables.AnnouncementRead", b =>
+                {
+                    b.HasOne("TAUPortal.Models.Tables.Announcement", "Announcement")
+                        .WithMany()
+                        .HasForeignKey("AnnouncementID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("TAUPortal.Models.Tables.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Announcement");
+
+                    b.Navigation("Student");
                 });
 
             modelBuilder.Entity("TAUPortal.Models.Tables.Assessment", b =>

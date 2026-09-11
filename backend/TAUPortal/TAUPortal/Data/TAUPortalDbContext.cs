@@ -27,7 +27,7 @@ namespace TAUPortal.Data
         public DbSet<CoursePre> CoursePrerequisites { get; set; }
         public DbSet<Semester> Semesters { get; set; }
         public DbSet<Section> Sections { get; set; }
-        public DbSet<SectionStaff> SectionStaff {  get; set; }
+        public DbSet<SectionStaff> SectionStaff { get; set; }
         public DbSet<SectionMeeting> SectionMeetings { get; set; }
         public DbSet<Enrollment> Enrollments { get; set; }
         public DbSet<Assessment> Assessments { get; set; }
@@ -38,6 +38,7 @@ namespace TAUPortal.Data
         public DbSet<SubmissionFile> SubmissionFiles { get; set; }
         public DbSet<CourseMaterial> CourseMaterials { get; set; }
         public DbSet<Announcement> Announcements { get; set; }
+        public DbSet<AnnouncementRead> AnnouncementReads { get; set; }
         public DbSet<SectionGrade> SectionGrades { get; set; }
         public DbSet<GPARecord> GPARecords { get; set; }
         public DbSet<RefreshToken> RefreshTokens { get; set; }
@@ -90,12 +91,12 @@ namespace TAUPortal.Data
             modelBuilder.Entity<UniversityGpaPolicy>()
                 .HasKey(p => p.ID);
 
-                modelBuilder.Entity<CoursePre>()
-                .HasKey(cp => new
-                {
-                    cp.CourseID,
-                    cp.PreCourseID
-                });
+            modelBuilder.Entity<CoursePre>()
+            .HasKey(cp => new
+            {
+                cp.CourseID,
+                cp.PreCourseID
+            });
 
             modelBuilder.Entity<GPARecord>().
                 HasKey(g => new
@@ -306,6 +307,18 @@ namespace TAUPortal.Data
                 .HasForeignKey(a => a.DepartmentID)
                 .OnDelete(DeleteBehavior.SetNull);
 
+            modelBuilder.Entity<AnnouncementRead>()
+                .HasOne(r => r.Announcement)
+                .WithMany()
+                .HasForeignKey(r => r.AnnouncementID)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<AnnouncementRead>()
+                .HasOne(r => r.Student)
+                .WithMany()
+                .HasForeignKey(r => r.StudentID)
+                .OnDelete(DeleteBehavior.Cascade);
+
             modelBuilder.Entity<GPARecord>()
                 .HasOne(g => g.Student)
                 .WithMany(s => s.GPARecords)
@@ -314,7 +327,7 @@ namespace TAUPortal.Data
 
             modelBuilder.Entity<GPARecord>()
                 .HasOne(g => g.Semester)
-                .WithMany( s => s.GPARecords)
+                .WithMany(s => s.GPARecords)
                 .HasForeignKey(g => g.SemesterID)
                 .OnDelete(DeleteBehavior.Restrict);
 
@@ -356,7 +369,7 @@ namespace TAUPortal.Data
                 .HasIndex(u => u.UniversityEmail)
                 .IsUnique();
 
-            modelBuilder.Entity<User>(b => 
+            modelBuilder.Entity<User>(b =>
             {
                 b.Property(u => u.Username)
                 .HasMaxLength(50)
@@ -372,7 +385,7 @@ namespace TAUPortal.Data
                .IsRequired()
                .HasMaxLength(150);
 
-                modelBuilder.Entity<Faculty>(b =>
+            modelBuilder.Entity<Faculty>(b =>
             {
                 b.HasIndex(f => f.Name)
                 .IsUnique();
@@ -381,12 +394,6 @@ namespace TAUPortal.Data
                 .HasMaxLength(100).IsRequired();
             });
 
-            // 8 matches what StudentNumberHelper.GenerateStudentNumber actually
-            // produces (2-digit year + 2-digit dept + 3-digit sequence + 1 check
-            // digit). No IsFixedLength() here - that was the actual bug: Postgres
-            // was silently right-padding every 8-char value to fill a fixed-length
-            // character(9) column, and the trailing space leaked into usernames
-            // built from it.
             modelBuilder.Entity<Student>()
                 .Property(s => s.StudentNumber)
                 .HasMaxLength(8);
@@ -395,7 +402,7 @@ namespace TAUPortal.Data
                 .HasIndex(s => s.StudentNumber)
                 .IsUnique();
 
-            modelBuilder.Entity<Course>(b => 
+            modelBuilder.Entity<Course>(b =>
             {
                 b.Property(c => c.CourseCode)
                 .HasMaxLength(20)
@@ -426,11 +433,11 @@ namespace TAUPortal.Data
 
             modelBuilder.Entity<Section>(b =>
             {
-                b.HasIndex(s => new 
-                { 
-                    s.CourseID, 
-                    s.SemesterID, 
-                    s.SectionCode 
+                b.HasIndex(s => new
+                {
+                    s.CourseID,
+                    s.SemesterID,
+                    s.SectionCode
                 })
                  .IsUnique();
 
@@ -457,19 +464,23 @@ namespace TAUPortal.Data
                 .IsUnique();
 
             modelBuilder.Entity<AssessmentResult>()
-                .HasIndex(ar => new 
-                { 
-                    ar.AssessmentID, 
-                    ar.EnrollmentID 
+                .HasIndex(ar => new
+                {
+                    ar.AssessmentID,
+                    ar.EnrollmentID
                 })
                 .IsUnique();
 
             modelBuilder.Entity<StudentSubmission>()
-                .HasIndex(ss => new 
-                { 
-                    ss.AssignmentID, 
-                    ss.EnrollmentID 
+                .HasIndex(ss => new
+                {
+                    ss.AssignmentID,
+                    ss.EnrollmentID
                 })
+                .IsUnique();
+
+            modelBuilder.Entity<AnnouncementRead>()
+                .HasIndex(r => new { r.AnnouncementID, r.StudentID })
                 .IsUnique();
 
             modelBuilder.Entity<AuditLog>(b =>
@@ -511,9 +522,9 @@ namespace TAUPortal.Data
                 entity.Property(p => p.MaxCreditsPerSemester).HasPrecision(5, 2);
             });
 
-                modelBuilder.Entity<Course>()
-                .Property(c => c.TAUCredits)
-                .HasPrecision(3, 1);
+            modelBuilder.Entity<Course>()
+            .Property(c => c.TAUCredits)
+            .HasPrecision(3, 1);
 
             modelBuilder.Entity<Course>()
                 .Property(c => c.ECTSCredits)

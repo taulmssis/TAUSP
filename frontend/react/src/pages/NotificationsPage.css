@@ -1,0 +1,196 @@
+/* Scoped to NotificationsPage - see the "np-" prefix convention used by every
+   other redesigned page (dash-, sb-, home-, pi-, tb-, reg-) to avoid colliding
+   with shared/global classnames. */
+
+.np-counts-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    font-size: 0.82rem;
+}
+
+.np-unread-count {
+    font-weight: 700;
+    color: var(--topbar-bg, #645067);
+}
+
+.np-total-count {
+    color: var(--text-muted, #666);
+    font-weight: 500;
+}
+
+.np-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.np-item {
+    text-align: left;
+    cursor: pointer;
+    padding: 16px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color, #e0e0e0);
+    font: inherit;
+    width: 100%;
+    transition: background-color 0.15s ease;
+}
+
+.np-item-unread {
+    background-color: var(--sidebar-bg, #f6eff7);
+    border-left: 4px solid var(--topbar-bg, #645067);
+}
+
+.np-item-read {
+    background-color: #ffffff;
+    border-left: 1px solid var(--border-color, #e0e0e0);
+}
+
+.np-item-unread:hover {
+    background-color: #ecdcef;
+}
+
+.np-item-read:hover {
+    background-color: #f4f2f5;
+}
+
+.np-item-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 6px;
+}
+
+.np-item-title {
+    font-size: 1rem;
+    color: #333;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.np-unread-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--topbar-bg, #645067);
+    flex-shrink: 0;
+}
+
+.np-item-time {
+    font-size: 0.78rem;
+    color: #888;
+    white-space: nowrap;
+}
+
+.np-item-content {
+    font-size: 0.88rem;
+    color: #555;
+    margin: 0;
+}
+
+/* Detail modal */
+
+.np-modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(20, 15, 25, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    padding: 16px;
+}
+
+.np-modal {
+    background-color: #fff;
+    border-radius: 10px;
+    border-top: 5px solid var(--topbar-bg, #645067);
+    max-width: 520px;
+    width: 100%;
+    max-height: 80vh;
+    overflow-y: auto;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.3);
+}
+
+.np-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 20px 24px 0 24px;
+}
+
+.np-modal-title {
+    margin: 0;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #2c2430;
+}
+
+.np-modal-close {
+    background: none;
+    border: none;
+    font-size: 1.15rem;
+    cursor: pointer;
+    color: #999;
+    line-height: 1;
+    padding: 2px;
+}
+
+.np-modal-close:hover {
+    color: var(--topbar-bg, #645067);
+}
+
+.np-modal-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    padding: 14px 24px 18px 24px;
+}
+
+.np-modal-meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--topbar-bg, #645067);
+    background-color: var(--sidebar-bg, #f6eff7);
+    padding: 5px 12px;
+    border-radius: 20px;
+    white-space: nowrap;
+}
+
+.np-modal-meta-item i {
+    font-size: 0.72rem;
+}
+
+.np-modal-divider {
+    border: none;
+    border-top: 1px solid var(--border-color, #e0e0e0);
+    margin: 0;
+}
+
+.np-modal-content {
+    padding: 18px 24px 24px 24px;
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.65;
+    color: #333;
+    white-space: pre-wrap;
+}
+
+@media (max-width: 480px) {
+    .np-modal-meta-item {
+        font-size: 0.74rem;
+    }
+}

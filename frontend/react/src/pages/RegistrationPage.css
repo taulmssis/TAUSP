@@ -19,12 +19,9 @@
 }
 
 .reg-topbar-logo {
-    height: 30px;
-    width: 30px;
+    height: 32px;
+    width: auto;
     object-fit: contain;
-    border-radius: 6px;
-    background: #fff;
-    padding: 2px;
 }
 
 .reg-topbar-word {
@@ -541,6 +538,7 @@
     position: relative;
     animation: reg-pop-in 0.18s ease;
 }
+
 .reg-modal-close {
     position: absolute;
     top: 12px;

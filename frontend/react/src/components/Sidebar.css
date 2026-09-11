@@ -1,12 +1,3 @@
-/* Student Sidebar - every rule here is scoped under .sb-page so it only
-   touches THIS sidebar. Sidebar.jsx keeps the original global classes
-   (.sidebar, .widget-box, .nav-item, .submenu, .sub-item, .block-title,
-   .mobile-menu-toggle, .mobile-expanded) alongside the new sb- ones purely so
-   the existing mobile-toggle/responsive behavior in index.css keeps working
-   unchanged - but every VISUAL override below is written as ".sb-page X",
-   never bare "X", so SidebarT/SidebarC/SidebarMainA/SidebarMainC (which reuse
-   those same class names for other roles) are completely unaffected. */
-
 .sb-page {
     width: 220px;
 }
@@ -96,7 +87,7 @@
 .sb-page .sb-nav-item.active {
     background: var(--sidebar-bg);
     color: var(--topbar-bg);
-    border-left: 3px solid var(--accent-red);
+    border-left: 3px solid var(--topbar-bg);
     font-weight: 700;
     padding-left: 10px;
 }
@@ -110,7 +101,7 @@
 }
 
 .sb-page .sb-nav-item.active .sb-nav-icon {
-    color: var(--accent-red);
+    color: var(--topbar-bg);
 }
 
 .sb-page .sb-nav-icon-small {

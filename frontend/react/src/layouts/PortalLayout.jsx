@@ -10,6 +10,7 @@ import SidebarT from '../components/SidebarT';
 import SidebarC from '../components/SidebarC';
 import SidebarMainC from '../components/SidebarMainC';
 import SidebarMainA from '../components/SidebarMainA';
+import { AnnouncementsProvider } from '../context/AnnouncementsContext';
 
 export default function PortalLayout({
     userRole,
@@ -25,6 +26,7 @@ export default function PortalLayout({
     const isTeacher = userRole === 'teacher' || userRole === 'instructor';
     const isCoordinator = userRole === 'coordinator' || userRole === 'departmenthead';
     const isAdmin = userRole === 'admin';
+    const isStudent = !isTeacher && !isCoordinator && !isAdmin;
     const isCourseDetailC = location.pathname === '/coordinator/course-details';
     const isCourseDetailT = location.pathname.startsWith('/teacher/course-details');
 
@@ -34,6 +36,14 @@ export default function PortalLayout({
             ? 'SectionManagementC'
             : location.pathname.startsWith('/coordinator/student-management')
                 ? 'StudentManagementC'
+                : '';
+
+    const studentActivePage = location.pathname.startsWith('/home')
+        ? 'home'
+        : location.pathname.startsWith('/dashboard')
+            ? 'dashboard'
+            : location.pathname.startsWith('/my-courses')
+                ? 'my-courses'
                 : '';
 
     const adminActivePage = location.pathname.startsWith('/admin/users')
@@ -64,7 +74,7 @@ export default function PortalLayout({
                                                         ? 'AnnouncementsPageA'
                                                         : '';
 
-    return (
+    const content = (
         <div className="app-container">
             {isTeacher ? (
                 <TopbarT setActivePage={handleSetActivePage} userRole={userRole} />
@@ -90,11 +100,15 @@ export default function PortalLayout({
                 ) : isAdmin ? (
                     <SidebarMainA activePage={adminActivePage} setActivePage={handleSetActivePage} />
                 ) : (
-                    <Sidebar setActivePage={handleSetActivePage} />
+                    <Sidebar setActivePage={handleSetActivePage} activePage={studentActivePage} />
                 )}
 
                 {children}
             </div>
         </div>
     );
+
+    return isStudent ? (
+        <AnnouncementsProvider>{content}</AnnouncementsProvider>
+    ) : content;
 }

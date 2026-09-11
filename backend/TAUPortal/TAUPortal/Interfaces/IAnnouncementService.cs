@@ -32,5 +32,10 @@ namespace TAUPortal.Interfaces
             int id,
             int userId,
             CancellationToken cancellationToken = default);
+
+        Task<ServiceResult<AnnouncementDetailsDto>> MarkAnnouncementReadForStudentAsync(
+            int announcementId,
+            int studentId,
+            CancellationToken cancellationToken = default);
     }
 }

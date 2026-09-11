@@ -10,6 +10,9 @@ namespace TAUPortal.Dtos.Announcement
         int? SectionID,
         int? DepartmentID,
         DateTime CreatedAt,
-        int UserID
+        int UserID,
+        string? AuthorName = null,
+        string? ScopeLabel = null,
+        bool IsRead = false
     );
 }

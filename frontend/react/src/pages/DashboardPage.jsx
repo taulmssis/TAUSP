@@ -1,14 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { apiFetch } from '../utils/api';
-import { useAnnouncements } from '../utils/useAnnouncements';
+import { useAnnouncementsContext } from '../context/AnnouncementsContext';
 import { useUpcomingEvents } from '../utils/useUpcomingEvents';
-import { formatEventWhen } from '../utils/time';
+import { formatEventWhen, formatRelativeTime } from '../utils/time';
 import AcademicWarningBanner from '../components/AcademicWarningBanner';
 import './DashboardPage.css';
 
-// Small inline icon set, same approach as RegistrationPage.jsx - self-contained
-// SVGs rather than the FontAwesome classes, so this doesn't depend on whichever
-// stylesheet/CDN link happens to be loaded on the page that hosts this component.
 const Icon = {
     Layers: (p) => (
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" {...p}>
@@ -74,8 +71,6 @@ const Icon = {
     ),
 };
 
-// Card color cycles through this palette by position (see CourseCard) so
-// cards next to each other are always visibly different colors.
 const ACCENTS = ['purple', 'teal', 'blue', 'yellow', 'cyan', 'rose', 'indigo'];
 
 function EmptyState({ icon, title, hint }) {
@@ -91,12 +86,6 @@ function EmptyState({ icon, title, hint }) {
 function CourseCard({ course, index, onClick }) {
     const courseNameVal = course.courseName || course.title;
     const codeVal = course.courseCode || course.sectionCode || course.code;
-
-    // Color by position in the list rather than a hash of the course's own
-    // fields - a hash can put two different courses in the same bucket, which
-    // (especially with only a handful of courses on screen) reads as "these
-    // cards all look the same". Cycling through the palette by index instead
-    // guarantees neighboring cards are never the same color.
     return (
         <button
             type="button"
@@ -132,7 +121,7 @@ export default function DashboardPage({ setActivePage }) {
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState(null);
 
-    const { announcements, error: announcementsError } = useAnnouncements();
+    const { announcements, error: announcementsError } = useAnnouncementsContext();
     const { events: upcomingEvents, error: eventsError } = useUpcomingEvents(3);
 
     useEffect(() => {
@@ -225,10 +214,35 @@ export default function DashboardPage({ setActivePage }) {
                         {!announcementsError &&
                             announcements?.map((item, i) => (
                                 <div className="dash-list-item" key={i}>
-                                    <strong>{item.title}</strong>
-                                    <span className="dash-muted-text">{item.date}</span>
+                                    <strong>
+                                        {item.title}
+                                        {!item.isRead && (
+                                            <span
+                                                aria-label="Unread"
+                                                style={{
+                                                    display: 'inline-block',
+                                                    width: '6px',
+                                                    height: '6px',
+                                                    borderRadius: '50%',
+                                                    backgroundColor: '#645067',
+                                                    marginLeft: '6px',
+                                                }}
+                                            />
+                                        )}
+                                    </strong>
+                                    <span className="dash-muted-text">{formatRelativeTime(item.createdAt)}</span>
                                 </div>
                             ))}
+                        <a
+                            href="#"
+                            className="dash-widget-link"
+                            onClick={(e) => {
+                                e.preventDefault();
+                                if (setActivePage) setActivePage('Notifications');
+                            }}
+                        >
+                            Go to announcements <Icon.ArrowRight />
+                        </a>
                     </div>
                 </section>
 

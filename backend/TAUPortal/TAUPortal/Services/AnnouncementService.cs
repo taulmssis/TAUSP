@@ -78,8 +78,8 @@ namespace TAUPortal.Services
         }
 
         public async Task<ServiceResult<List<AnnouncementDetailsDto>>> GetAnnouncementsForStudentAsync(
-    int studentId,
-    CancellationToken cancellationToken = default)
+            int studentId,
+            CancellationToken cancellationToken = default)
         {
             var student = await _context.Students
                 .AsNoTracking()
@@ -97,20 +97,131 @@ namespace TAUPortal.Services
 
             var announcements = await _context.Announcements
                 .AsNoTracking()
+                .Include(a => a.User).ThenInclude(u => u.Person)
+                .Include(a => a.User).ThenInclude(u => u.Role)
+                .Include(a => a.Department)
+                .Include(a => a.Section).ThenInclude(s => s.Course)
                 .Where(a =>
                     a.AudienceScope == AnnouncementScope.All ||
                     (a.AudienceScope == AnnouncementScope.Department && a.DepartmentID == student.DepartmentID) ||
                     (a.AudienceScope == AnnouncementScope.Section && a.SectionID != null && enrolledSectionIds.Contains(a.SectionID.Value)))
                 .OrderByDescending(a => a.CreatedAt)
-                .Select(ProjectToDto)
                 .ToListAsync(cancellationToken);
+
+            var readAnnouncementIds = (await _context.AnnouncementReads
+                .AsNoTracking()
+                .Where(r => r.StudentID == studentId)
+                .Select(r => r.AnnouncementID)
+                .ToListAsync(cancellationToken))
+                .ToHashSet();
+
+            var result = announcements
+                .Select(a => ToEnrichedDto(a, readAnnouncementIds.Contains(a.ID)))
+                .ToList();
 
             return new ServiceResult<List<AnnouncementDetailsDto>>
             {
                 Success = true,
-                Data = announcements
+                Data = result
             };
         }
+        public async Task<ServiceResult<AnnouncementDetailsDto>> MarkAnnouncementReadForStudentAsync(
+            int announcementId,
+            int studentId,
+            CancellationToken cancellationToken = default)
+        {
+            var announcement = await _context.Announcements
+                .AsNoTracking()
+                .Include(a => a.User).ThenInclude(u => u.Person)
+                .Include(a => a.User).ThenInclude(u => u.Role)
+                .Include(a => a.Department)
+                .Include(a => a.Section).ThenInclude(s => s.Course)
+                .FirstOrDefaultAsync(a => a.ID == announcementId, cancellationToken);
+
+            if (announcement == null)
+                return Fail<AnnouncementDetailsDto>(ErrorType.NotFound, "Announcement not found.");
+
+            var alreadyRead = await _context.AnnouncementReads
+                .AnyAsync(r => r.AnnouncementID == announcementId && r.StudentID == studentId, cancellationToken);
+
+            if (!alreadyRead)
+            {
+                _context.AnnouncementReads.Add(new AnnouncementRead
+                {
+                    AnnouncementID = announcementId,
+                    StudentID = studentId,
+                    ReadAt = DateTime.UtcNow
+                });
+
+                try
+                {
+                    await _context.SaveChangesAsync(cancellationToken);
+                }
+                catch (DbUpdateException)
+                {}
+            }
+
+            return new ServiceResult<AnnouncementDetailsDto>
+            {
+                Success = true,
+                Data = ToEnrichedDto(announcement, isRead: true)
+            };
+        }
+
+        private static AnnouncementDetailsDto ToEnrichedDto(Announcement a, bool isRead)
+        {
+            return new AnnouncementDetailsDto(
+                a.ID,
+                a.Title,
+                a.Content,
+                a.AudienceScope,
+                a.SectionID,
+                a.DepartmentID,
+                a.CreatedAt,
+                a.UserID,
+                AuthorName: BuildAuthorLabel(a),
+                ScopeLabel: BuildScopeLabel(a),
+                IsRead: isRead
+            );
+        }
+        private static string BuildAuthorLabel(Announcement a)
+        {
+            var role = a.User.Role?.RoleName;
+
+            if (role == RoleType.Admin)
+                return "Admin";
+
+            if (role == RoleType.DepartmentHead)
+            {
+                var deptName = a.Department?.DepartmentName;
+                return deptName != null ? $"{deptName} Department Head" : "Department Head";
+            }
+
+            var name = $"{a.User.Person.FirstName} {a.User.Person.LastName}".Trim();
+
+            if (role == RoleType.Instructor)
+            {
+                    return $"Instructor {name}";
+            }
+
+            return name.Length > 0 ? name : "Unknown";
+        }
+
+        private static string BuildScopeLabel(Announcement a)
+        {
+            return a.AudienceScope switch
+            {
+                AnnouncementScope.All => "University-wide",
+                AnnouncementScope.Department => a.Department != null
+                    ? $"Department: {a.Department.DepartmentName}"
+                    : "Department",
+                AnnouncementScope.Section => a.Section != null
+                    ? $"Course: {a.Section.Course.CourseCode} (Sec {a.Section.SectionCode})"
+                    : "Section",
+                _ => "Unknown"
+            };
+        }
+
         public async Task<ServiceResult<AnnouncementDetailsDto>> CreateAnnouncementAsync(
             int userId,
             CallerContext caller,
@@ -258,11 +369,6 @@ namespace TAUPortal.Services
             };
         }
 
-        // Confirms the caller actually has authority over the scope they're posting/editing
-        // into: a section-scoped announcement requires staffing that section, a
-        // department-scoped one requires heading that department, and a university-wide
-        // "All" broadcast is restricted to admins since no section/department ownership
-        // check applies to it.
         private async Task<(ErrorType ErrorType, string Message)?> ValidateScopeAsync(
             AnnouncementScope scope,
             int? sectionId,

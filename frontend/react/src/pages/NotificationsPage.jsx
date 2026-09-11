@@ -1,49 +1,104 @@
-import React from 'react';
-import { useAnnouncements } from '../utils/useAnnouncements';
-import { formatRelativeTime, isRecent } from '../utils/time';
+import React, { useState } from 'react';
+import { useAnnouncementsContext } from '../context/AnnouncementsContext';
+import { formatRelativeTime } from '../utils/time';
+import './NotificationsPage.css';
 
 export default function NotificationsPage() {
-  const { announcements, loading, error } = useAnnouncements();
+    const { announcements, loading, error, markAsRead } = useAnnouncementsContext();
+    const [openItem, setOpenItem] = useState(null);
 
-  return (
-    <main className="content full-width">
-      <div className="page-header" style={{ marginBottom: '24px' }}>
-        <h1>Notifications</h1>
-        <p>Stay updated with your latest academic announcements and alerts.</p>
-      </div>
+    const unreadCount = announcements.filter((a) => !a.isRead).length;
 
-      {loading && <p>Loading notifications...</p>}
-      {error && <p style={{ color: 'red' }}>Couldn't load notifications: {error}</p>}
+    const handleOpen = (item) => {
+        setOpenItem(item);
+        if (!item.isRead) {
+            markAsRead(item.id);
+        }
+    };
 
-      {!loading && !error && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          {announcements.length === 0 ? (
-            <p>No notifications yet.</p>
-          ) : (
-            announcements.map((item) => {
-              const recent = isRecent(item.createdAt);
-              return (
-                <div
-                  key={item.id}
-                  style={{
-                    padding: '16px',
-                    borderRadius: '6px',
-                    border: '1px solid #e0e0e0',
-                    backgroundColor: recent ? '#fdf7fe' : '#ffffff',
-                    borderLeft: recent ? '4px solid #645067' : '1px solid #e0e0e0',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                    <h3 style={{ fontSize: '1rem', color: '#333', margin: 0 }}>{item.title}</h3>
-                    <span style={{ fontSize: '0.78rem', color: '#888' }}>{formatRelativeTime(item.createdAt)}</span>
-                  </div>
-                  <p style={{ fontSize: '0.88rem', color: '#555', margin: 0 }}>{item.content}</p>
+    return (
+        <main className="content full-width np-page">
+            <div className="page-header" style={{ marginBottom: '24px' }}>
+                <h1>Notifications</h1>
+                <p>Stay updated with your latest academic announcements and alerts.</p>
+            </div>
+
+            {loading && <p>Loading notifications...</p>}
+            {error && <p style={{ color: 'red' }}>Couldn't load notifications: {error}</p>}
+
+            {!loading && !error && (
+                <>
+                    {announcements.length > 0 && (
+                        <div className="np-counts-row">
+                            <span className="np-unread-count">{unreadCount} unread</span>
+                            <span className="np-total-count">
+                                {announcements.length} notification{announcements.length === 1 ? '' : 's'}
+                            </span>
+                        </div>
+                    )}
+
+                    <div className="np-list">
+                        {announcements.length === 0 ? (
+                            <p>No notifications yet.</p>
+                        ) : (
+                            announcements.map((item) => {
+                                const unread = !item.isRead;
+                                return (
+                                    <button
+                                        key={item.id}
+                                        type="button"
+                                        onClick={() => handleOpen(item)}
+                                        className={`np-item ${unread ? 'np-item-unread' : 'np-item-read'}`}
+                                    >
+                                        <div className="np-item-top">
+                                            <h3 className="np-item-title">
+                                                {item.title}
+                                                {unread && <span className="np-unread-dot" aria-label="Unread" />}
+                                            </h3>
+                                            <span className="np-item-time">{formatRelativeTime(item.createdAt)}</span>
+                                        </div>
+                                        <p className="np-item-content">{item.content}</p>
+                                    </button>
+                                );
+                            })
+                        )}
+                    </div>
+                </>
+            )}
+
+            {openItem && (
+                <div className="np-modal-overlay" onClick={() => setOpenItem(null)}>
+                    <div className="np-modal" onClick={(e) => e.stopPropagation()}>
+                        <div className="np-modal-header">
+                            <h2 className="np-modal-title">{openItem.title}</h2>
+                            <button
+                                type="button"
+                                onClick={() => setOpenItem(null)}
+                                aria-label="Close"
+                                className="np-modal-close"
+                            >
+                                <i className="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+
+                        <div className="np-modal-meta">
+                            <span className="np-modal-meta-item">
+                                <i className="fa-solid fa-user"></i> {openItem.authorName || 'Unknown'}
+                            </span>
+                            <span className="np-modal-meta-item">
+                                <i className="fa-solid fa-bullhorn"></i> {openItem.scopeLabel || '—'}
+                            </span>
+                            <span className="np-modal-meta-item">
+                                <i className="fa-solid fa-clock"></i> {formatRelativeTime(openItem.createdAt)}
+                            </span>
+                        </div>
+
+                        <hr className="np-modal-divider" />
+
+                        <p className="np-modal-content">{openItem.content}</p>
+                    </div>
                 </div>
-              );
-            })
-          )}
-        </div>
-      )}
-    </main>
-  );
+            )}
+        </main>
+    );
 }

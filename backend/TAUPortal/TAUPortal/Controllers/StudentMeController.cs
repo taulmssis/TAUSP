@@ -192,8 +192,20 @@ namespace TAUPortal.Controllers
             return Ok(result.Data);
         }
 
-        // Resolves the caller's Student.Id from their PersonId once, so every action that
-        // needs "my student row" doesn't repeat the same lookup + not-found handling.
+        [HttpPut("announcements/{id}/read")]
+        public async Task<IActionResult> MarkAnnouncementRead(int id, CancellationToken ct)
+        {
+            var caller = this.GetCaller();
+            if (caller == null) return Unauthorized();
+
+            var student = await ResolveMyStudentIdAsync(caller, ct);
+            if (!student.Success) return this.ToActionResult(student);
+
+            var result = await _announcementService.MarkAnnouncementReadForStudentAsync(id, student.Data, ct);
+            if (!result.Success) return this.ToActionResult(result);
+            return Ok(result.Data);
+        }
+
         private async Task<ServiceResult<int>> ResolveMyStudentIdAsync(CallerContext caller, CancellationToken ct)
         {
             var student = await _studentService.GetStudentByPersonIdAsync(caller.PersonId, ct);
