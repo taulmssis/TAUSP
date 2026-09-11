@@ -174,7 +174,8 @@ namespace TAUPortal.Services
                     e.Student.Person.Country,
                     e.Student.Person.City,
                     e.Student.Person.Address,
-                    e.Student.Person.Gender))
+                    e.Student.Person.Gender,
+                    _context.Semesters.Where(sem => sem.IsActive).Select(sem => sem.Name).FirstOrDefault()))
                 .ToListAsync(cancellationToken);
 
             return new ServiceResult<List<StudentDetailsDto>>
@@ -480,7 +481,8 @@ namespace TAUPortal.Services
                     s.Person.Country,
                     s.Person.City,
                     s.Person.Address,
-                    s.Person.Gender))
+                    s.Person.Gender,
+                    _context.Semesters.Where(sem => sem.IsActive).Select(sem => sem.Name).FirstOrDefault()))
                 .ToListAsync(cancellationToken);
 
             return new ServiceResult<List<StudentDetailsDto>>
