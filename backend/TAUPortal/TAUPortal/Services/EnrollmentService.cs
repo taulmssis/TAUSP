@@ -179,9 +179,16 @@ namespace TAUPortal.Services
             if (!authorized)
                 return Fail<List<EnrollmentDto>>(ErrorType.Forbidden, "You are not permitted to view this student's enrollments.");
 
+            // CHANGED: only Enrolled rows now - previously this had no Status filter at
+            // all, so a student who withdrew from a section and later re-enrolled in it
+            // (two separate Enrollment rows: one Withdrawn, one Enrolled, same section)
+            // showed up as two identical-looking course cards on both the Dashboard and
+            // "My Courses" pages, which is what this was backing. Completed/Dropped rows
+            // belong on the transcript (GetTranscriptAsync), not in "courses I'm
+            // currently taking", so this now only returns the active ones.
             var enrollments = await _context.Enrollments
                 .AsNoTracking()
-                .Where(e => e.StudentID == studentId)
+                .Where(e => e.StudentID == studentId && e.Status == EnrollmentStatus.Enrolled)
                 .OrderBy(e => e.ID)
                 .Select(ProjectToDto)
                 .ToListAsync(cancellationToken);

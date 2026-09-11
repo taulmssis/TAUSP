@@ -1,0 +1,214 @@
+/* Student Sidebar - every rule here is scoped under .sb-page so it only
+   touches THIS sidebar. Sidebar.jsx keeps the original global classes
+   (.sidebar, .widget-box, .nav-item, .submenu, .sub-item, .block-title,
+   .mobile-menu-toggle, .mobile-expanded) alongside the new sb- ones purely so
+   the existing mobile-toggle/responsive behavior in index.css keeps working
+   unchanged - but every VISUAL override below is written as ".sb-page X",
+   never bare "X", so SidebarT/SidebarC/SidebarMainA/SidebarMainC (which reuse
+   those same class names for other roles) are completely unaffected. */
+
+.sb-page {
+    width: 220px;
+}
+
+.sb-panel {
+    padding: 16px 14px;
+    gap: 2px;
+}
+
+/* ---------------- Mini profile card ---------------- */
+.sb-page .sb-profile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 10px 12px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.sb-page .sb-profile-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--topbar-bg);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.sb-page .sb-profile-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.sb-page .sb-profile-name {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sb-page .sb-profile-sub {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+}
+
+/* ---------------- Section labels ---------------- */
+.sb-page .sb-group-label {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    padding: 4px 10px;
+    margin-bottom: 2px;
+}
+
+.sb-page .sb-group-label-spaced {
+    margin-top: 10px;
+}
+
+/* ---------------- Nav items ---------------- */
+.sb-page .sb-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 0.87rem;
+    transition: background 0.15s ease, color 0.15s ease, padding-left 0.15s ease;
+}
+
+.sb-page .sb-nav-item:hover {
+    background: var(--sidebar-bg);
+    color: var(--topbar-bg);
+    padding-left: 13px;
+}
+
+.sb-page .sb-nav-item.active {
+    background: var(--sidebar-bg);
+    color: var(--topbar-bg);
+    border-left: 3px solid var(--accent-red);
+    font-weight: 700;
+    padding-left: 10px;
+}
+
+.sb-page .sb-nav-icon {
+    width: 15px;
+    text-align: center;
+    color: var(--topbar-bg);
+    font-size: 0.85rem;
+    flex-shrink: 0;
+}
+
+.sb-page .sb-nav-item.active .sb-nav-icon {
+    color: var(--accent-red);
+}
+
+.sb-page .sb-nav-icon-small {
+    font-size: 0.75rem;
+}
+
+.sb-page .sb-ext-icon {
+    margin-left: auto;
+    font-size: 0.68rem;
+    color: var(--text-muted);
+}
+
+/* Chevron that rotates open, instead of swapping fa-caret-right/fa-caret-down
+   icons - a small motion cue that the old version didn't have. */
+.sb-page .sb-caret {
+    margin-left: auto;
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    transition: transform 0.18s ease;
+}
+
+.sb-page .sb-caret-open {
+    transform: rotate(90deg);
+}
+
+.sb-page .sb-caret-small {
+    font-size: 0.6rem;
+    padding: 4px;
+    cursor: pointer;
+}
+
+/* ---------------- Submenus ---------------- */
+.sb-page .sb-submenu {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding-left: 10px;
+    margin: 2px 0 2px 12px;
+    border-left: 2px solid var(--sidebar-bg);
+}
+
+.sb-page .sb-submenu-deep {
+    margin-left: 24px;
+}
+
+.sb-page .sb-sub-item {
+    font-size: 0.82rem;
+    padding: 6px 10px;
+}
+
+.sb-page .sb-empty {
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+/* ---------------- Course row + colored dot ---------------- */
+.sb-page .sb-course-item {
+    justify-content: flex-start;
+}
+
+.sb-page .sb-course-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: var(--sb-accent, var(--topbar-bg));
+}
+
+.sb-page .sb-course-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Same accent palette as DashboardPage.css/.dash-accent-* and
+   RegistrationPage.css/.reg-accent-* - just the solid color, since this is a
+   small dot rather than a gradient banner. */
+.sb-accent-purple { --sb-accent: #8c83d6; }
+.sb-accent-teal   { --sb-accent: #14c38e; }
+.sb-accent-blue   { --sb-accent: #6366f1; }
+.sb-accent-yellow { --sb-accent: #f7a825; }
+.sb-accent-cyan   { --sb-accent: #22b6e6; }
+.sb-accent-rose   { --sb-accent: #fb5273; }
+.sb-accent-indigo { --sb-accent: #7a6580; }
+
+/* ---------------- Course count pill ---------------- */
+.sb-page .sb-count-pill {
+    background: var(--sidebar-bg);
+    color: var(--topbar-bg);
+    font-weight: 700;
+    font-size: 0.68rem;
+    border-radius: 999px;
+    padding: 1px 7px;
+    margin-left: 4px;
+}
+
+.sb-page .sb-nav-item.active .sb-count-pill {
+    background: #fff;
+}

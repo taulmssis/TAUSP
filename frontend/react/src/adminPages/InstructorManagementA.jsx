@@ -3,6 +3,12 @@ import { apiFetch } from '../utils/api';
 
 const INSTRUCTOR_ROLE_ID = 6;
 
+// "09:00:00" (TimeOnly's JSON shape, same as SectionManagementA.jsx already
+// consumes) -> "Mon 09:00-09:50".
+function formatMeeting(m) {
+    return `${m.dayOfWeek.slice(0, 3)} ${m.startTime.slice(0, 5)}-${m.endTime.slice(0, 5)}`;
+}
+
 export default function InstructorManagementA() {
     const [instructors, setInstructors] = useState([]);
     const [departments, setDepartments] = useState([]);
@@ -32,6 +38,18 @@ export default function InstructorManagementA() {
 
     const [newDepartmentId, setNewDepartmentId] = useState('');
     const [newUniversityEmail, setNewUniversityEmail] = useState('');
+
+    // Edit modal state - InstructorUpdateDto only covers department, so that's
+    // the only field this form edits.
+    const [editingInstructor, setEditingInstructor] = useState(null);
+    const [editDepartmentId, setEditDepartmentId] = useState('');
+    const [savingEdit, setSavingEdit] = useState(false);
+
+    // Row-click detail window: the courses this instructor teaches, with hours.
+    const [viewInstructor, setViewInstructor] = useState(null);
+    const [viewSections, setViewSections] = useState([]);
+    const [viewLoading, setViewLoading] = useState(false);
+    const [viewError, setViewError] = useState(null);
 
     async function loadAll() {
         try {
@@ -199,6 +217,55 @@ export default function InstructorManagementA() {
         }
     };
 
+    const openEdit = (instructor) => {
+        const dept = departments.find((d) => d.departmentName === instructor.departmentName);
+        setEditingInstructor(instructor);
+        setEditDepartmentId(dept ? String(dept.departmentId) : '');
+    };
+
+    const handleEditSave = async (e) => {
+        e.preventDefault();
+        setSavingEdit(true);
+        try {
+            const res = await apiFetch(`/api/instructors/${editingInstructor.instructorId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    departmentId: Number(editDepartmentId),
+                }),
+            });
+            if (!res.ok) {
+                const data = await res.json().catch(() => null);
+                throw new Error(data?.message || `Status: ${res.status}`);
+            }
+            setEditingInstructor(null);
+            await loadAll();
+        } catch (err) {
+            alert(`Could not save instructor: ${err.message}`);
+        } finally {
+            setSavingEdit(false);
+        }
+    };
+
+    // Row click (anywhere except the Edit/Delete buttons) opens the "what does
+    // this instructor teach" detail window, fetched from the new
+    // GET /api/instructors/{id}/sections endpoint.
+    const openView = async (instructor) => {
+        setViewInstructor(instructor);
+        setViewSections([]);
+        setViewError(null);
+        setViewLoading(true);
+        try {
+            const res = await apiFetch(`/api/instructors/${instructor.instructorId}/sections`, { method: 'GET' });
+            if (!res.ok) throw new Error(`Status: ${res.status}`);
+            setViewSections(await res.json());
+        } catch (err) {
+            setViewError(err.message);
+        } finally {
+            setViewLoading(false);
+        }
+    };
+
     if (loading) return <div style={{ padding: '24px' }}>Loading...</div>;
     if (error) return <div style={{ padding: '24px', color: 'red' }}>Couldn't load instructors: {error}</div>;
 
@@ -212,6 +279,8 @@ export default function InstructorManagementA() {
         .db-btn { padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 0.82rem; }
         .mode-tab { padding: 6px 14px; border: 1px solid #ced4da; background: #fff; cursor: pointer; font-size: 0.82rem; border-radius: 4px; }
         .mode-tab.active { background: #645067; color: #fff; border-color: #645067; }
+        .db-row-clickable { cursor: pointer; }
+        .db-row-clickable:hover { background: #f6f2f8; }
       `}</style>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
@@ -221,7 +290,7 @@ export default function InstructorManagementA() {
                 </button>
             </div>
             <p style={{ margin: '0 0 16px', fontSize: '0.85rem', color: '#6c757d' }}>
-                Instructor accounts across the university.
+                Instructor accounts across the university. Click a row to see what they teach.
             </p>
 
             {showAdd && (
@@ -323,12 +392,15 @@ export default function InstructorManagementA() {
                     </thead>
                     <tbody>
                         {filteredInstructors.map((i) => (
-                            <tr key={i.instructorId}>
+                            <tr key={i.instructorId} className="db-row-clickable" onClick={() => openView(i)}>
                                 <td>{i.firstName} {i.lastName}</td>
                                 <td>{i.departmentName}</td>
                                 <td>{i.universityEmail || '—'}</td>
                                 <td>{i.phone || '—'}</td>
-                                <td>
+                                <td style={{ whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
+                                    <button className="db-btn" style={{ background: '#3b7ddd', color: '#fff', marginRight: '6px' }} onClick={() => openEdit(i)}>
+                                        Edit
+                                    </button>
                                     <button className="db-btn" style={{ background: '#d9534f', color: '#fff' }} onClick={() => handleDelete(i.instructorId)}>
                                         Delete
                                     </button>
@@ -343,6 +415,97 @@ export default function InstructorManagementA() {
                     </tbody>
                 </table>
             </div>
+
+            {editingInstructor && (
+                <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
+                    <form onSubmit={handleEditSave} style={{ background: '#fff', padding: '20px', borderRadius: '6px', width: '360px' }}>
+                        <h3 style={{ marginTop: 0 }}>
+                            Edit Instructor — {editingInstructor.firstName} {editingInstructor.lastName}
+                        </h3>
+                        <div style={{ marginBottom: '16px' }}>
+                            <label style={{ display: 'block', fontSize: '0.8rem', color: '#495057', marginBottom: '4px' }}>Department</label>
+                            <select
+                                value={editDepartmentId}
+                                onChange={(e) => setEditDepartmentId(e.target.value)}
+                                className="db-input"
+                                style={{ width: '100%', boxSizing: 'border-box' }}
+                                required
+                            >
+                                <option value="">Select department...</option>
+                                {departments.map((d) => (
+                                    <option key={d.departmentId} value={d.departmentId}>{d.departmentName}</option>
+                                ))}
+                            </select>
+                        </div>
+                        <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                            <button type="button" className="db-btn" onClick={() => setEditingInstructor(null)}>Cancel</button>
+                            <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }} disabled={savingEdit}>
+                                {savingEdit ? 'Saving...' : 'Save Changes'}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
+
+            {viewInstructor && (
+                <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
+                    <div style={{ background: '#fff', padding: '20px', borderRadius: '8px', width: '460px', maxHeight: '80vh', overflowY: 'auto' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '4px' }}>
+                            <div>
+                                <h3 style={{ margin: 0 }}>{viewInstructor.firstName} {viewInstructor.lastName}</h3>
+                                <p style={{ margin: '2px 0 0', fontSize: '0.82rem', color: '#6c757d' }}>{viewInstructor.departmentName}</p>
+                            </div>
+                            <button
+                                onClick={() => setViewInstructor(null)}
+                                style={{ background: 'none', border: 'none', fontSize: '1.2rem', cursor: 'pointer', color: '#6c757d', lineHeight: 1 }}
+                            >
+                                ×
+                            </button>
+                        </div>
+
+                        <div style={{ borderTop: '1px solid #e9ecef', marginTop: '14px', paddingTop: '14px' }}>
+                            <h4 style={{ margin: '0 0 10px', fontSize: '0.85rem', color: '#495057', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                                Courses Taught
+                            </h4>
+
+                            {viewLoading && <p style={{ color: '#6c757d', fontSize: '0.85rem' }}>Loading...</p>}
+                            {viewError && <p style={{ color: '#d9534f', fontSize: '0.85rem' }}>Couldn't load courses: {viewError}</p>}
+
+                            {!viewLoading && !viewError && viewSections.length === 0 && (
+                                <p style={{ color: '#6c757d', fontSize: '0.85rem' }}>Not currently assigned to any sections.</p>
+                            )}
+
+                            {!viewLoading && !viewError && viewSections.map((s) => (
+                                <div
+                                    key={s.sectionId}
+                                    style={{
+                                        border: '1px solid #e9ecef',
+                                        borderRadius: '6px',
+                                        padding: '10px 12px',
+                                        marginBottom: '8px',
+                                        background: '#f8f9fa',
+                                    }}
+                                >
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                                        <span style={{ fontWeight: 600, fontSize: '0.9rem', color: '#212529' }}>
+                                            {s.courseCode} — {s.courseName}
+                                        </span>
+                                        <span style={{ fontSize: '0.75rem', color: '#6c757d' }}>{s.semesterName}</span>
+                                    </div>
+                                    <div style={{ fontSize: '0.78rem', color: '#6c757d', marginTop: '2px' }}>
+                                        Section {s.sectionCode} · {s.enrolledStudentCount}/{s.capacity} enrolled
+                                    </div>
+                                    <div style={{ fontSize: '0.8rem', color: '#3c3140', marginTop: '4px' }}>
+                                        {s.meetings.length === 0
+                                            ? <span style={{ color: '#adb5bd' }}>No hours set</span>
+                                            : s.meetings.map(formatMeeting).join(', ')}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
