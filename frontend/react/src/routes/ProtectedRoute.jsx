@@ -5,8 +5,8 @@ import { getUserRoleFromToken } from '../utils/jwt';
 // Returns the default landing route for a given role
 export function getHomeRouteForRole(role) {
   const normalized = (role || 'student').toLowerCase();
-  if (normalized === 'teacher' || normalized === 'instructor') return '/teacher/my-courses';
-  if (normalized === 'coordinator' || normalized === 'departmenthead') return '/coordinator/my-courses';
+  if (normalized === 'teacher' || normalized === 'instructor') return '/teacher/home';
+  if (normalized === 'coordinator' || normalized === 'departmenthead') return '/coordinator/home';
   if (normalized === 'admin') return '/admin/users';
   return '/dashboard';
 }

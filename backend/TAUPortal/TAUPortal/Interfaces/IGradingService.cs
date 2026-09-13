@@ -23,5 +23,13 @@ namespace TAUPortal.Interfaces
             int enrollmentId,
             CallerContext caller,
             CancellationToken cancellationToken = default);
+
+        // The valid letter grades for the section's own department GradeSystem, so
+        // the frontend can offer a dropdown instead of a free-text field that only
+        // discovers a typo (or a grade from the wrong system) at submit time.
+        Task<ServiceResult<List<string>>> GetValidGradesForSectionAsync(
+            int sectionId,
+            CallerContext caller,
+            CancellationToken cancellationToken = default);
     }
 }

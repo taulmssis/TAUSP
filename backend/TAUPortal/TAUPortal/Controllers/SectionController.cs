@@ -82,11 +82,17 @@ namespace TAUPortal.Controllers
         }
 
         // POST: api/Sections/{id}/staff
-        [Authorize(Roles = "Admin")]
+        // DepartmentHead added alongside Admin - SectionService.AddStaffAsync itself
+        // scopes a DepartmentHead caller to sections in the department they actually
+        // head, so this only widens who's allowed to try, not what they can touch.
+        [Authorize(Roles = "Admin,DepartmentHead")]
         [HttpPost("{id}/staff")]
         public async Task<IActionResult> AddStaff(int id, SectionAddStaffDto request, CancellationToken cancellationToken)
         {
-            var result = await _sectionService.AddStaffAsync(id, request, cancellationToken);
+            var caller = this.GetCaller();
+            if (caller == null) return Unauthorized();
+
+            var result = await _sectionService.AddStaffAsync(id, request, caller, cancellationToken);
             if (!result.Success)
                 return this.ToActionResult(result);
 
@@ -94,11 +100,14 @@ namespace TAUPortal.Controllers
         }
 
         // DELETE: api/Sections/{id}/staff/{personId}
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = "Admin,DepartmentHead")]
         [HttpDelete("{id}/staff/{personId}")]
         public async Task<IActionResult> RemoveStaff(int id, int personId, CancellationToken cancellationToken)
         {
-            var result = await _sectionService.RemoveStaffAsync(id, personId, cancellationToken);
+            var caller = this.GetCaller();
+            if (caller == null) return Unauthorized();
+
+            var result = await _sectionService.RemoveStaffAsync(id, personId, caller, cancellationToken);
             if (!result.Success)
                 return this.ToActionResult(result);
 

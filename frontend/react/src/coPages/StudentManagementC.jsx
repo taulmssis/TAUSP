@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { apiFetch } from '../utils/api';
+import '../pages/DashboardPage.css';
 
 export default function StudentManagementC() {
   const [students, setStudents] = useState([]);
@@ -7,6 +8,20 @@ export default function StudentManagementC() {
   const [error, setError] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCourseFilter, setSelectedCourseFilter] = useState('ALL');
+  // Which students' Enrolled Sections cell is showing every section instead
+  // of the collapsed preview - a student in many sections used to dump every
+  // pill inline in one cell, which wasn't readable.
+  const [expandedRows, setExpandedRows] = useState(new Set());
+  const SECTIONS_PREVIEW_COUNT = 2;
+
+  const toggleExpandRow = (id) => {
+    setExpandedRows((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   // Fetch department students from backend
   const fetchDepartmentStudents = useCallback(async () => {
@@ -28,12 +43,16 @@ export default function StudentManagementC() {
         const year = st.year || st.academicYear || st.Year || 'N/A';
         const gpa = st.currentCGPA ?? 'N/A';
         const advisor = st.advisor || st.advisorName || st.Advisor || 'Unassigned';
-        
-        // Ensure sections array structure is uniform
-        const rawSections = st.sections || st.enrolledSections || st.Sections || [];
+
+        // Real field names from StudentDetailsDto.EnrolledSections (sectionID/
+        // courseCode/sectionCode) - the older st.sections/st.Sections fallbacks
+        // are kept in case an older cached response ever comes through, but the
+        // backend never actually sent those.
+        const rawSections = st.enrolledSections || st.sections || st.Sections || [];
         const sections = rawSections.map((sec) => ({
-          course: sec.course || sec.courseCode || sec.CourseCode || 'CNGB',
-          sec: sec.sec || sec.sectionNumber || sec.SectionNumber || sec.sectionCode || '01'
+          id: sec.sectionID ?? sec.sectionId ?? sec.id,
+          course: sec.courseCode || sec.course || sec.CourseCode || 'CNGB',
+          sec: sec.sectionCode || sec.sec || sec.SectionCode || '01'
         }));
 
         return { id, name, year, gpa, advisor, sections };
@@ -77,115 +96,127 @@ export default function StudentManagementC() {
   }, [students, searchQuery, selectedCourseFilter]);
 
   return (
-    <div style={{ padding: '24px', flex: 1, backgroundColor: '#f8f9fa', minHeight: '100vh' }}>
+    <main className="main-content dash-page">
       <style>{`
-        .db-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.88rem; }
-        .db-table th, .db-table td { padding: 12px 16px; border-bottom: 1px solid #e9ecef; }
-        .db-table th { background: #f1f3f5; color: #495057; font-weight: 600; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.5px; }
-        .db-input { padding: 8px 12px; border: 1px solid #ced4da; border-radius: 6px; font-size: 0.88rem; outline: none; }
-        .db-input:focus { border-color: #7b2cbf; }
-        .sec-pill { background: #e9ecef; color: #343a40; padding: 2px 8px; border-radius: 4px; font-size: 0.78rem; font-weight: 500; display: inline-block; margin-right: 4px; }
+        .db-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.86rem; }
+        .db-table th, .db-table td { padding: 12px 16px; border-bottom: 1px solid var(--border-color); }
+        .db-table th { background: var(--sidebar-bg); color: var(--text-muted); font-weight: 700; text-transform: uppercase; font-size: 0.72rem; letter-spacing: 0.05em; }
+        .db-table tbody tr:hover { background: var(--sidebar-bg); }
+        .db-input { padding: 8px 12px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 0.86rem; outline: none; background: var(--card-bg); color: var(--text-main); }
+        .db-input:focus { border-color: var(--topbar-bg); }
+        .db-refresh-btn { cursor: pointer; background: var(--card-bg); font-weight: 600; color: var(--text-main); }
+        .db-refresh-btn:hover { background: var(--sidebar-bg); }
+        .sec-pill { background: var(--sidebar-bg); color: var(--text-main); padding: 2px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 600; display: inline-block; margin: 2px 4px 2px 0; }
+        .sec-more-btn { background: none; border: none; padding: 0; margin: 2px 0; color: var(--topbar-bg); font-size: 0.74rem; font-weight: 700; cursor: pointer; text-decoration: underline; }
       `}</style>
 
-      <div style={{ marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+      <header className="dash-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: '1.4rem', color: '#212529', fontWeight: 600 }}>
+          <h2 className="dash-title">
+            <i className="fa-solid fa-users dash-title-icon"></i>
             Student Roster Database
           </h2>
-          <p style={{ margin: '4px 0 0', fontSize: '0.85rem', color: '#6c757d' }}>
-            Department view for student registrations, section enrollments, and academic standings.
-          </p>
+          <p className="dash-subtitle">Department view for student registrations, section enrollments, and academic standings.</p>
         </div>
         <button
+          type="button"
           onClick={fetchDepartmentStudents}
-          className="db-input"
-          style={{ cursor: 'pointer', background: '#fff', fontWeight: 500 }}
+          className="db-input db-refresh-btn"
         >
+          <i className="fa-solid fa-rotate" style={{ marginRight: '6px' }}></i>
           Refresh Data
         </button>
-      </div>
+      </header>
 
-      <div style={{ display: 'flex', gap: '12px', marginBottom: '16px' }}>
-        <input
-          type="text"
-          placeholder="Search by student name or ID..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="db-input"
-          style={{ width: '320px' }}
-        />
-        <select
-          value={selectedCourseFilter}
-          onChange={(e) => setSelectedCourseFilter(e.target.value)}
-          className="db-input"
-        >
-          <option value="ALL">All Courses</option>
-          {availableCourses.map((courseCode) => (
-            <option key={courseCode} value={courseCode}>
-              {courseCode}
-            </option>
-          ))}
-        </select>
-      </div>
+      <section className="dash-widget-box dash-section">
+        <div style={{ display: 'flex', gap: '12px', marginBottom: '16px', flexWrap: 'wrap' }}>
+          <input
+            type="text"
+            placeholder="Search by student name or ID..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="db-input"
+            style={{ width: '320px', maxWidth: '100%' }}
+          />
+          <select
+            value={selectedCourseFilter}
+            onChange={(e) => setSelectedCourseFilter(e.target.value)}
+            className="db-input"
+          >
+            <option value="ALL">All Courses</option>
+            {availableCourses.map((courseCode) => (
+              <option key={courseCode} value={courseCode}>
+                {courseCode}
+              </option>
+            ))}
+          </select>
+        </div>
 
-      <div style={{ background: '#fff', borderRadius: '8px', border: '1px solid #dee2e6', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
         {loading ? (
-          <div style={{ padding: '24px', textAlign: 'center', color: '#6c757d' }}>
-            Loading department students...
-          </div>
+          <p className="dash-muted-text">Loading department students...</p>
         ) : error ? (
-          <div style={{ padding: '24px', textAlign: 'center', color: '#d9534f' }}>
-            {error}
+          <p className="dash-error-text">{error}</p>
+        ) : filteredStudents.length === 0 ? (
+          <div className="dash-empty-state">
+            <p className="dash-empty-title">No student records matched your query.</p>
           </div>
         ) : (
-          <table className="db-table">
-            <thead>
-              <tr>
-                <th>Student Details</th>
-                <th>Year</th>
-                <th>GPA</th>
-                <th>Academic Advisor</th>
-                <th>Enrolled Sections</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredStudents.map((st) => (
-                <tr key={st.id}>
-                  <td>
-                    <strong style={{ color: '#212529' }}>{st.name}</strong>
-                    <div style={{ fontSize: '0.78rem', color: '#6c757d' }}>ID: {st.id}</div>
-                  </td>
-                  <td>{st.year}</td>
-                  <td>
-                    <strong style={{ color: !isNaN(parseFloat(st.gpa)) && parseFloat(st.gpa) < 2.5 ? '#d9534f' : '#212529' }}>
-                      {st.gpa}
-                    </strong>
-                  </td>
-                  <td>{st.advisor}</td>
-                  <td>
-                    {st.sections.length > 0 ? (
-                      st.sections.map((s, idx) => (
-                        <span key={idx} className="sec-pill">
-                          {s.course} (Sec {s.sec})
-                        </span>
-                      ))
-                    ) : (
-                      <span style={{ color: '#aaa', fontSize: '0.78rem' }}>No active sections</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-              {filteredStudents.length === 0 && (
+          <div style={{ overflowX: 'auto' }}>
+            <table className="db-table">
+              <thead>
                 <tr>
-                  <td colSpan="5" style={{ textAlign: 'center', color: '#6c757d', padding: '24px' }}>
-                    No student records matched your query.
-                  </td>
+                  <th>Student Details</th>
+                  <th>Year</th>
+                  <th>GPA</th>
+                  <th>Academic Advisor</th>
+                  <th>Enrolled Sections</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {filteredStudents.map((st) => (
+                  <tr key={st.id}>
+                    <td>
+                      <strong style={{ color: 'var(--text-main)' }}>{st.name}</strong>
+                      <div className="dash-muted-text" style={{ fontSize: '0.76rem' }}>ID: {st.id}</div>
+                    </td>
+                    <td>{st.year}</td>
+                    <td>
+                      <strong style={{ color: !isNaN(parseFloat(st.gpa)) && parseFloat(st.gpa) < 2.5 ? '#d9534f' : 'var(--text-main)' }}>
+                        {st.gpa}
+                      </strong>
+                    </td>
+                    <td>{st.advisor}</td>
+                    <td>
+                      {st.sections.length === 0 ? (
+                        <span className="dash-muted-text" style={{ fontSize: '0.76rem' }}>No active sections</span>
+                      ) : (
+                        <>
+                          {(expandedRows.has(st.id) ? st.sections : st.sections.slice(0, SECTIONS_PREVIEW_COUNT)).map((s, idx) => (
+                            <span key={s.id ?? idx} className="sec-pill">
+                              {s.course} (Sec {s.sec})
+                            </span>
+                          ))}
+                          {st.sections.length > SECTIONS_PREVIEW_COUNT && (
+                            <button
+                              type="button"
+                              className="sec-more-btn"
+                              onClick={() => toggleExpandRow(st.id)}
+                            >
+                              {expandedRows.has(st.id)
+                                ? 'Show less'
+                                : `+${st.sections.length - SECTIONS_PREVIEW_COUNT} more`}
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-      </div>
-    </div>
+      </section>
+    </main>
   );
 }

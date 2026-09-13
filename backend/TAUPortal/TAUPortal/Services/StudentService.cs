@@ -41,7 +41,15 @@ namespace TAUPortal.Services
                 s.Person.City,
                 s.Person.Address,
                 s.Person.Gender,
-                db.Semesters.Where(sem => sem.IsActive).Select(sem => sem.Name).FirstOrDefault()
+                db.Semesters.Where(sem => sem.IsActive).Select(sem => sem.Name).FirstOrDefault(),
+                s.PersonID,
+                // CHANGED: currently-active enrollments so the frontend has something
+                // real to show under "Enrolled Sections" - this used to be entirely
+                // absent from the DTO.
+                s.Enrollments
+                    .Where(e => e.Status == EnrollmentStatus.Enrolled)
+                    .Select(e => new StudentEnrolledSectionDto(e.Section.ID, e.Section.Course.CourseCode, e.Section.SectionCode))
+                    .ToList()
             );
 
         public async Task<ServiceResult<List<StudentDetailsDto>>> GetStudentsAsync(
@@ -123,6 +131,18 @@ namespace TAUPortal.Services
             if (existingStudent)
             {
                 return Fail<StudentDetailsDto>(ErrorType.Conflict, "This person is already a student.");
+            }
+
+            // A person can't be both a Student and an Instructor - without this check,
+            // nothing stopped an Instructor's Person record from also being turned into
+            // a Student (the mirror image of the same gap fixed in
+            // InstructorService.CreateInstructorAsync).
+            var existingInstructor = await _context.Instructors
+                .AnyAsync(i => i.PersonID == request.PersonId, cancellationToken);
+
+            if (existingInstructor)
+            {
+                return Fail<StudentDetailsDto>(ErrorType.Conflict, "This person is already an instructor and cannot also be a student.");
             }
 
             var department = await _context.Departments

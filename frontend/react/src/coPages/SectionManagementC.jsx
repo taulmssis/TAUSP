@@ -1,49 +1,82 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '../utils/api';
+import '../pages/DashboardPage.css';
 
-const FACULTY_DIRECTORY = [
-  'Prof. Dr. Saul Goodman',
-  'Dr. Sarah Johnson',
-  'Dr. Michael Brown',
-  'Aytaj Mammadova (TA)',
-  'Hasanbey Aliyev (TA)',
+// SectionRole enum values are Instructor / TeachingAssistant (no space) - the
+// value sent to the backend must match the enum name exactly, so the space
+// only lives in the display label.
+const ROLE_OPTIONS = [
+  { value: 'Instructor', label: 'Instructor' },
+  { value: 'TeachingAssistant', label: 'Teaching Assistant' },
 ];
-
-const SYSTEM_ROLES = ['Instructor', 'Teaching Assistant'];
+const ROLE_LABELS = ROLE_OPTIONS.reduce((acc, r) => ({ ...acc, [r.value]: r.label }), {});
 
 export default function SectionManagementC() {
   const [sections, setSections] = useState([]);
+  const [instructors, setInstructors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [activeSection, setActiveSection] = useState(null);
-  const [isDirty, setIsDirty] = useState(false); // Tracks unsaved changes
 
-  // Enrolment Modal State
-  const [selectedUser, setSelectedUser] = useState('');
+  // Staff Assignment Modal State
+  const [activeSection, setActiveSection] = useState(null);
+  const [selectedPersonId, setSelectedPersonId] = useState('');
   const [assignedRole, setAssignedRole] = useState('Instructor');
+  const [assigning, setAssigning] = useState(false);
+  const [assignError, setAssignError] = useState('');
+
+  // Tracks which staff row is mid-removal, so only that row's button disables
+  // (keyed "sectionId:personId" since the same personId can appear on several sections).
+  const [removingKey, setRemovingKey] = useState(null);
+
+  // Re-fetches one section's live staff list from the source of truth (GET
+  // /api/sections/{id}) after an add/remove, instead of trusting local state to
+  // stay in sync with what the backend actually persisted.
+  const refreshSectionStaff = useCallback(async (sectionId) => {
+    const res = await apiFetch(`/api/sections/${sectionId}`, { method: 'GET' });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return (data.staff || []).map((st) => ({
+      personId: st.personID,
+      name: `${st.firstName} ${st.lastName}`,
+      role: st.role,
+    }));
+  }, []);
 
   useEffect(() => {
     async function load() {
       try {
-        const res = await apiFetch('/api/instructors/me/department/sections', { method: 'GET' });
-        if (!res.ok) throw new Error(`Status: ${res.status}`);
-        const data = await res.json();
+        const [sectionsRes, instructorsRes] = await Promise.all([
+          apiFetch('/api/instructors/me/department/sections', { method: 'GET' }),
+          apiFetch('/api/instructors/me/department/instructors', { method: 'GET' }),
+        ]);
+        if (!sectionsRes.ok) throw new Error(`Status: ${sectionsRes.status}`);
+        const sectionsData = await sectionsRes.json();
 
-        const withRosters = await Promise.all(
-          data.map(async (s) => {
-            const rosterRes = await apiFetch(`/api/enrollments/by-section/${s.id}`, { method: 'GET' });
+        if (instructorsRes.ok) {
+          const instructorsData = await instructorsRes.json();
+          setInstructors(
+            instructorsData.map((i) => ({ personId: i.personID, name: `${i.firstName} ${i.lastName}` }))
+          );
+        }
+
+        const withDetails = await Promise.all(
+          sectionsData.map(async (s) => {
+            const [rosterRes, staff] = await Promise.all([
+              apiFetch(`/api/enrollments/by-section/${s.id}`, { method: 'GET' }),
+              refreshSectionStaff(s.id),
+            ]);
             const roster = rosterRes.ok ? await rosterRes.json() : [];
             return {
               id: s.id,
               courseCode: s.courseCode,
               section: s.sectionCode,
               capacity: s.capacity,
-              assignees: [],
+              staff: staff || [],
               students: roster.map((e) => ({ id: e.studentID, name: `${e.studentFirstName} ${e.studentLastName}` })),
             };
           })
         );
-        setSections(withRosters);
+        setSections(withDetails);
       } catch (err) {
         setError(err.message);
       } finally {
@@ -51,282 +84,268 @@ export default function SectionManagementC() {
       }
     }
     load();
-  }, []);
+  }, [refreshSectionStaff]);
 
-  // Staff Removal Function
-  const handleRemoveStaff = (secId, assigneeId) => {
-    setSections((prev) =>
-      prev.map((sec) => {
-        if (sec.id === secId) {
-          return {
-            ...sec,
-            assignees: sec.assignees.filter((a) => a.id !== assigneeId),
-          };
-        }
-        return sec;
-      })
-    );
-    setIsDirty(true);
+  // Staff Removal - calls the real endpoint and reconciles from the backend's
+  // response rather than assuming the removal succeeded.
+  const handleRemoveStaff = async (secId, personId) => {
+    const key = `${secId}:${personId}`;
+    setRemovingKey(key);
+    try {
+      const res = await apiFetch(`/api/sections/${secId}/staff/${personId}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        throw new Error(errData?.message || `Failed to remove staff member (${res.status})`);
+      }
+      const staff = await refreshSectionStaff(secId);
+      setSections((prev) => prev.map((sec) => (sec.id === secId ? { ...sec, staff: staff || sec.staff } : sec)));
+    } catch (err) {
+      alert(`Could not remove staff member: ${err.message}`);
+    } finally {
+      setRemovingKey(null);
+    }
   };
 
-  // Automatic Equal Division of Students and Capacity
-  const handleDivideSection = (secId) => {
-    setSections((prev) => {
-      const target = prev.find((s) => s.id === secId);
-      if (!target) return prev;
-
-      const currentStudents = target.students;
-      const midpoint = Math.ceil(currentStudents.length / 2);
-
-      const originalSectionStudents = currentStudents.slice(0, midpoint);
-      const newSectionStudents = currentStudents.slice(midpoint);
-
-      const nextSecNum = String(parseInt(target.section) + 1).padStart(2, '0');
-
-      const updatedOriginal = {
-        ...target,
-        capacity: Math.floor(target.capacity / 2),
-        students: originalSectionStudents,
-      };
-
-      const newDividedSection = {
-        ...target,
-        id: Date.now(),
-        section: nextSecNum,
-        capacity: Math.ceil(target.capacity / 2),
-        assignees: [],
-        students: newSectionStudents,
-      };
-
-      return prev.flatMap((s) =>
-        s.id === secId ? [updatedOriginal, newDividedSection] : [s]
-      );
-    });
-    setIsDirty(true);
-  };
-
-  // Merge sections under the same course
-  const handleMergeSections = (courseCode) => {
-    const courseSecs = sections.filter((s) => s.courseCode === courseCode);
-    if (courseSecs.length < 2) return;
-
-    const [first] = courseSecs;
-    const combinedCapacity = courseSecs.reduce((sum, s) => sum + s.capacity, 0);
-
-    const combinedStudentsMap = new Map();
-    courseSecs.forEach((sec) => {
-      sec.students.forEach((st) => combinedStudentsMap.set(st.id, st));
-    });
-
-    const mergedSection = {
-      ...first,
-      capacity: combinedCapacity,
-      students: Array.from(combinedStudentsMap.values()),
-    };
-
-    setSections((prev) => [
-      ...prev.filter((s) => s.courseCode !== courseCode),
-      mergedSection,
-    ]);
-    setIsDirty(true);
-  };
-
-  // Enrolment Submission
-  const handleAssignRoleSubmit = (e) => {
+  // Staff Assignment - calls the real endpoint; the backend rejects duplicates,
+  // non-instructors assigned as Instructor, etc., and that error surfaces in the modal.
+  const handleAssignRoleSubmit = async (e) => {
     e.preventDefault();
-    if (!selectedUser || !activeSection) return;
+    if (!selectedPersonId || !activeSection) return;
 
-    const newAssignee = {
-      id: `assign_${Date.now()}`,
-      name: selectedUser,
-      role: assignedRole,
-    };
+    setAssigning(true);
+    setAssignError('');
 
-    setSections((prev) =>
-      prev.map((sec) => {
-        if (sec.id === activeSection.id) {
-          return {
-            ...sec,
-            assignees: [...sec.assignees, newAssignee],
-          };
-        }
-        return sec;
-      })
-    );
-    setIsDirty(true);
-    setActiveSection(null);
-    setSelectedUser('');
+    try {
+      const res = await apiFetch(`/api/sections/${activeSection.id}/staff`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ personID: Number(selectedPersonId), role: assignedRole }),
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        throw new Error(errData?.message || `Failed to assign staff (${res.status})`);
+      }
+
+      const staff = await refreshSectionStaff(activeSection.id);
+      setSections((prev) =>
+        prev.map((sec) => (sec.id === activeSection.id ? { ...sec, staff: staff || sec.staff } : sec))
+      );
+      setActiveSection(null);
+      setSelectedPersonId('');
+      setAssignedRole('Instructor');
+    } catch (err) {
+      setAssignError(err.message || 'Error assigning staff.');
+    } finally {
+      setAssigning(false);
+    }
   };
 
-  if (loading) return <div style={{ padding: '24px' }}>Loading...</div>;
-  if (error) return <div style={{ padding: '24px', color: 'red' }}>Couldn't load sections: {error}</div>;
+  if (loading) {
+    return (
+      <main className="main-content dash-page">
+        <p className="dash-muted-text">Loading sections...</p>
+      </main>
+    );
+  }
+
+  if (error) {
+    return (
+      <main className="main-content dash-page">
+        <p className="dash-error-text">Couldn't load sections: {error}</p>
+      </main>
+    );
+  }
 
   return (
-    <div style={{ padding: '24px', flex: 1, backgroundColor: '#f8f9fa', minHeight: '100vh' }}>
+    <main className="main-content dash-page">
       <style>{`
-        .sec-card { background: #fff; border: 1px solid #dee2e6; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
-        .sec-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
-        .sec-btn { padding: 6px 12px; border-radius: 4px; border: 1px solid #ced4da; background: #fff; font-size: 0.82rem; cursor: pointer; font-weight: 500; }
-        .sec-btn:hover { background: #f1f3f5; }
-        .btn-purple { background: #7b2cbf; color: #fff; border: none; }
-        .btn-purple:hover { background: #6a23a6; }
-        .btn-save { background: #2b8a3e; color: #fff; border: none; padding: 10px 20px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.9rem; }
-        .btn-save:hover { background: #237032; }
-        .btn-save:disabled { background: #adb5bd; cursor: not-allowed; }
-        .role-badge { display: inline-flex; align-items: center; gap: 6px; background: #e8f4f8; border: 1px solid #bce1ec; padding: 3px 8px; border-radius: 4px; margin-right: 8px; font-size: 0.8rem; }
-        .role-tag { font-size: 0.72rem; background: #1d6f8a; color: #fff; padding: 1px 5px; border-radius: 3px; }
-        .remove-staff-btn { background: none; border: none; color: #dc3545; cursor: pointer; font-weight: bold; font-size: 0.9rem; padding: 0 2px; line-height: 1; }
+        .sec-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 4px; padding: 16px 18px; margin-bottom: 16px; }
+        .sec-header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+        .sec-btn { padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-main); font-size: 0.8rem; cursor: pointer; font-weight: 600; }
+        .sec-btn:hover { background: var(--sidebar-bg); }
+        .sec-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .sec-btn-primary { background: var(--topbar-bg); color: #fff; border: none; }
+        .sec-btn-primary:hover { filter: brightness(0.92); }
+        .role-badge { display: inline-flex; align-items: center; gap: 6px; background: var(--sidebar-bg); border: 1px solid var(--border-color); padding: 3px 8px 3px 10px; border-radius: 999px; margin: 0 8px 6px 0; font-size: 0.8rem; color: var(--text-main); }
+        .role-tag { font-size: 0.66rem; font-weight: 700; background: var(--topbar-bg); color: #fff; padding: 1px 8px; border-radius: 999px; }
+        .remove-staff-btn { background: none; border: none; color: #dc3545; cursor: pointer; font-weight: 700; font-size: 0.95rem; padding: 0 2px; line-height: 1; }
         .remove-staff-btn:hover { color: #a71d2a; }
-        .student-chip { display: inline-block; background: #f1f3f5; padding: 3px 8px; border-radius: 4px; font-size: 0.78rem; margin: 2px 4px 2px 0; color: #495057; }
-        .unsaved-banner { background: #fff3bf; border: 1px solid #ffe066; color: #856404; padding: 8px 12px; border-radius: 6px; font-size: 0.82rem; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; }
+        .remove-staff-btn:disabled { color: var(--text-muted); cursor: not-allowed; }
+        .student-chip { display: inline-block; background: var(--sidebar-bg); padding: 3px 10px; border-radius: 999px; font-size: 0.76rem; margin: 2px 6px 2px 0; color: var(--text-main); }
+        .sec-modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1050; }
+        .sec-modal { background: var(--card-bg); border-radius: 8px; width: 480px; margin: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.2); overflow: hidden; }
+        .sec-modal-head { padding: 16px 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; }
+        .sec-modal-close { background: none; border: none; font-size: 1.2rem; cursor: pointer; color: var(--text-muted); }
+        .sec-field-label { display: block; font-size: 0.82rem; font-weight: 700; color: var(--text-main); margin-bottom: 6px; }
+        .sec-select { width: 100%; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 0.88rem; background: var(--card-bg); color: var(--text-main); }
+        .sec-select:focus { outline: none; border-color: var(--topbar-bg); }
+        .sec-modal-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 14px; margin-top: 4px; border-top: 1px solid var(--border-color); }
+        .sec-btn-cancel { padding: 8px 16px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--sidebar-bg); color: var(--text-main); cursor: pointer; font-size: 0.86rem; font-weight: 600; }
+        .sec-btn-submit { padding: 8px 16px; border-radius: 6px; border: none; background: var(--topbar-bg); color: #fff; cursor: pointer; font-size: 0.86rem; font-weight: 700; }
+        .sec-btn-submit:hover { filter: brightness(0.92); }
+        .sec-btn-submit:disabled { opacity: 0.7; cursor: not-allowed; }
       `}</style>
 
-      {/* Header & Save Action Bar */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-        <div>
-          <h2 style={{ margin: 0, fontSize: '1.4rem', color: '#212529', fontWeight: 600 }}>
-            Section Management & Staff Allocation
-          </h2>
-          <p style={{ margin: '4px 0 0', fontSize: '0.85rem', color: '#6c757d' }}>
-            Modify local layout and assign staff. Click save to send all modifications to backend at once.
-          </p>
+      <header className="dash-header">
+        <h2 className="dash-title">
+          <i className="fa-solid fa-layer-group dash-title-icon"></i>
+          Section Management & Staff Allocation
+        </h2>
+        <p className="dash-subtitle">Assign or remove staff for sections you head. Changes save immediately.</p>
+      </header>
+
+      <section className="dash-widget-box dash-section">
+        <div className="dash-section-head">
+          <h3 className="dash-section-title">
+            <i className="fa-solid fa-book dash-section-icon"></i>
+            Sections
+            <span className="dash-count-pill">{sections.length}</span>
+          </h3>
         </div>
 
-        <span className="btn-save" style={{ opacity: 0.6, cursor: 'default' }}>
-          {isDirty ? 'Unsaved local changes (not yet connected to backend)' : 'No local changes'}
-        </span>
-      </div>
-
-      {/* Unsaved Changes Warning */}
-      {isDirty && (
-        <div className="unsaved-banner">
-          <span>⚠️ You have unsaved local section modifications. Click <strong>"Save All Changes to Server"</strong> to persist them.</span>
-        </div>
-      )}
-
-      <div>
-        {sections.map((sec) => (
-          <div key={sec.id} className="sec-card">
-            <div className="sec-header">
-              <div>
-                <div style={{ fontSize: '1.1rem', fontWeight: 600, color: '#212529' }}>
-                  {sec.courseCode} — Section {sec.section}
+        {sections.length === 0 ? (
+          <div className="dash-empty-state">
+            <p className="dash-empty-title">No sections found.</p>
+            <p className="dash-empty-hint">Sections you head will show up here.</p>
+          </div>
+        ) : (
+          sections.map((sec) => (
+            <div key={sec.id} className="sec-card">
+              <div className="sec-header">
+                <div>
+                  <div style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                    {sec.courseCode} — Section {sec.section}
+                  </div>
+                  <div className="dash-muted-text" style={{ marginTop: '4px' }}>
+                    Capacity: {sec.students.length}/{sec.capacity} Students Enrolled
+                  </div>
                 </div>
-                <div style={{ fontSize: '0.82rem', color: '#6c757d', marginTop: '4px' }}>
-                  Capacity: {sec.students.length}/{sec.capacity} Students Enrolled
+
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <button type="button" className="sec-btn sec-btn-primary" onClick={() => setActiveSection(sec)}>
+                    + Assign Staff
+                  </button>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button className="sec-btn btn-purple" onClick={() => setActiveSection(sec)}>
-                  + Assign Staff
-                </button>
-                <button className="sec-btn" onClick={() => handleDivideSection(sec.id)}>
-                  Divide Section Equally
-                </button>
-                <button className="sec-btn" onClick={() => handleMergeSections(sec.courseCode)}>
-                  Merge All {sec.courseCode}
-                </button>
-              </div>
-            </div>
-
-            <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid #f1f3f5', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px' }}>
-              <strong style={{ fontSize: '0.8rem', color: '#495057', marginRight: '6px' }}>Assigned Staff: </strong>
-              {sec.assignees.length === 0 ? (
-                <span style={{ fontSize: '0.8rem', color: '#dc3545', fontStyle: 'italic' }}>Unassigned</span>
-              ) : (
-                sec.assignees.map((a) => (
-                  <span key={a.id} className="role-badge">
-                    <span>{a.name}</span>
-                    <span className="role-tag">{a.role}</span>
-                    <button
-                      className="remove-staff-btn"
-                      title="Remove Staff"
-                      onClick={() => handleRemoveStaff(sec.id, a.id)}
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))
-              )}
-            </div>
-
-            <div style={{ marginTop: '10px' }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#6c757d', marginBottom: '4px' }}>
-                Enrolled Roster ({sec.students.length}):
-              </div>
-              <div>
-                {sec.students.length === 0 ? (
-                  <span style={{ fontSize: '0.78rem', color: '#adb5bd', fontStyle: 'italic' }}>No students currently in section</span>
+              <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px' }}>
+                <strong style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginRight: '6px' }}>Assigned Staff:</strong>
+                {sec.staff.length === 0 ? (
+                  <span style={{ fontSize: '0.8rem', color: '#dc3545', fontStyle: 'italic' }}>Unassigned</span>
                 ) : (
-                  sec.students.map((st) => (
-                    <span key={st.id} className="student-chip">
-                      {st.name} ({st.id})
-                    </span>
-                  ))
+                  sec.staff.map((a) => {
+                    const key = `${sec.id}:${a.personId}`;
+                    return (
+                      <span key={a.personId} className="role-badge">
+                        <span>{a.name}</span>
+                        <span className="role-tag">{ROLE_LABELS[a.role] || a.role}</span>
+                        <button
+                          type="button"
+                          className="remove-staff-btn"
+                          title="Remove Staff"
+                          disabled={removingKey === key}
+                          onClick={() => handleRemoveStaff(sec.id, a.personId)}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    );
+                  })
                 )}
               </div>
+
+              <div style={{ marginTop: '10px' }}>
+                <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
+                  Enrolled Roster ({sec.students.length}):
+                </div>
+                <div>
+                  {sec.students.length === 0 ? (
+                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>No students currently in section</span>
+                  ) : (
+                    sec.students.map((st) => (
+                      <span key={st.id} className="student-chip">
+                        {st.name} ({st.id})
+                      </span>
+                    ))
+                  )}
+                </div>
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))
+        )}
+      </section>
 
       {/* Staff Assignment Modal */}
       {activeSection && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1050 }}>
-          <div style={{ background: '#fff', borderRadius: '6px', width: '480px', margin: 'auto', boxShadow: '0 4px 12px rgba(0,0,0,0.15)', overflow: 'hidden' }}>
-            <div style={{ padding: '16px 20px', borderBottom: '1px solid #e9ecef', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#333', fontWeight: 500 }}>
-                Enrol users into {activeSection.courseCode} (Sec {activeSection.section})
+        <div className="sec-modal-overlay">
+          <div className="sec-modal">
+            <div className="sec-modal-head">
+              <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'var(--text-main)', fontWeight: 700 }}>
+                Assign staff to {activeSection.courseCode} (Sec {activeSection.section})
               </h3>
-              <button onClick={() => setActiveSection(null)} style={{ background: 'none', border: 'none', fontSize: '1.2rem', cursor: 'pointer', color: '#aaa' }}>×</button>
+              <button
+                type="button"
+                className="sec-modal-close"
+                onClick={() => {
+                  setActiveSection(null);
+                  setAssignError('');
+                }}
+              >
+                ×
+              </button>
             </div>
 
             <form onSubmit={handleAssignRoleSubmit} style={{ padding: '20px' }}>
+              {assignError && <p style={{ color: 'red', fontSize: '0.85rem', marginTop: 0 }}>{assignError}</p>}
+
               <div style={{ marginBottom: '16px' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#444', marginBottom: '6px' }}>
-                  Select user
-                </label>
+                <label className="sec-field-label">Select instructor</label>
                 <select
-                  value={selectedUser}
-                  onChange={(e) => setSelectedUser(e.target.value)}
-                  style={{ width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px', fontSize: '0.9rem' }}
+                  value={selectedPersonId}
+                  onChange={(e) => setSelectedPersonId(e.target.value)}
+                  className="sec-select"
                   required
                 >
-                  <option value="">Search user...</option>
-                  {FACULTY_DIRECTORY.map((fac) => (
-                    <option key={fac} value={fac}>{fac}</option>
+                  <option value="">Choose a person...</option>
+                  {instructors.map((inst) => (
+                    <option key={inst.personId} value={inst.personId}>{inst.name}</option>
                   ))}
                 </select>
               </div>
 
-              <div style={{ marginBottom: '20px' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#444', marginBottom: '6px' }}>
-                  Assign role
-                </label>
+              <div style={{ marginBottom: '4px' }}>
+                <label className="sec-field-label">Assign role</label>
                 <select
                   value={assignedRole}
                   onChange={(e) => setAssignedRole(e.target.value)}
-                  style={{ width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px', fontSize: '0.9rem' }}
+                  className="sec-select"
                 >
-                  {SYSTEM_ROLES.map((role) => (
-                    <option key={role} value={role}>{role}</option>
+                  {ROLE_OPTIONS.map((role) => (
+                    <option key={role.value} value={role.value}>{role.label}</option>
                   ))}
                 </select>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '12px', borderTop: '1px solid #eee' }}>
-                <button type="button" onClick={() => setActiveSection(null)} style={{ padding: '8px 16px', borderRadius: '4px', border: '1px solid #ccc', background: '#e9ecef', color: '#333', cursor: 'pointer', fontSize: '0.88rem' }}>
+              <div className="sec-modal-actions">
+                <button
+                  type="button"
+                  className="sec-btn-cancel"
+                  onClick={() => {
+                    setActiveSection(null);
+                    setAssignError('');
+                  }}
+                >
                   Cancel
                 </button>
-                <button type="submit" style={{ padding: '8px 16px', borderRadius: '4px', border: 'none', background: '#c8102e', color: '#fff', cursor: 'pointer', fontSize: '0.88rem', fontWeight: 500 }}>
-                  Enrol selected users
+                <button type="submit" className="sec-btn-submit" disabled={assigning}>
+                  {assigning ? 'Assigning...' : 'Assign staff'}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
-    </div>
+    </main>
   );
 }

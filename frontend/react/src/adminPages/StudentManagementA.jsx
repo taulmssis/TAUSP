@@ -9,6 +9,11 @@ export default function StudentManagementA() {
     const [departments, setDepartments] = useState([]);
     const [people, setPeople] = useState([]);
     const [existingUserPersonIds, setExistingUserPersonIds] = useState(new Set());
+    // Mirror of the same check on InstructorManagementA.jsx: a Person who's
+    // already an Instructor can't also become a Student. Filtering only by
+    // "already has a User account" missed this (an Instructor's Person record
+    // is not itself a Student record), so this closes the same gap in reverse.
+    const [existingInstructorPersonIds, setExistingInstructorPersonIds] = useState(new Set());
     const [emailToUsername, setEmailToUsername] = useState({});
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -60,21 +65,25 @@ export default function StudentManagementA() {
 
     async function loadAll() {
         try {
-            const [studRes, deptRes, peopleRes, usersRes] = await Promise.all([
+            const [studRes, deptRes, peopleRes, usersRes, instrRes] = await Promise.all([
                 apiFetch('/api/students', { method: 'GET' }),
                 apiFetch('/api/departments', { method: 'GET' }),
                 apiFetch('/api/people?pageSize=500', { method: 'GET' }),
                 apiFetch('/api/users', { method: 'GET' }),
+                apiFetch('/api/instructors', { method: 'GET' }),
             ]);
             if (!studRes.ok) throw new Error(`Status: ${studRes.status}`);
             if (!deptRes.ok) throw new Error(`Status: ${deptRes.status}`);
             if (!peopleRes.ok) throw new Error(`Status: ${peopleRes.status}`);
             if (!usersRes.ok) throw new Error(`Status: ${usersRes.status}`);
+            if (!instrRes.ok) throw new Error(`Status: ${instrRes.status}`);
             setStudents(await studRes.json());
             setDepartments(await deptRes.json());
             setPeople(await peopleRes.json());
             const usersData = await usersRes.json();
             setExistingUserPersonIds(new Set(usersData.map((u) => u.personID)));
+            const instructorsData = await instrRes.json();
+            setExistingInstructorPersonIds(new Set(instructorsData.map((i) => i.personID)));
             const emailMap = {};
             usersData.forEach((u) => {
                 if (u.universityEmail) emailMap[u.universityEmail.toLowerCase()] = u.username;
@@ -393,7 +402,7 @@ export default function StudentManagementA() {
                         <select value={existingPersonId} onChange={(e) => setExistingPersonId(e.target.value)} className="db-input" required style={{ flex: 1, minWidth: '200px' }}>
                             <option value="">Select person...</option>
                             {people
-                                .filter((p) => !existingUserPersonIds.has(p.personId))
+                                .filter((p) => !existingUserPersonIds.has(p.personId) && !existingInstructorPersonIds.has(p.personId))
                                 .map((p) => (
                                     <option key={p.personId} value={p.personId}>{p.firstName} {p.lastName}</option>
                                 ))}

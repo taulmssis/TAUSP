@@ -330,6 +330,15 @@ body{
   width:84px;height:84px;border-radius:50%;
   object-fit:cover;background:#ccc;
 }
+/* Initials avatar used in place of a real photo (no photo-upload feature
+   exists yet) - same recipe as the sidebar's sb-profile-avatar, sized to
+   whichever .profile-photo width/height wins in context. */
+.profile-avatar-initials{
+  display:flex;align-items:center;justify-content:center;
+  background:var(--topbar-bg);color:#fff;
+  font-weight:700;font-size:1.6rem;letter-spacing:0.5px;
+  flex-shrink:0;
+}
 .profile-identity h1{font-size:1.4rem;margin-bottom:4px;}
 .student-id{color:var(--text-muted);margin-bottom:10px;}
 .institution-badges{display:flex;gap:6px;margin-bottom:14px;}

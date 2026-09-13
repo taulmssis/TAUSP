@@ -29,3 +29,22 @@ export function getUserRoleFromToken() {
     localStorage.getItem('userRole')
   );
 }
+
+export function getUserIdFromToken() {
+  const token = localStorage.getItem('accessToken');
+  if (!token) return null;
+
+  const decoded = parseJwt(token);
+  if (!decoded) return null;
+
+  const nameIdentifier =
+    'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier';
+
+  const value =
+    decoded[nameIdentifier] ??
+    decoded.nameid ??
+    decoded.sub ??
+    decoded.userId;
+
+  return value != null ? Number(value) : null;
+}

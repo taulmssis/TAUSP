@@ -19,6 +19,8 @@ export default function SubmissionsViewC({ sectionId }) {
   // New Assessment/Assignment Form State
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [title, setTitle] = useState('');
+  // Backend AssessmentType enum is Quiz/Midterm/Assignment/Final - there is no
+  // "Exam" value, so that used to be offered here and silently failed to save.
   const [type, setType] = useState('Assignment');
   const [weight, setWeight] = useState(0.1);
   const [dueDate, setDueDate] = useState('');
@@ -264,8 +266,9 @@ export default function SubmissionsViewC({ sectionId }) {
               <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600' }}>Type</label>
               <select value={type} onChange={(e) => setType(e.target.value)} style={{ padding: '6px', fontSize: '0.85rem' }}>
                 <option value="Assignment">Assignment</option>
-                <option value="Exam">Exam</option>
                 <option value="Quiz">Quiz</option>
+                <option value="Midterm">Midterm</option>
+                <option value="Final">Final</option>
               </select>
             </div>
 

@@ -25,6 +25,7 @@ namespace TAUPortal.Services
         private static readonly Expression<Func<Instructor, InstructorDetailsDto>> ProjectToDto =
             i => new InstructorDetailsDto(
                 i.ID,
+                i.PersonID,
                 i.Person.FirstName,
                 i.Person.LastName,
                 i.Person.FatherName,
@@ -175,7 +176,12 @@ namespace TAUPortal.Services
                     e.Student.Person.City,
                     e.Student.Person.Address,
                     e.Student.Person.Gender,
-                    _context.Semesters.Where(sem => sem.IsActive).Select(sem => sem.Name).FirstOrDefault()))
+                    _context.Semesters.Where(sem => sem.IsActive).Select(sem => sem.Name).FirstOrDefault(),
+                    e.Student.PersonID,
+                    e.Student.Enrollments
+                        .Where(se => se.Status == EnrollmentStatus.Enrolled)
+                        .Select(se => new StudentEnrolledSectionDto(se.Section.ID, se.Section.Course.CourseCode, se.Section.SectionCode))
+                        .ToList()))
                 .ToListAsync(cancellationToken);
 
             return new ServiceResult<List<StudentDetailsDto>>
@@ -213,6 +219,18 @@ namespace TAUPortal.Services
                 return Fail<InstructorDetailsDto>(ErrorType.Conflict, "This person is already an instructor.");
             }
 
+            // A person can't be both a Student and an Instructor - without this check,
+            // any Student's Person record could be turned into an Instructor here (and
+            // from there, staffed onto sections as teaching staff), since nothing
+            // downstream re-checks whether they were already enrolled as a student.
+            var existingStudent = await _context.Students
+                .AnyAsync(s => s.PersonID == request.PersonId, cancellationToken);
+
+            if (existingStudent)
+            {
+                return Fail<InstructorDetailsDto>(ErrorType.Conflict, "This person is already a student and cannot also be an instructor.");
+            }
+
             var instructor = new Instructor
             {
                 PersonID = person.ID,
@@ -235,6 +253,7 @@ namespace TAUPortal.Services
                 Success = true,
                 Data = new InstructorDetailsDto(
                     instructor.ID,
+                    instructor.PersonID,
                     person.FirstName,
                     person.LastName,
                     person.FatherName,
@@ -482,7 +501,15 @@ namespace TAUPortal.Services
                     s.Person.City,
                     s.Person.Address,
                     s.Person.Gender,
-                    _context.Semesters.Where(sem => sem.IsActive).Select(sem => sem.Name).FirstOrDefault()))
+                    _context.Semesters.Where(sem => sem.IsActive).Select(sem => sem.Name).FirstOrDefault(),
+                    s.PersonID,
+                    // CHANGED: this is the endpoint StudentManagementC.jsx actually calls -
+                    // without this, "Enrolled Sections" had nothing to read from the wire
+                    // no matter what the frontend did with it.
+                    s.Enrollments
+                        .Where(e => e.Status == EnrollmentStatus.Enrolled)
+                        .Select(e => new StudentEnrolledSectionDto(e.Section.ID, e.Section.Course.CourseCode, e.Section.SectionCode))
+                        .ToList()))
                 .ToListAsync(cancellationToken);
 
             return new ServiceResult<List<StudentDetailsDto>>

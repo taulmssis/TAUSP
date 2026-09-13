@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAnnouncements } from '../utils/useAnnouncements';
-import AnnouncementComposer from '../components/AnnouncementComposer';
+import '../pages/NotificationsPage.css';
 
 // Helper function to format relative timestamps
 function formatRelativeTime(dateString) {
@@ -20,7 +20,7 @@ function formatRelativeTime(dateString) {
 
 export default function NotificationsPageT() {
   const { announcements, loading, error, reload } = useAnnouncements();
-  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [openItem, setOpenItem] = useState(null);
 
   return (
     <main className="content full-width">
@@ -29,15 +29,10 @@ export default function NotificationsPageT() {
         style={{ marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
       >
         <div>
-          <h1>Instructor Notifications & Announcements</h1>
-          <p>Track student submissions, course changes, and faculty updates.</p>
+          <h1>Notifications</h1>
+          <p>Stay updated with the latest announcements and course information.</p>
         </div>
-        <button
-          onClick={() => setShowCreateModal(true)}
-          style={{ padding: '8px 16px', borderRadius: '4px', cursor: 'pointer' }}
-        >
-          + Post Announcement
-        </button>
+
       </div>
 
       {loading && <p>Loading notifications...</p>}
@@ -47,49 +42,85 @@ export default function NotificationsPageT() {
         <p>No notifications available.</p>
       )}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      <div className="np-list">
         {announcements.map((item) => (
-          <div
+          <button
             key={item.id || item.ID}
-            style={{
-              padding: '16px',
-              borderRadius: '6px',
-              border: '1px solid #e0e0e0',
-              backgroundColor: '#ffffff',
-            }}
+            type="button"
+            onClick={() => setOpenItem(item)}
+            className="np-item np-item-read"
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-              <h3 style={{ fontSize: '1rem', color: '#333', margin: 0 }}>
+            <div className="np-item-top">
+              <h3 className="np-item-title">
                 {item.title || item.Title}
               </h3>
-              <span style={{ fontSize: '0.78rem', color: '#888' }}>
+
+              <span className="np-item-time">
                 {formatRelativeTime(item.createdAt || item.CreatedAt)}
               </span>
             </div>
-            <p style={{ fontSize: '0.88rem', color: '#555', margin: 0 }}>
+
+            <p className="np-item-content">
               {item.content || item.Content}
             </p>
-          </div>
+          </button>
         ))}
       </div>
+      {openItem && (
+        <div
+          className="np-modal-overlay"
+          onClick={() => setOpenItem(null)}
+        >
+          <div
+            className="np-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="np-modal-header">
+              <h2 className="np-modal-title">
+                {openItem.title || openItem.Title}
+              </h2>
 
-      {showCreateModal && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center'
-        }}>
-          <div style={{ background: '#fff', padding: '24px', borderRadius: '8px', width: '400px' }}>
-            <h3 style={{ marginTop: 0 }}>Create Announcement</h3>
-            <AnnouncementComposer
-              onPosted={() => {
-                setShowCreateModal(false);
-                reload();
-              }}
-              onCancel={() => setShowCreateModal(false)}
-            />
+              <button
+                type="button"
+                onClick={() => setOpenItem(null)}
+                aria-label="Close"
+                className="np-modal-close"
+              >
+                <i className="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+
+            <div className="np-modal-meta">
+              {(openItem.authorName || openItem.AuthorName) &&
+                (openItem.authorName || openItem.AuthorName) !== 'Admin' && (
+                  <span className="np-modal-meta-item">
+                    <i className="fa-solid fa-user"></i>
+                    {openItem.authorName || openItem.AuthorName}
+                  </span>
+                )}
+
+              <span className="np-modal-meta-item">
+                <i className="fa-solid fa-bullhorn"></i>
+                {openItem.scopeLabel || openItem.ScopeLabel || '—'}
+              </span>
+
+              <span className="np-modal-meta-item">
+                <i className="fa-solid fa-clock"></i>
+                {formatRelativeTime(
+                  openItem.createdAt || openItem.CreatedAt
+                )}
+              </span>
+            </div>
+
+            <hr className="np-modal-divider" />
+
+            <p className="np-modal-content">
+              {openItem.content || openItem.Content}
+            </p>
           </div>
         </div>
       )}
+      
     </main>
   );
 }

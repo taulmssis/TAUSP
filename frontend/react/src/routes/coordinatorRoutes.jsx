@@ -4,6 +4,7 @@ import { ProtectedRoute } from './ProtectedRoute';
 
 import ChangePasswordPageC from '../coPages/ChangePasswordPageC';
 import CourseDetailsC from '../coPages/CourseDetailsC';
+import HomePageC from '../coPages/HomePageC';
 import MyCoursesC from '../coPages/MyCoursesC';
 import NotificationsPageC from '../coPages/NotificationsPageC';
 import ProfilePageC from '../coPages/ProfilePageC';
@@ -16,6 +17,14 @@ import StudentManagementC from '../coPages/StudentManagementC';
 // of <Route> elements, exactly as if they were written inline.
 export default function getCoordinatorRoutes({ userRole, handleSetActivePage, selectedCourse, setSelectedCourse, courseSection }) {
   return [
+    <Route key="coordinator/home"
+                        path="coordinator/home"
+                        element={
+                          <ProtectedRoute allowedRoles={['coordinator']} userRole={userRole}>
+                            <HomePageC />
+                          </ProtectedRoute>
+                        }
+                      />,
     <Route key="coordinator/my-courses"
                         path="coordinator/my-courses"
                         element={
@@ -44,11 +53,10 @@ export default function getCoordinatorRoutes({ userRole, handleSetActivePage, se
                         }
                       />,
     <Route key="coordinator/course-details"
-                        path="coordinator/course-details"
+                        path="coordinator/course-details/:sectionId"
                         element={
                           <ProtectedRoute allowedRoles={['coordinator']} userRole={userRole}>
                             <CourseDetailsC
-                              courseData={selectedCourse}
                               onBack={() => handleSetActivePage('MyCoursesC')}
                               activeSection={courseSection}
                             />

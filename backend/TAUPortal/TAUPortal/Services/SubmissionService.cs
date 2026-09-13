@@ -263,16 +263,26 @@ namespace TAUPortal.Services
                 .AsNoTracking()
                 .Include(s => s.SubmissionFiles)
                 .Include(s => s.Assignment)
+                .Include(s => s.Enrollment)
+                    .ThenInclude(e => e.Student)
+                        .ThenInclude(student => student.Person)
                 .Where(s => s.AssignmentID == assignmentId)
                 .ToListAsync(cancellationToken);
 
+            // Staff must be able to identify the owner of each submission in order to
+            // grade it.  The old DTO exposed only the file/timestamp, which effectively
+            // made this screen blind grading.
             var dtos = submissions.Select(s => new SubmissionDetailsDto(
                 s.ID,
                 s.AssignmentID,
                 s.SubmittedAt,
                 s.SubmittedAt > s.Assignment.Deadline,
                 s.SubmissionFiles.FirstOrDefault() is not null ? $"/api/assignments/{assignmentId}/submissions/{s.EnrollmentID}/file" : null,
-                s.SubmissionFiles.FirstOrDefault()?.Title
+                s.SubmissionFiles.FirstOrDefault()?.Title,
+                s.EnrollmentID,
+                s.Enrollment.Student.StudentNumber,
+                s.Enrollment.Student.Person.FirstName,
+                s.Enrollment.Student.Person.LastName
             )).ToList();
 
             return new ServiceResult<List<SubmissionDetailsDto>>

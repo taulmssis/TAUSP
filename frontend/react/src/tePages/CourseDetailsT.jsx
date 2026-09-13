@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { apiFetch } from '../utils/api';
+import '../pages/DashboardPage.css';
 
-import SubmissionsView from '../components/Courses/SubmissionsView';
+import AssignmentsView from '../components/CourseGrading/AssignmentsView';
+import AssessmentsView from '../components/CourseGrading/AssessmentsView';
+import FinalGradesView from '../components/CourseGrading/FinalGradesView';
 import MaterialsView from '../components/Courses/MaterialsView';
-import GradebookView from '../components/Courses/GradebookView';
 import StudentsView from '../components/Courses/StudentsView';
 
 export default function CourseDetailsT({ onBack, activeSection }) {
@@ -48,107 +50,62 @@ export default function CourseDetailsT({ onBack, activeSection }) {
 
   if (loading) {
     return (
-      <main className="main-content">
-        <p>Loading course...</p>
+      <main className="main-content dash-page">
+        <p className="dash-muted-text">Loading course...</p>
       </main>
     );
   }
 
   if (error || !course) {
     return (
-      <main className="main-content">
-        <p style={{ color: 'red' }}>{error || 'Course not found.'}</p>
-        <button className="btn-secondary" onClick={onBack} style={{ padding: '6px 12px', fontSize: '0.8rem', cursor: 'pointer', border: 'none' }}>
-          ← Back to Courses
-        </button>
+      <main className="main-content dash-page">
+        <div className="dash-widget-box dash-section">
+          <p className="dash-error-text" style={{ marginTop: 0 }}>{error || 'Course not found.'}</p>
+          <button
+            type="button"
+            className="dash-widget-link"
+            onClick={onBack}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, marginTop: '4px' }}
+          >
+            <i className="fa-solid fa-arrow-left"></i> Back to Courses
+          </button>
+        </div>
       </main>
     );
   }
+
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '16px',
-        width: '100%'
-      }}
-    >
-      {/* Top Header */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          borderBottom: '1px solid #e0e0e0',
-          paddingBottom: '12px'
-        }}
-      >
-        <div>
-          <button
-            onClick={onBack}
-            className="btn-secondary"
-            style={{
-              padding: '6px 12px',
-              fontSize: '0.8rem',
-              cursor: 'pointer',
-              marginBottom: '8px',
-              border: 'none'
-            }}
-          >
-            ← Back to Courses
-          </button>
-
-          <h1
-            style={{
-              fontSize: '1.5rem',
-              color: '#333',
-              margin: 0
-            }}
-          >
-            {course.courseCode}: {course.courseName}
-          </h1>
-
-          <p
-            style={{
-              fontSize: '0.85rem',
-              color: '#666',
-              margin: '4px 0 0 0'
-            }}
-          >
-            Section {course.sectionCode} | {course.semesterName} | {course.enrolledStudentCount}/{course.capacity} enrolled
-          </p>
-        </div>
-      </div>
-
-      {/* Main Layout */}
-      <div
-        style={{
-          display: 'flex',
-          gap: '20px',
-          minHeight: '500px'
-        }}
-      >
-
-        {/* Main View Area */}
-        <main
-          style={{
-            flex: 1,
-            background: '#fff',
-            padding: '16px',
-            borderRadius: '6px',
-            border: '1px solid #e0e0e0'
-          }}
+    <main className="main-content dash-page">
+      <header className="dash-header">
+        <button
+          type="button"
+          className="dash-widget-link"
+          onClick={onBack}
+          style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, marginBottom: '10px' }}
         >
-          {activeSection === 'submissions' && <SubmissionsView sectionId={course.id} />}
+          <i className="fa-solid fa-arrow-left"></i> Back to Courses
+        </button>
 
-          {activeSection === 'grades' && <GradebookView sectionId={course.id} courseData={course} />}
+        <h2 className="dash-title">
+          <i className="fa-solid fa-book-open dash-title-icon"></i>
+          {course.courseCode}: {course.courseName}
+        </h2>
+        <p className="dash-subtitle">
+          Section {course.sectionCode} · {course.semesterName} · {course.enrolledStudentCount}/{course.capacity} enrolled
+        </p>
+      </header>
 
-          {activeSection === 'materials' && <MaterialsView courseData={course} sectionId={course.id} />}
+      <section className="dash-widget-box dash-section">
+        {activeSection === 'submissions' && <AssignmentsView sectionId={course.id} />}
 
-          {activeSection === 'students' && <StudentsView sectionId={course.id} courseData={course} />}
-        </main>
+        {activeSection === 'assessments' && <AssessmentsView sectionId={course.id} />}
 
-      </div>
-    </div>
+        {activeSection === 'grades' && <FinalGradesView sectionId={course.id} role="instructor" />}
+
+        {activeSection === 'materials' && <MaterialsView courseData={course} sectionId={course.id} />}
+
+        {activeSection === 'students' && <StudentsView sectionId={course.id} courseData={course} />}
+      </section>
+    </main>
   );
 }

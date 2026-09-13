@@ -43,7 +43,7 @@ export default function TopbarC({ setActivePage }) {
           href="#"
           onClick={(e) => {
             e.preventDefault();
-            setActivePage('MyCoursesC');
+            setActivePage('HomePageC');
           }}
         >
           <img src="/assets/tau-logo.png" alt="TAU Logo" className="logo" />

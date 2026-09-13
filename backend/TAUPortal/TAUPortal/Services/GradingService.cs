@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using System.Linq;
 using TAUPortal.Data;
 using TAUPortal.Dtos.Grading;
 using TAUPortal.Interfaces;
@@ -102,12 +103,24 @@ namespace TAUPortal.Services
                 return Fail<SectionGradeDetailsDto>(ErrorType.NotFound, "Enrollment not found.");
             }
 
-            var authorized = await AuthorizeSectionAsync(caller, enrollment.SectionID, cancellationToken);
-            if (!authorized)
+            var isSectionStaff = await AccessGuard.IsSectionStaffAsync(
+                    _db,
+                    caller.PersonId,
+                    enrollment.SectionID,
+                    cancellationToken);
+
+            var isDepartmentHead = !caller.IsAdmin &&
+                await AccessGuard.IsDepartmentHeadAsync(
+                    _db,
+                    caller.PersonId,
+                    enrollment.Section.Course.DepartmentID,
+                    cancellationToken);
+
+            if (!caller.IsAdmin && !isSectionStaff && !isDepartmentHead)
             {
                 return Fail<SectionGradeDetailsDto>(
                     ErrorType.Forbidden,
-                    "You are not assigned to the section this enrollment belongs to.");
+                    "You are not authorized to submit a final grade for this enrollment.");
             }
 
             if (string.IsNullOrWhiteSpace(dto.LetterGrade))
@@ -115,14 +128,12 @@ namespace TAUPortal.Services
                 return Fail<SectionGradeDetailsDto>(ErrorType.Validation, "Letter grade is required.");
             }
 
-            // Reject a grade that isn't valid for this section's department before it's ever
-            // saved — otherwise a typo saves silently and only surfaces later when something
-            // tries to convert it to GPA (e.g. transcript calculation).
+            var normalizedGrade = dto.LetterGrade.Trim().ToUpperInvariant();
             var gradeSystem = enrollment.Section.Course.Department.GradeSystem;
 
             try
             {
-                GradeConverter.ConvertToGPA(gradeSystem, dto.LetterGrade);
+                GradeConverter.ConvertToGPA(gradeSystem, normalizedGrade);
             }
             catch (ArgumentException ex)
             {
@@ -131,14 +142,34 @@ namespace TAUPortal.Services
 
             var sectionGrade = await _db.SectionGrades
                 .FirstOrDefaultAsync(g => g.EnrollmentID == enrollmentId, cancellationToken);
+
             var now = DateTime.UtcNow;
 
-            if (sectionGrade is null)
+            // The correction clock starts only once: at the first RecordedAt value.
+            // Updating a grade must never restart the clock through UpdatedAt.
+            if (sectionGrade is not null && !caller.IsAdmin)
+            {
+                var correctionHours = isDepartmentHead ? 72 : 24;
+                var correctionDeadline = sectionGrade.RecordedAt.AddHours(correctionHours);
+
+                if (now > correctionDeadline)
+                {
+                    var message = isDepartmentHead
+                        ? "The 3-day coordinator correction window for this final grade has closed."
+                        : "The 24-hour instructor edit window for this final grade has closed. A department coordinator may still correct it within 3 days of the original submission.";
+
+                    return Fail<SectionGradeDetailsDto>(ErrorType.Forbidden, message);
+                }
+            }
+
+            var isNewGrade = sectionGrade is null;
+
+            if (isNewGrade)
             {
                 sectionGrade = new SectionGrade
                 {
                     EnrollmentID = enrollmentId,
-                    LetterGrade = dto.LetterGrade,
+                    LetterGrade = normalizedGrade,
                     RecordedAt = now,
                     UpdatedAt = now
                 };
@@ -146,24 +177,14 @@ namespace TAUPortal.Services
             }
             else
             {
-                sectionGrade.LetterGrade = dto.LetterGrade;
+                sectionGrade!.LetterGrade = normalizedGrade;
             }
 
-            // Recording a final letter grade is what marks a course finished for this
-            // student - only Complete enrollments count toward GPA (see
-            // TranscriptService), so this is the one place that transition needs to happen.
             if (enrollment.Status == EnrollmentStatus.Enrolled)
             {
                 enrollment.Status = EnrollmentStatus.Complete;
             }
 
-            // The existing-grade lookup above isn't atomic with this save, so two graders
-            // submitting at once can collide on the enrollment's grade row; report that as a
-            // Conflict rather than letting it surface as an unhandled exception.
-            //
-            // The grade save and the GPA recompute below share this same DbContext (both are
-            // scoped per-request), so wrapping them in one transaction means a failure in
-            // either one rolls back both - a submitted grade can no longer leave GPA stale.
             await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
 
             try
@@ -184,13 +205,12 @@ namespace TAUPortal.Services
             }
 
             await _transcriptService.RecomputeGpaAsync(enrollment.StudentID, cancellationToken);
-
             await transaction.CommitAsync(cancellationToken);
 
             await _auditLogService.LogAsync(
                 AuditEventType.SectionGradeSubmitted,
                 _httpContextAccessor.GetUserId(),
-                $"Submitted letter grade '{sectionGrade.LetterGrade}' for EnrollmentID {enrollmentId}.",
+                $"{(isNewGrade ? "Submitted" : "Updated")} letter grade '{sectionGrade.LetterGrade}' for EnrollmentID {enrollmentId}.",
                 _httpContextAccessor.GetIpAddress(),
                 cancellationToken);
 
@@ -249,6 +269,37 @@ namespace TAUPortal.Services
                     sectionGrade.LetterGrade,
                     sectionGrade.RecordedAt,
                     sectionGrade.UpdatedAt)
+            };
+        }
+
+        public async Task<ServiceResult<List<string>>> GetValidGradesForSectionAsync(
+            int sectionId,
+            CallerContext caller,
+            CancellationToken cancellationToken = default)
+        {
+            var authorized = await AuthorizeSectionAsync(caller, sectionId, cancellationToken);
+            if (!authorized)
+            {
+                return Fail<List<string>>(
+                    ErrorType.Forbidden,
+                    "You are not assigned to this section.");
+            }
+
+            var gradeSystem = await _db.Sections
+                .AsNoTracking()
+                .Where(s => s.ID == sectionId)
+                .Select(s => (GradeSystem?)s.Course.Department.GradeSystem)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (gradeSystem is null)
+            {
+                return Fail<List<string>>(ErrorType.NotFound, "Section not found.");
+            }
+
+            return new ServiceResult<List<string>>
+            {
+                Success = true,
+                Data = GradeConverter.GetValidGrades(gradeSystem.Value).ToList()
             };
         }
 

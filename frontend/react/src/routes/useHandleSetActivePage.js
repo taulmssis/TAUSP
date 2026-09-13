@@ -34,7 +34,7 @@ export function useHandleSetActivePage() {
           navigate('/my-courses');
         }
         break;
-      
+
       // Dynamic Assignment Details route handling
       case 'assignment-details':
         if (params.enrollmentId && params.assignmentId) {
@@ -43,8 +43,9 @@ export function useHandleSetActivePage() {
           navigate('/my-courses');
         }
         break;
-      
+
       // Teacher Pages
+      case 'HomePageT': navigate('/teacher/home'); break;
       case 'MyCoursesT': navigate('/teacher/my-courses'); break;
       case 'ProfilePageT': navigate('/teacher/profile'); break;
       case 'CourseDetailsT':
@@ -58,8 +59,15 @@ export function useHandleSetActivePage() {
       case 'NotificationsT': navigate('/teacher/notifications'); break;
 
       // Coordinator Pages
+      case 'HomePageC': navigate('/coordinator/home'); break;
       case 'ChangePasswordPageC': navigate('/coordinator/change-password'); break;
-      case 'CourseDetailsC': navigate('/coordinator/course-details'); break;
+      case 'CourseDetailsC':
+        if (params.sectionId) {
+          navigate(`/coordinator/course-details/${params.sectionId}`);
+        } else {
+          navigate('/coordinator/my-courses');
+        }
+        break;
       case 'MyCoursesC': navigate('/coordinator/my-courses'); break;
       case 'NotificationsPageC': navigate('/coordinator/notifications'); break;
       case 'ProfilePageC': navigate('/coordinator/profile'); break;

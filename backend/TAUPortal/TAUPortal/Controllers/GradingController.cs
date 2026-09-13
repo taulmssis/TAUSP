@@ -74,5 +74,38 @@ namespace TAUPortal.Controllers
             var result = await _gradingService.SubmitLetterGradeAsync(enrollmentId, dto, caller, cancellationToken);
             return this.ToActionResult(result);
         }
+
+        // Was implemented in GradingService (GetSectionGradeAsync) but never actually
+        // wired up to a route - without this, the gradebook had no way to look up a
+        // student's already-recorded final grade, so re-opening the Set Final Grade
+        // modal for someone always started blank even if they'd already been graded.
+        [HttpGet("enrollments/{enrollmentId}/section-grade")]
+        public async Task<IActionResult> GetSectionGrade(
+            int enrollmentId,
+            CancellationToken cancellationToken)
+        {
+            var caller = this.GetCaller();
+            if (caller == null)
+                return Unauthorized();
+
+            var result = await _gradingService.GetSectionGradeAsync(enrollmentId, caller, cancellationToken);
+            return this.ToActionResult(result);
+        }
+
+        // The letter grades this section's department actually accepts (its
+        // GradeSystem), so the frontend can show a dropdown instead of a free-text
+        // field that only catches a typo/wrong-system grade after submission.
+        [HttpGet("sections/{sectionId}/grade-options")]
+        public async Task<IActionResult> GetValidGradeOptions(
+            int sectionId,
+            CancellationToken cancellationToken)
+        {
+            var caller = this.GetCaller();
+            if (caller == null)
+                return Unauthorized();
+
+            var result = await _gradingService.GetValidGradesForSectionAsync(sectionId, caller, cancellationToken);
+            return this.ToActionResult(result);
+        }
     }
 }

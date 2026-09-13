@@ -25,7 +25,32 @@ export default function GradebookView({ courseData }) {
   const [finalGradeError, setFinalGradeError] = useState('');
   const [finalSuccessMsg, setFinalSuccessMsg] = useState('');
 
+  // Final-grade column + valid-grade dropdown: what's actually recorded per
+  // enrollment (null once fetched = no grade yet), and the department's own
+  // valid letter grades for this section's GradeSystem - a free-text field let
+  // typos and wrong-system grades through until GradeConverter rejected them
+  // at submit time, and the table had no way to show who was already graded.
+  const [finalGradesMap, setFinalGradesMap] = useState({}); // { [enrollmentId]: { letterGrade } | null }
+  const [validGrades, setValidGrades] = useState([]);
+
   const sectionId = courseData?.sectionId || courseData?.id;
+
+  // The backend's EnrollmentDto actually returns enrollmentId/studentID
+  // (capital ID)/studentFirstName/studentLastName - not id/studentId/
+  // studentName/fullName - so those were the real field names to match,
+  // not just extra fallbacks to be safe.
+  const getEnrollmentId = (enr) => enr.enrollmentId ?? enr.id;
+  const getStudentId = (enr) => enr.studentID ?? enr.studentId;
+  const getStudentName = (enr) => {
+    const full = `${enr.studentFirstName || ''} ${enr.studentLastName || ''}`.trim();
+    return full || enr.studentName || enr.fullName || '';
+  };
+  const getStudentLabel = (enr) => {
+    const name = getStudentName(enr);
+    if (name) return name;
+    const sid = getStudentId(enr);
+    return sid ? `Student ID: ${sid}` : `Enrollment #${getEnrollmentId(enr)}`;
+  };
 
   const fetchData = useCallback(async () => {
     if (!sectionId) {
@@ -43,11 +68,44 @@ export default function GradebookView({ courseData }) {
       setAssessments(assessData || []);
 
       // 2. Fetch section enrollments / students
+      let enrollList = [];
       const enrollRes = await apiFetch(`/api/sections/${sectionId}/enrollments`);
       if (enrollRes.ok) {
         const enrollData = await enrollRes.json();
-        setEnrollments(Array.isArray(enrollData) ? enrollData : (enrollData?.data || []));
+        enrollList = Array.isArray(enrollData) ? enrollData : (enrollData?.data || []);
+        setEnrollments(enrollList);
       }
+
+      // 2b. Fetch this section's valid letter grades (METU/ITU/Hacettepe systems
+      // each use different grade strings) so the Final Grade dropdown only ever
+      // offers grades that will actually save.
+      try {
+        const gradeOptionsRes = await apiFetch(`/api/sections/${sectionId}/grade-options`);
+        if (gradeOptionsRes.ok) {
+          setValidGrades(await gradeOptionsRes.json());
+        }
+      } catch {
+        // Non-fatal - the dropdown just stays empty if this fails.
+      }
+
+      // 2c. Fetch each enrollment's already-recorded final grade, if any, so the
+      // table can show a Final Grade column and the modal can prefill a
+      // student's existing grade instead of always starting blank.
+      const gradeEntries = await Promise.all(
+        enrollList.map(async (enr) => {
+          const enrId = getEnrollmentId(enr);
+          try {
+            const res = await apiFetch(`/api/enrollments/${enrId}/section-grade`);
+            if (res.ok) {
+              return [enrId, await res.json()];
+            }
+          } catch {
+            // Treated as "no grade recorded yet" below.
+          }
+          return [enrId, null];
+        })
+      );
+      setFinalGradesMap(Object.fromEntries(gradeEntries));
 
       // 3. Fetch scores for each assessment
       const scores = {};
@@ -120,6 +178,9 @@ export default function GradebookView({ courseData }) {
     setFinalGradeEnrollmentId(enrollmentId);
     setFinalGradeReference(null);
     setFinalGradeError('');
+    // Prefill with whatever's already on record so reopening this to fix a
+    // grade doesn't mean guessing blind - blank for a student never graded.
+    setLetterGrade(finalGradesMap[enrollmentId]?.letterGrade || '');
     if (!enrollmentId) return;
 
     try {
@@ -151,6 +212,12 @@ export default function GradebookView({ courseData }) {
         const errData = await res.json().catch(() => null);
         throw new Error(errData?.message || `Failed to submit final grade (${res.status})`);
       }
+
+      const savedGrade = await res.json().catch(() => null);
+      setFinalGradesMap((prev) => ({
+        ...prev,
+        [finalGradeEnrollmentId]: savedGrade || { letterGrade: letterGrade.trim() },
+      }));
 
       setFinalSuccessMsg('Final grade submitted successfully!');
       setShowFinalGradeModal(false);
@@ -226,8 +293,8 @@ export default function GradebookView({ courseData }) {
               >
                 <option value="">-- Choose Student --</option>
                 {enrollments.map((enr) => (
-                  <option key={enr.id || enr.enrollmentId} value={enr.id || enr.enrollmentId}>
-                    {enr.studentName || enr.fullName || `Student ID: ${enr.studentId || enr.id}`}
+                  <option key={getEnrollmentId(enr)} value={getEnrollmentId(enr)}>
+                    {getStudentLabel(enr)}
                   </option>
                 ))}
               </select>
@@ -235,14 +302,17 @@ export default function GradebookView({ courseData }) {
 
             <div>
               <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', marginBottom: '4px' }}>Letter Grade</label>
-              <input
-                type="text"
+              <select
                 value={letterGrade}
                 onChange={(e) => setLetterGrade(e.target.value)}
-                placeholder="e.g. AA, BB, FF"
-                style={{ padding: '6px', width: '100px', fontSize: '0.85rem' }}
+                style={{ padding: '6px', width: '110px', fontSize: '0.85rem' }}
                 required
-              />
+              >
+                <option value="">-- Select --</option>
+                {validGrades.map((g) => (
+                  <option key={g} value={g}>{g}</option>
+                ))}
+              </select>
             </div>
 
             {finalGradeReference && (
@@ -281,8 +351,8 @@ export default function GradebookView({ courseData }) {
               >
                 <option value="">-- Choose Student --</option>
                 {enrollments.map((enr) => (
-                  <option key={enr.id || enr.enrollmentId} value={enr.id || enr.enrollmentId}>
-                    {enr.studentName || enr.fullName || `Student ID: ${enr.studentId || enr.id}`}
+                  <option key={getEnrollmentId(enr)} value={getEnrollmentId(enr)}>
+                    {getStudentLabel(enr)}
                   </option>
                 ))}
               </select>
@@ -347,22 +417,24 @@ export default function GradebookView({ courseData }) {
                 </span>
               </th>
             ))}
+            <th style={{ padding: '10px' }}>Final Grade</th>
           </tr>
         </thead>
         <tbody>
           {enrollments.length === 0 ? (
             <tr>
-              <td colSpan={2 + assessments.length} style={{ padding: '16px', textAlign: 'center', color: '#666' }}>
+              <td colSpan={3 + assessments.length} style={{ padding: '16px', textAlign: 'center', color: '#666' }}>
                 No students currently enrolled in this section.
               </td>
             </tr>
           ) : (
             enrollments.map((enr) => {
-              const enrId = enr.id || enr.enrollmentId;
+              const enrId = getEnrollmentId(enr);
+              const finalGrade = finalGradesMap[enrId]?.letterGrade;
               return (
                 <tr key={enrId} style={{ borderBottom: '1px solid #eee' }}>
-                  <td style={{ padding: '10px' }}>{enr.studentId || enrId}</td>
-                  <td style={{ padding: '10px' }}>{enr.studentName || enr.fullName || 'N/A'}</td>
+                  <td style={{ padding: '10px' }}>{enrId}</td>
+                  <td style={{ padding: '10px' }}>{getStudentName(enr) || 'N/A'}</td>
                   {assessments.map((a) => {
                     const aId = a.id || a.assessmentId;
                     const score = scoresMap[aId]?.[enrId];
@@ -372,6 +444,9 @@ export default function GradebookView({ courseData }) {
                       </td>
                     );
                   })}
+                  <td style={{ padding: '10px', fontWeight: finalGrade ? 600 : 'normal', color: finalGrade ? '#28a745' : '#999' }}>
+                    {finalGrade || '—'}
+                  </td>
                 </tr>
               );
             })

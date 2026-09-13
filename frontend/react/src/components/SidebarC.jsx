@@ -1,83 +1,51 @@
 import React, { useState } from 'react';
+import './Sidebar.css';
 
 export default function SidebarC({ activeSection, setActiveSection }) {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
 
   const handleNavClick = (section) => {
     setActiveSection(section);
-    setIsMobileOpen(false); // Close drawer after selection on mobile
+    setIsMobileOpen(false);
   };
+
+  const items = [
+    ['submissionsC', 'fa-list-check', 'Assignments'],
+    ['assessmentsC', 'fa-table-list', 'Assessments'],
+    ['gradesC', 'fa-graduation-cap', 'Grades'],
+    ['studentsC', 'fa-users', 'Students'],
+    ['materialsC', 'fa-book', 'Materials'],
+  ];
 
   return (
     <>
-      {/* Mobile Toggle Button */}
       <button
         type="button"
         className="mobile-menu-toggle"
         onClick={() => setIsMobileOpen(!isMobileOpen)}
       >
-        <i
-          className={`fa-solid ${isMobileOpen ? 'fa-xmark' : 'fa-bars'}`}
-          style={{ marginRight: '8px' }}
-        ></i>
+        <i className={`fa-solid ${isMobileOpen ? 'fa-xmark' : 'fa-bars'}`} style={{ marginRight: '8px' }}></i>
         Navigation Menu
       </button>
 
-      <aside className={`sidebar ${isMobileOpen ? 'mobile-expanded' : ''}`}>
-        <div className="widget-box">
-          <span className="block-title">Course Navigation</span>
+      <aside className={`sidebar sb-page ${isMobileOpen ? 'mobile-expanded' : ''}`}>
+        <div className="widget-box sb-panel">
+          <span className="block-title sb-group-label">Course Navigation</span>
 
-          <a
-            href="#"
-            className={`nav-item ${
-              activeSection === 'submissionsC' ? 'active' : ''
-            }`}
-            onClick={(e) => {
-              e.preventDefault();
-              handleNavClick('submissionsC');
-            }}
-          >
-            Assignments
-          </a>
-
-          <a
-            href="#"
-            className={`nav-item ${
-              activeSection === 'gradesC' ? 'active' : ''
-            }`}
-            onClick={(e) => {
-              e.preventDefault();
-              handleNavClick('gradesC');
-            }}
-          >
-            Grades
-          </a>
-
-          <a
-            href="#"
-            className={`nav-item ${
-              activeSection === 'studentsC' ? 'active' : ''
-            }`}
-            onClick={(e) => {
-              e.preventDefault();
-              handleNavClick('studentsC');
-            }}
-          >
-            Students
-          </a>
-
-          <a
-            href="#"
-            className={`nav-item ${
-              activeSection === 'materialsC' ? 'active' : ''
-            }`}
-            onClick={(e) => {
-              e.preventDefault();
-              handleNavClick('materialsC');
-            }}
-          >
-            Materials
-          </a>
+          {items.map(([key, icon, label]) => (
+            <a
+              key={key}
+              href="#"
+              className={`nav-item sb-nav-item ${activeSection === key ? 'active' : ''}`}
+              onClick={(e) => {
+                e.preventDefault();
+                handleNavClick(key);
+              }}
+            >
+              <i className={`fa-solid ${icon} sb-nav-icon`}></i>
+              {label}
+            </a>
+          ))}
         </div>
       </aside>
     </>

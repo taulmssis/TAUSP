@@ -2,6 +2,7 @@ import React from 'react';
 import { Route } from 'react-router-dom';
 import { ProtectedRoute } from './ProtectedRoute';
 
+import HomePageT from '../tePages/HomePageT';
 import MyCoursesT from '../tePages/MyCoursesT';
 import NotificationsPageT from '../tePages/NotificationsPageT';
 import ProfilePageT from '../tePages/ProfilePageT';
@@ -14,6 +15,14 @@ import CourseDetailsT from '../tePages/CourseDetailsT';
 // of <Route> elements, exactly as if they were written inline.
 export default function getTeacherRoutes({ userRole, handleSetActivePage, selectedCourse, setSelectedCourse, teacherCourseSection }) {
   return [
+    <Route key="teacher/home"
+                        path="teacher/home"
+                        element={
+                          <ProtectedRoute allowedRoles={['teacher']} userRole={userRole}>
+                            <HomePageT />
+                          </ProtectedRoute>
+                        }
+                      />,
     <Route key="teacher/my-courses"
                         path="teacher/my-courses"
                         element={

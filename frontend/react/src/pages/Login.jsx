@@ -48,10 +48,10 @@ export default function Login({ setActivePage, setUserRole }) {
       // Normalize role state and perform dynamic routing
       if (role === 'instructor' || role === 'teacher') {
         if (setUserRole) setUserRole('teacher');
-        setActivePage('MyCoursesT');
+        setActivePage('HomePageT');
       } else if (role === 'coordinator' || role === 'departmenthead') {
         if (setUserRole) setUserRole('coordinator');
-        setActivePage('MyCoursesC');
+        setActivePage('HomePageC');
       } else if (role === 'admin') {
         if (setUserRole) setUserRole('admin');
         setActivePage('UserManagementA');

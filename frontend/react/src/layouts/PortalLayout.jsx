@@ -7,6 +7,7 @@ import TopbarC from '../components/TopbarC';
 import TopbarA from '../components/TopbarA';
 import Sidebar from '../components/Sidebar';
 import SidebarT from '../components/SidebarT';
+import SidebarMainT from '../components/SidebarMainT';
 import SidebarC from '../components/SidebarC';
 import SidebarMainC from '../components/SidebarMainC';
 import SidebarMainA from '../components/SidebarMainA';
@@ -27,16 +28,24 @@ export default function PortalLayout({
     const isCoordinator = userRole === 'coordinator' || userRole === 'departmenthead';
     const isAdmin = userRole === 'admin';
     const isStudent = !isTeacher && !isCoordinator && !isAdmin;
-    const isCourseDetailC = location.pathname === '/coordinator/course-details';
+    const isCourseDetailC = location.pathname.startsWith('/coordinator/course-details');
     const isCourseDetailT = location.pathname.startsWith('/teacher/course-details');
 
-    const coordinatorActivePage = location.pathname.startsWith('/coordinator/my-courses')
-        ? 'MyCoursesC'
-        : location.pathname.startsWith('/coordinator/section-management')
-            ? 'SectionManagementC'
-            : location.pathname.startsWith('/coordinator/student-management')
-                ? 'StudentManagementC'
-                : '';
+    const coordinatorActivePage = location.pathname.startsWith('/coordinator/home')
+        ? 'HomePageC'
+        : location.pathname.startsWith('/coordinator/my-courses')
+            ? 'MyCoursesC'
+            : location.pathname.startsWith('/coordinator/section-management')
+                ? 'SectionManagementC'
+                : location.pathname.startsWith('/coordinator/student-management')
+                    ? 'StudentManagementC'
+                    : '';
+
+    const teacherActivePage = location.pathname.startsWith('/teacher/home')
+        ? 'HomePageT'
+        : location.pathname.startsWith('/teacher/my-courses')
+            ? 'MyCoursesT'
+            : '';
 
     const studentActivePage = location.pathname.startsWith('/home')
         ? 'home'
@@ -88,8 +97,10 @@ export default function PortalLayout({
 
             <div className="layout">
                 {isTeacher ? (
-                    isCourseDetailT && (
+                    isCourseDetailT ? (
                         <SidebarT activeSection={teacherCourseSection} setActiveSection={setTeacherCourseSection} />
+                    ) : (
+                        <SidebarMainT activePage={teacherActivePage} setActivePage={handleSetActivePage} />
                     )
                 ) : isCoordinator ? (
                     isCourseDetailC ? (

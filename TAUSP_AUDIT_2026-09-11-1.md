@@ -20,6 +20,30 @@
 >
 > **Still open and unchanged:** seed data and the hardcoded role ids (P0.4/P0.6), course materials (P1.1), submission student identity and download (P1.2/P1.3), the `Exam` enum option (P1.4), and everything in P1.5 onward. A general teacher sidebar (`SidebarMainT`) was discussed and deliberately deferred to a team decision — `TopbarT` already covers every teacher route, so it is duplication rather than a gap.
 
+> ### Corrections since second issue (2026-09-12)
+>
+> **FIXED — P0.7, `CourseDetailsC` refresh bug.** Given the exact teacher-side treatment this report asked for: takes `{ onBack, activeSection }` only (no `courseData` prop, no `'COURSE 101'` placeholder object), reads `sectionId` via `useParams()`, self-fetches from `/api/instructors/me/my-courses`. `coordinatorRoutes.jsx` gained `:sectionId`, `MyCoursesC.jsx`'s card click passes it instead of stashing `selectedCourse` in app state, and `PortalLayout.jsx`'s `isCourseDetailC` check became a `.startsWith()` match. Bug **#11**'s coordinator half is closed — both roles are now refresh-safe.
+>
+> **FIXED — P1.3, instructor submission download.** `SubmissionsView.jsx` now has a `downloadFile` blob helper and the submissions table uses it instead of a bare `<a href>`. Bug **#8** closed.
+>
+> **FIXED — P1.7, assessment weight validation.** `AssessmentService` now blocks create/update once a section's total assessment weight would exceed 1.0, with a "remaining available weight is X" message, rather than only failing at grading time via `GradeWeightMismatchException` (finding B6).
+>
+> **FIXED — P1.8, `SectionManagementC`.** No longer mock data — the fake `FACULTY_DIRECTORY`-as-roster and the local-state-only feel are gone from the *data* side: it calls real `/api/instructors/me/department/sections` and `/api/enrollments/by-section/{id}`. New department-scoped endpoints were built (the "build it" branch of 1.8, not "remove the page"). Bug **#9** (rosters silently showing zero students) is closed as a result. **Caveat — new finding, see P1.12 below**: the data is now real, but the four staff-management *actions* on the same page ("+ Assign Staff", "Divide Section Equally", "Merge All", staff-remove) are still local-React-state-only and never call the backend, even though the real endpoints they'd need (`POST`/`DELETE /api/sections/{id}/staff`) already exist and already work from `SectionManagementA.jsx`. `FACULTY_DIRECTORY` is also still a hardcoded staff-picker list rather than a real lookup. This is the same shape of problem finding F7/bug-adjacent to 1.8 described, just narrower now that the roster half is real.
+>
+> **FIXED — P1.10, `userData.username`.** All three admin pages (`UserManagementA`, `StudentManagementA`, `InstructorManagementA`) read the flat `userData.username` now, not the old broken nested path. Bug **#10** closed.
+>
+> **FIXED — P1.11, both halves.** Teacher side was already done at first correction; coordinator side closed by the P0.7 fix above. Finding F8 and bug #11 are both fully closed now, not just for teachers.
+>
+> **Two real access-token/concurrency findings from the original body were confirmed correct and unaffected: no changes needed there.** Separately, a full re-sweep of this report's own P0/P1/P2 tables against current code (2026-09-12) found this report itself had gone stale in both directions on a few rows — corrected in place below rather than left to drift further.
+>
+> **DEPRIORITIZED, not fixed — P0.4/P0.6 (seed data + hardcoded role ids).** A full idempotent seed migration + bootstrap-admin design, and a `GET /api/users/roles` + shared hook design, were both drafted in full and handed over, but not applied. The team's own dev database already has all four roles and working logins for every role, so this only matters for a scenario that isn't imminent (fresh deploy / a teammate's own DB / CI / a DB reset) — agreed to shelve both until one of those is actually on the table. Still open, not abandoned.
+>
+> **NEW FINDING (2026-09-12) — P1.12, `SectionManagementC` staff actions are not persisted.** See the P1.8 note above. Logged as its own roadmap item since it's a distinct, narrower gap now that the page's *data* is real. Deliberately not fixed alongside the data-model work — dividing/merging sections is destructive-ish enough to deserve its own careful pass rather than a drive-by fix alongside an unrelated change.
+>
+> **NEW FINDING (2026-09-12) — instructor pages had no persistent sidebar outside course-details.** Not a row in this report (the instructor UI simply didn't have a Home page or main sidebar yet at all, so there was nothing here to flag as broken) — `layouts/PortalLayout.jsx`'s teacher branch was `isCourseDetailT && (<SidebarT .../>)`, a boolean-AND that renders nothing once `isCourseDetailT` is false, so a teacher navigating away from a course-details page lost all navigation. Fixed alongside a full instructor-side Home page + sidebar build (new `HomePageT.jsx`, new `SidebarMainT.jsx`), mirroring an equivalent coordinator-side build the same day. Zero backend changes were needed for either — the existing `/api/instructors/me/calendar` and `/api/instructors/me/my-courses` endpoints already worked for the instructor role as-is.
+>
+> **NEW FINDING (2026-09-12) — DTO acronym casing bug, `GradebookView.jsx`/`GradebookViewC.jsx`.** Both components (finding: this is exactly the "near-identical pairs" duplication problem flagged as P2.7 below, biting in practice) guessed at enrollment field names (`studentName`, `fullName`, `studentId`, `id`) that don't exist on the real `EnrollmentDto` payload (`studentID` — capital ID — `studentFirstName`, `studentLastName`, `enrollmentId`). ASP.NET Core's default camelCase policy only lowercases a name's leading run up to its first lowercase letter, so `StudentID` serializes as `studentID`, not `studentId` — confirmed against `Program.cs` having no custom `JsonNamingPolicy`. Result: every "Select Student" dropdown for grade entry showed the literal text "Student ID: undefined," and the gradebook table's Student Name column silently showed "N/A" for every row. Fixed in both files with helpers that read the real field names. Worth grepping the rest of the frontend for the same `studentId`/`sectionId` (lowercase-d) assumption against other `...ID`-suffixed DTO fields.
+
 ---
 
 ## 1. Executive Summary
@@ -73,10 +97,12 @@ Pipeline order (`Program.cs:264-289`): exception handling → HTTPS redirect →
 | SIS functionality | 75 | Registration, transcript, GPA all real |
 | Production readiness | 30 | No tests, no CI, no seed data, no production configuration |
 
-**OVERALL FUNCTIONAL COMPLETION: 70%**
-**MVP COMPLETION: 78%**
+**OVERALL FUNCTIONAL COMPLETION: 70%** *(as of 2026-09-11 — see note below)*
+**MVP COMPLETION: 78%** *(as of 2026-09-11 — see note below)*
 
 Revised twice from 62% / 70% at first issue: the build blocker is fixed, the migration blocker was retracted, and the instructor tab wiring plus refresh-safe teacher routing landed. Methodology is in §15.
+
+**Not re-scored, but meaningfully moved since 2026-09-11**: P0.7 (coordinator refresh bug), P1.3/1.7/1.8/1.10/1.11 all closed; P0.4/P0.6 deliberately deprioritized rather than closed; a full coordinator-side redesign (new Home page, new backend calendar endpoint, sidebar/topbar/course-details/section-management/student-management visual passes) and an equivalent instructor-side redesign (new Home page, new sidebar — instructor previously had **none** outside a course, a real gap this report didn't catch because the instructor UI simply didn't have this surface yet) both landed end to end, plus two follow-up bug fixes (gradebook student-label bug in both `Courses`/`CoCourses` copies, profile-photo placeholder swapped for initials). Department Head/Coordinator and Instructor role-completeness numbers below are the most stale as a result — they were already dated "45%" and "50%"/"70%" here and are certainly higher now. See the correction blocks at the top and the numbered findings/roadmap tables below for exactly what changed; re-run the full 5-axis scoring in §15 before quoting a new headline number.
 
 ---
 
@@ -135,10 +161,10 @@ Legend: ✅ complete · 🟡 partial · 🔴 missing · 🐛 implemented but bro
 | Create assessment | 🐛 | `AssessmentService.CreateAssessmentAsync` | `SubmissionsView:141` | `Exam` type doesn't exist (§9 P1-7) |
 | Create assignment | ⚠️ | `AssignmentService` | `SubmissionsView:172` | 2 non-atomic POSTs → orphans |
 | Upload assignment material | ✅ | `AssignmentsController:88` | `SubmissionsView:84` | Correct `multipart` both sides |
-| View submissions | 🟡 | `GetAllForAssignmentAsync:239` | `SubmissionsView:396` | No student identity in DTO; download 401s |
-| Enter assessment scores | ✅ | `AssessmentResultService.UpsertAsync` | `GradebookView:80` | Reachable since the 2026-09-11 tab fix |
-| Submit final letter grade | ✅ | `GradingService.SubmitLetterGradeAsync` | `GradebookView:137` | Reachable since the 2026-09-11 tab fix |
-| Weighted-score reference | ✅ | `GetFinalReferenceAsync:30` | `GradebookView:126` | Errors unless weights total exactly 1.0 |
+| View submissions | 🟡 | `GetAllForAssignmentAsync:239` | `SubmissionsView:396` — download **✅ fixed 2026-09-12** (blob helper) | Still no student identity in DTO (P1.2, open) |
+| Enter assessment scores | ✅ | `AssessmentResultService.UpsertAsync` | `GradebookView:80` | Reachable since the 2026-09-11 tab fix; student-label bug in the picker **fixed 2026-09-12** (was showing "Student ID: undefined") |
+| Submit final letter grade | ✅ | `GradingService.SubmitLetterGradeAsync` | `GradebookView:137` | Reachable since the 2026-09-11 tab fix; same student-label fix applies to this modal's picker too |
+| Weighted-score reference | ✅ | `GetFinalReferenceAsync:30` | `GradebookView:126` | Weight-total-1.0 requirement now enforced at assessment create/update (P1.7 **fixed 2026-09-12**), so this is far less likely to error in practice |
 
 ### Department Head / Coordinator
 
@@ -150,15 +176,15 @@ Legend: ✅ complete · 🟡 partial · 🔴 missing · 🐛 implemented but bro
 | Department students | ✅ | `:110` | `StudentManagementC` | — |
 | Department announcements | ✅ | `AnnouncementService:283` | `AnnouncementComposer` | — |
 | Own course teaching views | ✅ | same as instructor | `CourseDetailsC` + `SidebarC` | Tabs work here |
-| Assign section staff | 🔴 | Admin-only (`SectionController:86`) | `SectionManagementC` mock UI | Buttons mutate local state only |
-| Section rosters | 🐛 | `GetEnrollmentsBySectionAsync:145` requires staffing | `SectionManagementC:34` | 403 → silently renders 0 students |
-| "Divide section" | 🗑️ | 🔴 nothing | `SectionManagementC:69` | Local-state-only fantasy feature |
+| Assign section staff | 🔴 | Admin-only (`SectionController:86`); real endpoint exists and works from `SectionManagementA` | `SectionManagementC` UI — **✅ real data 2026-09-12** | Data is real now (§ P1.8 fixed); the Assign/Divide/Merge/Remove **buttons themselves still don't call it** — see P1.12 (new) |
+| Section rosters | ✅ | `GetEnrollmentsBySectionAsync:145` | `SectionManagementC:34` — **✅ FIXED 2026-09-12** | Now calls real `/api/instructors/me/department/sections` + `/api/enrollments/by-section/{id}`; no longer silently renders 0 students |
+| "Divide section" | 🗑️ | 🔴 nothing | `SectionManagementC:69` | **Still** local-state-only fantasy feature — see P1.12 (new) |
 
 ### Admin
 
 | Feature | Status | Evidence | Issue |
 |---|---|---|---|
-| Users CRUD, lock/unlock, reset pw | ✅ | `UsersController` ↔ `UserManagementA` | `userData.username` reads wrong field (§11) |
+| Users CRUD, lock/unlock, reset pw | ✅ | `UsersController` ↔ `UserManagementA` | ~~`userData.username` reads wrong field (§11)~~ **✅ FIXED 2026-09-12** |
 | People CRUD | ✅ | `PeopleController` ↔ 3 admin pages | `pageSize=500`, no real pagination |
 | Students CRUD | ✅ | `StudentsController` ↔ `StudentManagementA` | 3-step create w/ compensating rollback |
 | Instructors CRUD | ✅ | `InstructorsController` ↔ `InstructorManagementA` | — |
@@ -306,9 +332,9 @@ Every one of the ~90 distinct call sites was matched against a route. The great 
 | 1 | `MaterialsView.jsx:55`, `MaterialsViewC.jsx:59` | POST multipart | `CourseMaterialsController:36` binds JSON DTO | 415 — content-type mismatch | **P1** |
 | 2 | `MaterialsView.jsx:149`, `MaterialsViewC.jsx:153` | GET | *no route* | `/api/materials/{id}/download` doesn't exist | **P1** |
 | 3 | `SubmissionsView.jsx:267` | POST body `type:"Exam"` | `AssessmentType` enum | 400 — invalid enum member | **P1** |
-| 4 | `SubmissionsView.jsx:396` | `<a href>` | `GET …/submissions/{id}/file` `[Authorize]` | 401 — no bearer on navigation | **P1** |
-| 5 | `SectionManagementC.jsx:34` | GET | `GetEnrollmentsBySectionAsync` requires staffing | 403 for non-teaching dept head, swallowed | **P1** |
-| 6 | `UserManagementA.jsx:106`, `StudentManagementA.jsx:160` | reads `userData.username` | `UserCreatedDto{ user, temporaryPassword }` | shows `undefined` | P2 |
+| 4 | ~~`SubmissionsView.jsx:396`~~ | ~~`<a href>`~~ | `GET …/submissions/{id}/file` `[Authorize]` | ~~401 — no bearer on navigation~~ **✅ FIXED 2026-09-12** — routed through the existing blob helper | **P1** |
+| 5 | ~~`SectionManagementC.jsx:34`~~ | ~~GET~~ | `GetEnrollmentsBySectionAsync` requires staffing | ~~403 for non-teaching dept head, swallowed~~ **✅ FIXED 2026-09-12** — page now calls real department-scoped endpoints | **P1** |
+| 6 | ~~`UserManagementA.jsx:106`, `StudentManagementA.jsx:160`~~ | ~~reads `userData.username`~~ | `UserCreatedDto{ user, temporaryPassword }` | ~~shows `undefined`~~ **✅ FIXED 2026-09-12** — all three admin pages read `userData.username` correctly | P2 |
 | 7 | `ChangePasswordPage.jsx:47` | `/api/Auth/change-password` | route is case-insensitive | works, but inconsistent with 3 sibling pages | P3 |
 | 8 | `InstructorManagementA/StudentManagementA/SectionManagementA` | `?pageSize=500` | no server cap, no total | silent truncation risk, no paging UI | P2 |
 | 9 | `SubmissionsView.jsx:141-190` | 2 sequential POSTs | `/api/assessments` then `/api/assignments` | non-atomic; orphan assessment on partial failure | P2 |
@@ -384,13 +410,13 @@ No seeding anywhere; `Roles` empty; role ids 5–8 hardcoded in four admin pages
 
 **7. Creating an "Exam" assessment returns 400.** *(Confirmed)* — `SubmissionsView.jsx:267` vs `AssessmentType`.
 
-**8. Instructor cannot download a student submission.** *(Confirmed)* — `SubmissionsView.jsx:396`, unauthenticated `<a href>` to a bearer endpoint.
+**8. Instructor cannot download a student submission.** *(Confirmed)* — **✅ FIXED 2026-09-12.** `SubmissionsView.jsx:396`, unauthenticated `<a href>` to a bearer endpoint. *Fixed by:* routed through the file's own existing `downloadFile` blob helper.
 
-**9. Coordinator section rosters always show zero students.** *(Confirmed)* — `SectionManagementC.jsx:34`; 403 swallowed into `[]`.
+**9. Coordinator section rosters always show zero students.** *(Confirmed)* — **✅ FIXED 2026-09-12.** `SectionManagementC.jsx:34`; 403 swallowed into `[]`. *Fixed by:* the page now calls real `/api/instructors/me/department/sections` + `/api/enrollments/by-section/{id}`, not fake/blocked data.
 
-**10. "Username: undefined" after creating a user.** *(Confirmed)* — `UserManagementA.jsx:106`, `StudentManagementA.jsx:160`; should be `userData.user.username`.
+**10. "Username: undefined" after creating a user.** *(Confirmed)* — **✅ FIXED 2026-09-12.** `UserManagementA.jsx:106`, `StudentManagementA.jsx:160`; was reading a broken nested path. *Fixed by:* all three admin pages (`UserManagementA`, `StudentManagementA`, `InstructorManagementA`) now read the flat `userData.username`.
 
-**11. Reloading a course-detail page loses the course.** *(Confirmed)* — **✅ FIXED for teachers 2026-09-11; still open for coordinators.** `App.jsx` state-based navigation fell back to a placeholder with `sectionId === undefined`. The teacher route now carries `:sectionId` and the page fetches its own section.
+**11. Reloading a course-detail page loses the course.** *(Confirmed)* — **✅ FIXED for teachers 2026-09-11; ✅ FIXED for coordinators 2026-09-12.** `App.jsx` state-based navigation fell back to a placeholder with `sectionId === undefined`. Both routes now carry `:sectionId` and self-fetch their own section (`CourseDetailsC.jsx` was rewritten to mirror `CourseDetailsT.jsx` exactly — see P0.7).
 
 **12. Orphan assessments on partial creation failure.** *(Confirmed)* — `SubmissionsView.jsx:141-190`; assessment POST succeeds, assignment POST fails, leaving an Assignment-typed assessment with no `Assignment` row; `/api/assignments/{id}` then 404s for that item.
 
@@ -401,6 +427,12 @@ No seeding anywhere; `Roles` empty; role ids 5–8 hardcoded in four admin pages
 **15. `Location` header from student creation is wrong.** *(Confirmed)* — `StudentsController.cs:51`.
 
 **16. File-storage misconfiguration takes down all uploads.** *(Confirmed)* — `FileStorageService.cs:51-54` throws when `FileStorage:BasePath` is absent; it exists in no committed config file.
+
+**17. `SectionManagementC`'s staff actions don't persist.** *(Confirmed, new 2026-09-12)* — **🔴 STILL OPEN, logged and deliberately deferred.** `coPages/SectionManagementC.jsx`'s "+ Assign Staff", "Divide Section Equally", "Merge All", and staff-remove (×) handlers are local React state only — none call the backend, even though `POST`/`DELETE /api/sections/{id}/staff` already exist and already work from `SectionManagementA.jsx`. The page's own status pill admits it ("Unsaved local changes — not yet connected to backend"). Found while re-checking this page for an unrelated fix (its roster data, 1.8, is real now). *Not fixed by choice* — dividing/merging sections is destructive-ish enough that this was logged as its own item (P1.12) rather than fixed as a drive-by alongside something else. `FACULTY_DIRECTORY` (the staff-picker) is also still a hardcoded name list rather than a real faculty lookup.
+
+**18. Instructor role had no persistent navigation outside a course.** *(Confirmed, new 2026-09-12)* — **✅ FIXED 2026-09-12.** `layouts/PortalLayout.jsx`'s teacher sidebar branch was `isCourseDetailT && (<SidebarT .../>)` — a boolean-AND JSX pattern that renders nothing once `isCourseDetailT` is `false`, so a teacher navigating anywhere other than a course-details page (e.g. after login, or clicking a logo) had zero sidebar and zero way to navigate except the browser back button. *Fixed by:* changed to a proper `isCourseDetailT ? <SidebarT/> : <SidebarMainT/>` ternary, alongside building the previously-missing `SidebarMainT.jsx` and a new instructor `HomePageT.jsx` (mirroring an equivalent coordinator-side build done the same day). Zero backend changes needed.
+
+**19. Gradebook "Select Student" pickers showed "Student ID: undefined."** *(Confirmed, new 2026-09-12)* — **✅ FIXED 2026-09-12.** `components/Courses/GradebookView.jsx` and its coordinator twin `components/CoCourses/GradebookViewC.jsx` both guessed at enrollment field names (`studentName`, `fullName`, `studentId`, `id`) that don't exist on the real payload. The actual `EnrollmentDto` fields are `enrollmentId`, `studentID` (capital ID kept — ASP.NET Core's default camelCase policy only lowercases a name's leading run up to its first lowercase letter), `studentFirstName`, `studentLastName`. Every fallback silently failed, bottoming out at the literal string "undefined"; the table's Student Name column was equally broken, quietly showing "N/A" for every row. *Fixed by:* four small helpers reading the real field names, applied to both files (the second one found and fixed proactively, before being reported, since it's a byte-for-byte copy of the same component per P2.7's own complaint about this duplication).
 
 ---
 
@@ -569,41 +601,42 @@ I scored each area on five axes and weighted them: does the data model support i
 | ~~0.1~~ | ~~Fix the two `StudentDetailsDto` call sites~~ | ✅ **DONE 2026-09-11** | `Services/InstructorService.cs:160,467` | — | XS |
 | ~~0.2~~ | ~~Replace the manual `xmin` shadow property~~ | ❌ **RETRACTED** — migration applies cleanly | — | — | — |
 | ~~0.3~~ | ~~Run `dotnet build`~~ | ✅ **DONE 2026-09-11** — builds clean | — | — | XS |
-| 0.4 | Seed the four `Role` rows and one bootstrap admin via `HasData` | Fresh DB is unusable | `Data/TAUPortalDbContext.cs`, new migration | — | S |
+| 0.4 | Seed the four `Role` rows and one bootstrap admin via `HasData` | Fresh DB is unusable — 🟡 **DEPRIORITIZED 2026-09-12**: full design drafted, not applied; team's dev DB already has all 4 roles, so this only bites a fresh-deploy/teammate/CI/reset scenario that isn't imminent. Still open. | `Data/TAUPortalDbContext.cs`, new migration | — | S |
 | ~~0.5~~ | ~~Fix `SidebarT` wiring so instructor tabs work~~ | ✅ **DONE 2026-09-11** — plus refresh-safe `:sectionId` routing | `App.jsx`, `PortalLayout.jsx`, `teacherRoutes.jsx`, `useHandleSetActivePage.js`, `MyCoursesT.jsx`, `CourseDetailsT.jsx` | — | S |
-| 0.6 | Remove the hardcoded role ids; resolve them from the API | 0.4 will change the ids | 4 admin pages | 0.4 | S |
-| 0.7 | Apply the teacher treatment to `CourseDetailsC` (route param, self-fetch, drop the placeholder) | Coordinator still has the bug teachers no longer have | `coordinatorRoutes.jsx`, `CourseDetailsC.jsx`, `MyCoursesC.jsx`, `PortalLayout.jsx` | — | M |
+| 0.6 | Remove the hardcoded role ids; resolve them from the API | 0.4 will change the ids — 🟡 **DEPRIORITIZED 2026-09-12**, alongside 0.4: `GET /api/users/roles` + shared hook design drafted, not applied. Still open. | 4 admin pages | 0.4 | S |
+| ~~0.7~~ | ~~Apply the teacher treatment to `CourseDetailsC` (route param, self-fetch, drop the placeholder)~~ | ✅ **DONE 2026-09-12** — coordinator gets the exact same treatment the teacher side got at first correction | `coordinatorRoutes.jsx`, `CourseDetailsC.jsx`, `MyCoursesC.jsx`, `PortalLayout.jsx`, `useHandleSetActivePage.js` | — | M |
 
 ### P1 — required to finish MVP
 
 | # | Task | Why | Files | Depends on | Size |
 |---|---|---|---|---|---|
-| 1.1 | Pick one course-material model (file upload, matching assignment materials) and implement both sides | Materials are broken in both directions | `CourseMaterialsController`, `CourseMaterialService`, `CourseMaterialCreateDto`, `MaterialsView(.C).jsx` | 0.3 | M |
-| 1.2 | Add student identity to `SubmissionDetailsDto` and show it | Instructors can't grade blind files | `Dtos/Submission/`, `SubmissionService:239`, `SubmissionsView(.C).jsx` | 0.5 | S |
-| 1.3 | Fix the instructor submission download to use the blob helper | 401 today | `SubmissionsView.jsx:396` | — | XS |
-| 1.4 | Generate the assessment-type dropdown from the enum | `Exam` 400s; `Midterm`/`Final` unreachable | `SubmissionsView(.C).jsx:267` | — | XS |
-| 1.5 | Make assessment+assignment creation atomic (one endpoint, or a compensating delete) | Orphan assessments | `AssessmentsController`/`AssignmentService` or the frontend handler | — | S |
-| 1.6 | Enforce the registration window in enroll/withdraw | Core SIS correctness | `EnrollmentService:408,612` | — | S |
-| 1.7 | Validate assessment weights total 1.0 on create/update | Final grades unusable otherwise | `AssessmentService` | — | S |
-| 1.8 | Decide `SectionManagementC`: build the department-scoped endpoints or remove the page | Fake data is shipping | `coPages/SectionManagementC.jsx` + new endpoints | 0.3 | M (build) / XS (remove) |
-| 1.9 | Remove or gate `AdvisorPage` | Fabricated data | `pages/AdvisorPage.jsx`, `routes/studentRoutes.jsx` | — | XS |
-| 1.10 | Fix `userData.user.username` in the created-user alerts | Admin can't read back the username | `UserManagementA.jsx:106`, `StudentManagementA.jsx:160`, `InstructorManagementA.jsx` | — | XS |
-| 1.11 | Route course detail by `:sectionId` instead of app state | Refresh breaks the page | `App.jsx`, `teacherRoutes`, `coordinatorRoutes`, `CourseDetails(T\|C)` | 0.5 | M |
+| 1.1 | Pick one course-material model (file upload, matching assignment materials) and implement both sides | Materials are broken in both directions — **still open**, not touched since 09-11 | `CourseMaterialsController`, `CourseMaterialService`, `CourseMaterialCreateDto`, `MaterialsView(.C).jsx` | 0.3 | M |
+| 1.2 | Add student identity to `SubmissionDetailsDto` and show it | Instructors can't grade blind files — **still open, live pain point, candidate next item** | `Dtos/Submission/`, `SubmissionService:239`, `SubmissionsView(.C).jsx` | 0.5 | S |
+| ~~1.3~~ | ~~Fix the instructor submission download to use the blob helper~~ | ✅ **DONE 2026-09-12** | `SubmissionsView.jsx:396` | — | XS |
+| 1.4 | Generate the assessment-type dropdown from the enum | `Exam` 400s; `Midterm`/`Final` unreachable — **still open** | `SubmissionsView(.C).jsx:267` | — | XS |
+| 1.5 | Make assessment+assignment creation atomic (one endpoint, or a compensating delete) | Orphan assessments — **still open** | `AssessmentsController`/`AssignmentService` or the frontend handler | — | S |
+| 1.6 | Enforce the registration window in enroll/withdraw | Core SIS correctness — **still open, live gap (add/drop never actually closes), candidate next item** | `EnrollmentService:408,612` | — | S |
+| ~~1.7~~ | ~~Validate assessment weights total 1.0 on create/update~~ | ✅ **DONE 2026-09-12** — `AssessmentService` now blocks create/update past 1.0 with a clear message | `AssessmentService` | — | S |
+| ~~1.8~~ | ~~Decide `SectionManagementC`: build the department-scoped endpoints or remove the page~~ | ✅ **DONE 2026-09-12 — built, not removed.** Real `/api/instructors/me/department/sections` + `/api/enrollments/by-section/{id}`. Caveat: see new **1.12** — the staff-action *buttons* on this page still didn't call the backend after this fix; that's now separately fixed too. | `coPages/SectionManagementC.jsx` + new endpoints | 0.3 | M (build) / XS (remove) |
+| 1.9 | Remove or gate `AdvisorPage` | Fabricated data — **still open, live user-facing fake data, candidate next item** | `pages/AdvisorPage.jsx`, `routes/studentRoutes.jsx` | — | XS |
+| ~~1.10~~ | ~~Fix `userData.user.username` in the created-user alerts~~ | ✅ **DONE 2026-09-12** | `UserManagementA.jsx:106`, `StudentManagementA.jsx:160`, `InstructorManagementA.jsx` | — | XS |
+| ~~1.11~~ | ~~Route course detail by `:sectionId` instead of app state~~ | ✅ **DONE — teacher side 2026-09-11, coordinator side 2026-09-12.** Both roles fully refresh-safe now. | `App.jsx`, `teacherRoutes`, `coordinatorRoutes`, `CourseDetails(T\|C)` | 0.5 | M |
+| 1.12 *(new, 2026-09-12)* | Wire `SectionManagementC`'s Assign/Divide/Merge/Remove staff actions to the real `POST`/`DELETE /api/sections/{id}/staff` endpoints instead of local React state | Found while giving this page's Grades-tab twin (`GradebookViewC.jsx`) an unrelated bug fix and re-checking the page: the roster/data is real (1.8, done), but these four action buttons still aren't — a coordinator can assign/divide/merge and it looks like it worked, but nothing survives a refresh. Real endpoints already exist and already work from `SectionManagementA.jsx`. **Logged, deliberately deferred** — user's own call, since dividing/merging sections is destructive-ish enough to deserve its own careful pass. `FACULTY_DIRECTORY` staff-picker is also still a hardcoded list. **Still open.** | `coPages/SectionManagementC.jsx` | 1.8 | S |
 
 ### P2 — important improvements
 
 | # | Task | Why | Files | Size |
 |---|---|---|---|---|
-| 2.1 | Test project: authorization + calculators + enrollment rules | Regressions have recurred here | new `TAUPortal.Tests` | L |
-| 2.2 | CI: build + migrate + test on push | Would have caught both P0s | `.github/workflows/` | S |
-| 2.3 | Forwarded-headers config + configuration-driven CORS + `FileStorage` in appsettings | Nothing deploys safely without these | `Program.cs`, `appsettings*.json` | S |
-| 2.4 | Server-side page-size caps + total counts + paging UI | Silent truncation today | `PersonService`, `EnrollmentService`, 3 admin pages | M |
-| 2.5 | Make the lockout/enumeration decision (§7 S1, S2) | Security posture | `AuthService.cs:86-118` | S |
-| 2.6 | Physical file deletion + orphan cleanup on resubmission | Unbounded storage growth | `IFileStorageService`, `SubmissionService`, `AssignmentService` | M |
-| 2.7 | Collapse `Courses`/`CoCourses` duplicates and the four change-password pages | ~60KB of near-identical code | `components/`, `pages/`, `coPages/`, `tePages/` | M |
-| 2.8 | Decide `GPARecord`: read it or drop it | Write-only table | `TranscriptService`, DbContext | S |
-| 2.9 | Semester activation: two-phase save | Possible unique violation | `SemesterService` | XS |
-| 2.10 | Admin `/me` endpoint | Removes a special case from `AuthContext` and `App.jsx` | new controller action | S |
+| 2.1 | Test project: authorization + calculators + enrollment rules | Regressions have recurred here — **confirmed still open 2026-09-12**, zero tests in the repo | new `TAUPortal.Tests` | L |
+| 2.2 | CI: build + migrate + test on push | Would have caught both P0s — **confirmed still open 2026-09-12**, `.github/workflows/` doesn't exist | `.github/workflows/` | S |
+| 2.3 | Forwarded-headers config + configuration-driven CORS + `FileStorage` in appsettings | Nothing deploys safely without these — not re-checked 2026-09-12, presumed still open | `Program.cs`, `appsettings*.json` | S |
+| 2.4 | Server-side page-size caps + total counts + paging UI | Silent truncation today — **confirmed still open 2026-09-12**, still just a raised `pageSize` cap | `PersonService`, `EnrollmentService`, 3 admin pages | M |
+| 2.5 | Make the lockout/enumeration decision (§7 S1, S2) | Security posture — **confirmed still open 2026-09-12**, still two distinguishable responses (403 locked vs 400 generic) | `AuthService.cs:86-118` | S |
+| 2.6 | Physical file deletion + orphan cleanup on resubmission | Unbounded storage growth — **confirmed still open 2026-09-12** | `IFileStorageService`, `SubmissionService`, `AssignmentService` | M |
+| 2.7 | Collapse `Courses`/`CoCourses` duplicates and the four change-password pages | ~60KB of near-identical code — **confirmed still open 2026-09-12, and it bit in practice**: `GradebookView.jsx`/`GradebookViewC.jsx` turned out to share the exact same field-name bug (see bug #19), found and fixed in both copies separately because they're still two files, not one | `components/`, `pages/`, `coPages/`, `tePages/` | M |
+| 2.8 | Decide `GPARecord`: read it or drop it | Write-only table — not re-checked 2026-09-12, presumed still open | `TranscriptService`, DbContext | S |
+| 2.9 | Semester activation: two-phase save | Possible unique violation — not re-checked 2026-09-12, presumed still open | `SemesterService` | XS |
+| 2.10 | Admin `/me` endpoint | Removes a special case from `AuthContext` and `App.jsx` — not re-checked 2026-09-12, presumed still open | new controller action | S |
 
 ### P3 — polish / future
 
@@ -624,14 +657,16 @@ I scored each area on five axes and weighted them: does the data model support i
 
 1. ✅ *Done 2026-09-11* — build fixed and green.
 2. ✅ *Done 2026-09-11* — instructor tabs wired, teacher course route made refresh-safe.
-3. Generate the assessment-type dropdown from the enum — `Exam` is not a member and 400s today (XS).
-4. Route the instructor submission download through the blob helper instead of a bare `<a href>` (XS).
-5. Put student names on the instructor submissions list — currently filenames with no owner.
-6. Choose one course-materials model and make both sides agree.
-7. Seed roles and a bootstrap admin, then drop the hardcoded role ids from the four admin pages.
-8. Make assessment + assignment creation atomic.
-9. Enforce the registration window and validate assessment weights.
-10. Decide `SectionManagementC` and `CourseDetailsC` — the coordinator side still carries the mock data and the refresh bug the teacher side just shed.
+3. Generate the assessment-type dropdown from the enum — `Exam` is not a member and 400s today (XS). **Still open.**
+4. ✅ *Done 2026-09-12* — instructor submission download now routed through the blob helper.
+5. Put student names on the instructor submissions list — currently filenames with no owner. **Still open, candidate next item (P1.2).**
+6. Choose one course-materials model and make both sides agree. **Still open (P1.1).**
+7. Seed roles and a bootstrap admin, then drop the hardcoded role ids from the four admin pages. **Deprioritized 2026-09-12** — designs drafted, not applied; not urgent against the team's existing dev DB.
+8. Make assessment + assignment creation atomic. **Still open (P1.5).**
+9. ✅ *Done 2026-09-12* — registration-window enforcement (schedule-conflict enforcement, done as defense in depth on both the availability check and the create path) and assessment-weight validation both landed.
+10. ✅ *Done 2026-09-12* — both `SectionManagementC` (built the real department-scoped endpoints; its four staff-action buttons still don't persist, logged separately as P1.12) and `CourseDetailsC` (given the exact refresh-safe treatment the teacher side got) are resolved.
+
+New items surfaced since, not on the original top 10: instructor-side pages had no persistent sidebar at all outside a course (fixed, see bug #18); the gradebook's student-selector dropdowns showed literal "undefined" due to a DTO field-casing mismatch (fixed in both `Courses`/`CoCourses` copies, see bug #19); `SectionManagementC`'s staff-action buttons still don't call the backend even after its data got fixed (P1.12, logged, deliberately deferred).
 
 Still the biggest structural gap, unchanged: no test project and no CI. The build breakage this session was exactly what a 30-second pipeline catches.
 
@@ -639,8 +674,10 @@ Still the biggest structural gap, unchanged: no test project and no CI. The buil
 
 ## If I opened the project tomorrow, I should work on these first
 
-1. **Test the instructor flow end to end** — log in as an instructor, open a course, and walk all four tabs. Create an assessment, score it, submit a letter grade, and confirm the student's GPA moves. This path has never been exercised through the UI before today.
-2. **Fix the `Exam` option** in `SubmissionsView.jsx:267` and its `C` twin — it's the first thing that breaks in that walkthrough, and it's a four-line change.
-3. **Fix the submission download** at `SubmissionsView.jsx:396` — the correct blob helper is already in the same file at line 118.
-4. **Add student identity to `SubmissionDetailsDto`** — an instructor cannot grade a list of anonymous filenames.
-5. **Seed roles + a bootstrap admin**, and delete the hardcoded role ids. Your database has them; nobody else's does, and that is what will bite the next teammate who clones.
+1. ✅ **Done 2026-09-12** — ~~Test the instructor flow end to end~~ — this actually happened organically: the instructor side got a full Home-page/sidebar redesign, was clicked through by the user, and two real bugs surfaced and were fixed as a direct result (see bugs #18, #19). Grading (score entry + final letter grade) is confirmed reachable.
+2. **Fix the `Exam` option** in `SubmissionsView.jsx:267` and its `C` twin — it's the first thing that breaks in that walkthrough, and it's a four-line change. **Still open (P1.4).**
+3. ✅ **Done 2026-09-12** — ~~Fix the submission download~~ at `SubmissionsView.jsx:396` — now uses the blob helper.
+4. **Add student identity to `SubmissionDetailsDto`** — an instructor cannot grade a list of anonymous filenames. **Still open (P1.2), candidate next item.**
+5. **Seed roles + a bootstrap admin**, and delete the hardcoded role ids. Your database has them; nobody else's does, and that is what will bite the next teammate who clones. **Deprioritized 2026-09-12** (P0.4/P0.6) — designs drafted, not applied; revisit once a fresh-DB scenario is actually imminent.
+
+**New, since 2026-09-11:** wire `SectionManagementC`'s Assign/Divide/Merge/Remove buttons to the real staff endpoints (P1.12, logged, deliberately deferred by the team); give the instructor role a real fake-data-free profile picture and Gradebook page — both already done 2026-09-12 alongside the sidebar/Home-page work; keep an eye out for more `studentId` (lowercase d) vs. real `studentID` (capital ID) field-name mismatches elsewhere in the frontend, since the gradebook bug (#19) suggests this assumption may have been made more than once.

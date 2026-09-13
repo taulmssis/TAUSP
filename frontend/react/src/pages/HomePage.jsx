@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useAnnouncements } from '../utils/useAnnouncements';
 import { useCalendarEvents } from '../utils/useCalendarEvents';
@@ -81,6 +81,7 @@ export default function HomePage() {
     const { announcements, error: announcementsError } = useAnnouncements();
     const { events, loading: eventsLoading, error: eventsError } = useCalendarEvents();
     const { courses, loading: coursesLoading, error: coursesError } = useDashboardCourses();
+    const [openAnnouncement, setOpenAnnouncement] = useState(null);
 
     const now = useMemo(() => new Date(), []);
 
@@ -208,14 +209,45 @@ export default function HomePage() {
                         <EmptyRow text="No announcements yet." />
                     )}
                     {!announcementsError && announcements.slice(0, 4).map((item, i) => (
-                        <div className="home-announcement-item" key={item.id ?? i}>
+                        <button
+                            type="button"
+                            className="home-announcement-item"
+                            key={item.id ?? i}
+                            onClick={() => setOpenAnnouncement(item)}
+                        >
                             <strong>{item.title}</strong>
                             <span className="home-muted-text">{formatRelativeTime(item.createdAt)}</span>
-                        </div>
+                        </button>
                     ))}
                 </section>
 
             </div>
+
+            {openAnnouncement && (
+                <div className="home-announcement-modal-overlay" onClick={() => setOpenAnnouncement(null)}>
+                    <div className="home-announcement-modal" onClick={(e) => e.stopPropagation()}>
+                        <div className="home-announcement-modal-header">
+                            <h2 className="home-announcement-modal-title">{openAnnouncement.title}</h2>
+                            <button
+                                type="button"
+                                className="home-announcement-modal-close"
+                                onClick={() => setOpenAnnouncement(null)}
+                                aria-label="Close"
+                            >
+                                <i className="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                        <div className="home-announcement-modal-meta">
+                            {openAnnouncement.authorName && (
+                                <span><i className="fa-solid fa-user"></i> {openAnnouncement.authorName}</span>
+                            )}
+                            <span><i className="fa-solid fa-bullhorn"></i> {openAnnouncement.scopeLabel || '—'}</span>
+                            <span><i className="fa-solid fa-clock"></i> {formatRelativeTime(openAnnouncement.createdAt)}</span>
+                        </div>
+                        <p className="home-announcement-modal-content">{openAnnouncement.content}</p>
+                    </div>
+                </div>
+            )}
         </main>
     );
 }

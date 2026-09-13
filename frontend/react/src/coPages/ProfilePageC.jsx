@@ -21,16 +21,18 @@ export default function ProfilePageC({ setActivePage }) {
   }
 
   const fullName = `${coordinator.firstName} ${coordinator.lastName}`;
+  const initials = `${coordinator.firstName?.[0] ?? ''}${coordinator.lastName?.[0] ?? ''}`.toUpperCase() || '--';
 
   return (
     <div className="content full-width profile-content">
       {/* Faculty Profile Header */}
       <div className="profile-header">
-        <img
-          src="/assets/head-avatar.png"
-          alt="Coordinator Profile"
-          className="profile-photo"
-        />
+        {/* No photo-upload feature exists yet, so this shows the coordinator's
+            initials (same recipe as the sidebar avatar) instead of a generic
+            stock placeholder photo. */}
+        <div className="profile-photo profile-avatar-initials" aria-label="Coordinator Profile">
+          {initials}
+        </div>
         <div className="profile-identity">
           <h1>{fullName}</h1>
           <p className="student-id">Instructor ID: {coordinator.instructorId}</p>

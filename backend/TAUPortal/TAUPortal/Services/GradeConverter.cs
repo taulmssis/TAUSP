@@ -1,4 +1,5 @@
-﻿using TAUPortal.Models.Enums;
+﻿using System.Linq;
+using TAUPortal.Models.Enums;
 
 namespace TAUPortal.Services
 {
@@ -69,6 +70,24 @@ namespace TAUPortal.Services
 
             return gpa;
         }
-   
+
+        // Added so the frontend can offer a dropdown of exactly the letter grades
+        // that will actually be accepted for a given department's grading system,
+        // instead of a free-text field that only found out a grade was invalid
+        // (a typo, or a grade from the wrong system) after the instructor submitted it.
+        // Order matches the dictionaries above (highest to lowest).
+        public static IReadOnlyList<string> GetValidGrades(GradeSystem system)
+        {
+            Dictionary<string, decimal> selectedSystem = system switch
+            {
+                GradeSystem.METUSystem => METUSystem,
+                GradeSystem.ITUSystem => ITUSystem,
+                GradeSystem.HacettepeSystem => HacettepeSystem,
+                _ => throw new ArgumentException("Invalid Grading System")
+            };
+
+            return selectedSystem.Keys.ToList();
+        }
+
      }
 }

@@ -12,10 +12,12 @@ namespace TAUPortal.Controllers
     public class InstructorMeController : ControllerBase
     {
         private readonly IInstructorService _instructorService;
+        private readonly ICalendarService _calendarService;
 
-        public InstructorMeController(IInstructorService instructorService)
+        public InstructorMeController(IInstructorService instructorService, ICalendarService calendarService)
         {
             _instructorService = instructorService;
+            _calendarService = calendarService;
         }
 
         [HttpGet]
@@ -61,6 +63,24 @@ namespace TAUPortal.Controllers
             if (caller == null) return Unauthorized();
 
             var result = await _instructorService.GetMySectionStudentsAsync(caller.PersonId, sectionId, ct);
+            if (!result.Success) return this.ToActionResult(result);
+            return Ok(result.Data);
+        }
+
+        // Own calendar feed - every SectionMeeting occurrence for the sections this caller
+        // personally teaches, plus every AssignmentDeadline/Assessment on those sections.
+        // Self-scoped only (personId from the JWT, never a route param), mirroring how
+        // StudentMeController exposes GetStudentCalendarAsync for the signed-in student.
+        [HttpGet("calendar")]
+        public async Task<IActionResult> GetMyCalendar(
+            [FromQuery] DateOnly? from,
+            [FromQuery] DateOnly? to,
+            CancellationToken ct)
+        {
+            var caller = this.GetCaller();
+            if (caller == null) return Unauthorized();
+
+            var result = await _calendarService.GetInstructorCalendarAsync(caller.PersonId, from, to, ct);
             if (!result.Success) return this.ToActionResult(result);
             return Ok(result.Data);
         }

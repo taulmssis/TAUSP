@@ -43,15 +43,30 @@ namespace TAUPortal.Services
         public async Task<ServiceResult<List<AnnouncementDetailsDto>>> GetAnnouncementsAsync(
             CancellationToken cancellationToken = default)
         {
+            // Was projecting straight through the bare ProjectToDto, which never sets
+            // AuthorName/ScopeLabel (they only default to null/"Unknown") - this is the
+            // staff-facing list (instructors/dept heads/admins, GET /api/announcements),
+            // so it needs the same enrichment GetAnnouncementsForStudentAsync already
+            // does below, via the same ToEnrichedDto/BuildAuthorLabel/BuildScopeLabel
+            // helpers - just without the per-student IsRead lookup, which doesn't apply
+            // to a non-student caller.
             var announcements = await _context.Announcements
                 .AsNoTracking()
-                .Select(ProjectToDto)
+                .Include(a => a.User).ThenInclude(u => u.Person)
+                .Include(a => a.User).ThenInclude(u => u.Role)
+                .Include(a => a.Department)
+                .Include(a => a.Section).ThenInclude(s => s.Course)
+                .OrderByDescending(a => a.CreatedAt)
                 .ToListAsync(cancellationToken);
+
+            var result = announcements
+                .Select(a => ToEnrichedDto(a, isRead: false))
+                .ToList();
 
             return new ServiceResult<List<AnnouncementDetailsDto>>
             {
                 Success = true,
-                Data = announcements
+                Data = result
             };
         }
 
@@ -189,7 +204,7 @@ namespace TAUPortal.Services
             var role = a.User.Role?.RoleName;
 
             if (role == RoleType.Admin)
-                return "Admin";
+                return "Administration";
 
             if (role == RoleType.DepartmentHead)
             {
