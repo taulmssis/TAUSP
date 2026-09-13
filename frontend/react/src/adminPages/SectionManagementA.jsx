@@ -1,12 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../utils/api';
 
 const ROLES = ['Instructor', 'TeachingAssistant'];
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-// One weekly meeting-time row: a day picker + two <input type="time">.
-// Shared by both the create form and the edit modal so day/time editing
-// behaves identically in both places.
 function MeetingRow({ meeting, onChange, onRemove }) {
     return (
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '8px' }}>
@@ -45,11 +43,6 @@ function MeetingRow({ meeting, onChange, onRemove }) {
     );
 }
 
-// A small "add meeting time" list used by both the create form and the edit
-// modal. `meetings` is an array of { dayOfWeek, startTime, endTime } using
-// the same "HH:mm" string shape <input type="time"> reads/writes natively -
-// the caller (handleAdd / handleEditSave) converts that to/from the API's
-// TimeOnly ("HH:mm:ss") shape at the network boundary.
 function MeetingsEditor({ meetings, setMeetings }) {
     const addRow = () =>
         setMeetings([...meetings, { dayOfWeek: 'Monday', startTime: '09:00', endTime: '09:50' }]);
@@ -98,6 +91,10 @@ function formatMeetingsForDisplay(meetings) {
 }
 
 export default function SectionManagementA() {
+    const [searchParams] = useSearchParams();
+    const highlightedSectionId = searchParams.get('sectionId');
+    const highlightedRowRef = useRef(null);
+
     const [sections, setSections] = useState([]);
     const [courses, setCourses] = useState([]);
     const [semesters, setSemesters] = useState([]);
@@ -288,6 +285,12 @@ export default function SectionManagementA() {
         }
     };
 
+    useEffect(() => {
+        if (highlightedSectionId && highlightedRowRef.current) {
+            highlightedRowRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }, [highlightedSectionId, sections]);
+
     if (loading) return <div style={{ padding: '24px' }}>Loading...</div>;
     if (error) return <div style={{ padding: '24px', color: 'red' }}>Couldn't load sections: {error}</div>;
 
@@ -299,6 +302,7 @@ export default function SectionManagementA() {
         .db-table th { background: #f1f3f5; color: #495057; font-weight: 600; text-transform: uppercase; font-size: 0.75rem; }
         .db-input { padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 0.88rem; outline: none; }
         .db-btn { padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 0.82rem; }
+        .db-row-highlighted { background: #fff3cd; }
         .staff-pill { display: inline-flex; align-items: center; gap: 4px; background: #e8f4f8; border: 1px solid #bce1ec; padding: 2px 8px; border-radius: 4px; margin: 2px 4px 2px 0; font-size: 0.78rem; }
       `}</style>
 
@@ -362,7 +366,11 @@ export default function SectionManagementA() {
                     </thead>
                     <tbody>
                         {sections.map((s) => (
-                            <tr key={s.id}>
+                            <tr
+                                key={s.id}
+                                ref={highlightedSectionId && String(s.id) === highlightedSectionId ? highlightedRowRef : null}
+                                className={highlightedSectionId && String(s.id) === highlightedSectionId ? 'db-row-highlighted' : ''}
+                            >
                                 <td>{s.courseName}</td>
                                 <td>{s.sectionCode}</td>
                                 <td>{s.semesterName}</td>

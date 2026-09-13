@@ -5,6 +5,8 @@
         string Name,
         DateOnly StartDate,
         DateOnly EndDate,
-        bool IsActive
+        bool IsActive,
+        DateTime? RegistrationOpenDate,
+        DateTime? RegistrationCloseDate
     );
 }

@@ -1,18 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../utils/api';
 
 const STUDENT_ROLE_ID = 8;
 const YEAR_OPTIONS = [1, 2, 3, 4];
 
 export default function StudentManagementA() {
+    const [searchParams] = useSearchParams();
+    const autoOpenedRef = useRef(false);
+
     const [students, setStudents] = useState([]);
     const [departments, setDepartments] = useState([]);
     const [people, setPeople] = useState([]);
     const [existingUserPersonIds, setExistingUserPersonIds] = useState(new Set());
-    // Mirror of the same check on InstructorManagementA.jsx: a Person who's
-    // already an Instructor can't also become a Student. Filtering only by
-    // "already has a User account" missed this (an Instructor's Person record
-    // is not itself a Student record), so this closes the same gap in reverse.
     const [existingInstructorPersonIds, setExistingInstructorPersonIds] = useState(new Set());
     const [emailToUsername, setEmailToUsername] = useState({});
     const [loading, setLoading] = useState(true);
@@ -347,6 +347,17 @@ export default function StudentManagementA() {
             setViewLoading(false);
         }
     };
+
+    useEffect(() => {
+        if (autoOpenedRef.current) return;
+        const studentId = searchParams.get('studentId');
+        if (!studentId || students.length === 0) return;
+        const match = students.find((st) => String(st.id) === studentId);
+        if (match) {
+            autoOpenedRef.current = true;
+            openView(match);
+        }
+    }, [students, searchParams]);
 
     if (loading) return <div style={{ padding: '24px' }}>Loading...</div>;
     if (error) return <div style={{ padding: '24px', color: 'red' }}>Couldn't load students: {error}</div>;

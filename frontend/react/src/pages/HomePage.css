@@ -1,9 +1,3 @@
-/* Home page - scoped under .home-page so this doesn't touch the shared
-   .hero/.welcome rules in index.css (left in place, just unused now) or any
-   other page. Softer shadow-based cards + rounded corners here are a
-   deliberate departure from the sharper 4px-radius look used on Dashboard -
-   that was a separate, explicit request for that page, so it's left alone. */
-
 .home-page {
     gap: 20px;
 }

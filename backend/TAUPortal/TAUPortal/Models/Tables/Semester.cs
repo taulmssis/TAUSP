@@ -12,8 +12,12 @@
 
         public bool IsActive { get; set; }
 
+        public DateTime? RegistrationOpenDate { get; set; }
+
+        public DateTime? RegistrationCloseDate { get; set; }
+
         public ICollection<Section> Sections { get; set; } = new List<Section>();
 
-        public ICollection<GPARecord> GPARecords { get; set; }  = new List<GPARecord>();
+        public ICollection<GPARecord> GPARecords { get; set; } = new List<GPARecord>();
     }
 }

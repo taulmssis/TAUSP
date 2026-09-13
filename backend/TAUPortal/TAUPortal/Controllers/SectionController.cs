@@ -66,9 +66,19 @@ namespace TAUPortal.Controllers
             return Ok(result.Data);
         }
 
+        // PUT: api/Sections/{id}/registration-window
+        [Authorize(Roles = "Admin")]
+        [HttpPut("{id}/registration-window")]
+        public async Task<IActionResult> SetRegistrationWindow(int id, SectionRegistrationWindowDto request, CancellationToken cancellationToken)
+        {
+            var result = await _sectionService.SetRegistrationWindowAsync(id, request, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return Ok(result.Data);
+        }
+
         // GET: api/Sections/{id}/enrollments
-        // Alias for GET api/enrollments/by-section/{id} - the gradebook views call this
-        // path specifically, and the underlying data/authorization is identical.
         [Authorize(Roles = "Admin,Instructor,DepartmentHead")]
         [HttpGet("{id}/enrollments")]
         public async Task<IActionResult> GetEnrollments(int id, CancellationToken cancellationToken)

@@ -1,12 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../utils/api';
 
-// This page only creates Admin accounts now — Students/Instructors are
-// created from their own management pages, DepartmentHead is assigned
-// from Department Management.
 const ADMIN_ROLE_ID = 5;
 
 export default function UserManagementA() {
+    const [searchParams] = useSearchParams();
+    const highlightedUserId = searchParams.get('userId');
+    const highlightedRowRef = useRef(null);
+
     const [users, setUsers] = useState([]);
     const [lockedIds, setLockedIds] = useState(new Set());
     const [loading, setLoading] = useState(true);
@@ -180,6 +182,12 @@ export default function UserManagementA() {
         return matchesSearch && matchesRole;
     });
 
+    useEffect(() => {
+        if (highlightedUserId && highlightedRowRef.current) {
+            highlightedRowRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }, [highlightedUserId, users]);
+
     if (loading) return <div style={{ padding: '24px' }}>Loading...</div>;
     if (error) return <div style={{ padding: '24px', color: 'red' }}>Couldn't load users: {error}</div>;
 
@@ -191,6 +199,7 @@ export default function UserManagementA() {
         .db-table th { background: #f1f3f5; color: #495057; font-weight: 600; text-transform: uppercase; font-size: 0.75rem; }
         .db-input { padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 0.88rem; outline: none; }
         .db-btn { padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 0.82rem; }
+        .db-row-highlighted { background: #fff3cd; }
       `}</style>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
@@ -283,8 +292,13 @@ export default function UserManagementA() {
                     <tbody>
                         {filteredUsers.map((u) => {
                             const isLocked = lockedIds.has(u.id);
+                            const isHighlighted = highlightedUserId && String(u.id) === highlightedUserId;
                             return (
-                                <tr key={u.id}>
+                                <tr
+                                    key={u.id}
+                                    ref={isHighlighted ? highlightedRowRef : null}
+                                    className={isHighlighted ? 'db-row-highlighted' : ''}
+                                >
                                     <td>{u.username}</td>
                                     <td>{u.roleName}</td>
                                     <td>{u.universityEmail}</td>

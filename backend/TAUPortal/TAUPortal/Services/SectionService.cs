@@ -23,11 +23,6 @@ namespace TAUPortal.Services
             _auditLogService = auditLogService;
             _httpContextAccessor = httpContextAccessor;
         }
-
-        // CHANGED: maps Meetings onto the DTO too, ordered so the admin UI and
-        // any future consumer always sees a section's schedule in a stable,
-        // predictable order (Monday before Tuesday, earlier times first
-        // within the same day) rather than raw insertion order.
         private static SectionDto ToDto(Section s) => new(
             s.ID,
             s.SectionCode,
@@ -47,24 +42,20 @@ namespace TAUPortal.Services
                 .OrderBy(m => m.DayOfWeek)
                 .ThenBy(m => m.StartTime)
                 .Select(m => new SectionMeetingDto(m.DayOfWeek, m.StartTime, m.EndTime))
-                .ToList());
+                .ToList(),
+            s.RegistrationOpenDate,
+            s.RegistrationCloseDate,
+            s.Course.DepartmentID,
+            s.Course.Department.DepartmentName);
 
-        // CHANGED: added .Include(s => s.Meetings) so ToDto above can always
-        // populate the new Meetings field, on every method that uses this
-        // base query (list, by-course, by-id, create/update's re-fetch, etc).
         private IQueryable<Section> BaseQuery() =>
             _context.Sections
-                .Include(s => s.Course)
+                .Include(s => s.Course).ThenInclude(c => c.Department)
                 .Include(s => s.Semester)
                 .Include(s => s.Enrollments)
                 .Include(s => s.Staff).ThenInclude(st => st.Person)
                 .Include(s => s.Meetings);
 
-        // NEW: shared validation for a proposed list of weekly meeting times,
-        // used by both CreateSectionAsync and UpdateSectionAsync so the rule
-        // (every meeting's EndTime must be after its StartTime, and a section
-        // can't list the same day/time range twice) is enforced identically
-        // in both places instead of drifting apart.
         private static string? ValidateMeetings(IReadOnlyList<SectionMeetingDto> meetings)
         {
             foreach (var m in meetings)
@@ -154,7 +145,6 @@ namespace TAUPortal.Services
                     return Fail(ErrorType.Validation, $"Person(s) assigned as Instructor are not registered instructors: {string.Join(", ", notInstructors)}");
             }
 
-            // CHANGED: validate the proposed meeting times before touching the database.
             var meetings = request.Meetings ?? new List<SectionMeetingDto>();
             var meetingError = ValidateMeetings(meetings);
             if (meetingError != null)
@@ -171,7 +161,7 @@ namespace TAUPortal.Services
                     PersonID = s.PersonID,
                     Role = Enum.Parse<SectionRole>(s.Role)
                 }).ToList(),
-                // CHANGED: added - persists the meeting times supplied at creation.
+
                 Meetings = meetings.Select(m => new SectionMeeting
                 {
                     DayOfWeek = m.DayOfWeek,
@@ -215,7 +205,6 @@ namespace TAUPortal.Services
             if (duplicate)
                 return Fail(ErrorType.Conflict, "This section code already exists for this course and semester.");
 
-            // CHANGED: validate the proposed meeting times before changing anything.
             var meetingError = ValidateMeetings(request.Meetings);
             if (meetingError != null)
                 return Fail(ErrorType.Validation, meetingError);
@@ -223,10 +212,7 @@ namespace TAUPortal.Services
             section.SectionCode = request.SectionCode;
             section.Capacity = request.Capacity;
 
-            // CHANGED: full replace - remove every existing meeting row for this
-            // section and insert the ones the admin submitted. Simpler and safer
-            // than diffing old vs. new rows, and the admin UI always submits the
-            // section's complete, edited meeting list (never a partial patch).
+            // 
             _context.SectionMeetings.RemoveRange(section.Meetings);
             foreach (var m in request.Meetings)
             {
@@ -259,9 +245,6 @@ namespace TAUPortal.Services
                 _httpContextAccessor.GetIpAddress(),
                 cancellationToken);
 
-            // CHANGED: re-fetch instead of returning ToDto(section) directly - `section`
-            // was loaded via BaseQuery() before the RemoveRange/Add above, so its
-            // in-memory Meetings collection would still reflect the old rows.
             var updated = await BaseQuery().FirstAsync(s => s.ID == sectionId, cancellationToken);
             return new ServiceResult<SectionDto> { Success = true, Data = ToDto(updated) };
         }
@@ -272,8 +255,7 @@ namespace TAUPortal.Services
             if (section == null)
                 return Fail(ErrorType.NotFound, "Section not found.");
 
-            // A DepartmentHead may only staff sections whose course belongs to the
-            // department they actually head - Admin can staff any section.
+
             var authorized = caller.IsAdmin ||
                 await AccessGuard.IsDepartmentHeadAsync(_context, caller.PersonId, section.Course.DepartmentID, cancellationToken);
             if (!authorized)
@@ -392,6 +374,47 @@ namespace TAUPortal.Services
                 cancellationToken);
 
             return new ServiceResult<SectionDto> { Success = true, Data = dto };
+        }
+
+        public async Task<ServiceResult<SectionDto>> SetRegistrationWindowAsync(
+            int sectionId,
+            SectionRegistrationWindowDto request,
+            CancellationToken cancellationToken = default)
+        {
+            var section = await BaseQuery().FirstOrDefaultAsync(s => s.ID == sectionId, cancellationToken);
+            if (section == null)
+                return Fail(ErrorType.NotFound, "Section not found.");
+
+            if (request.RegistrationOpenDate.HasValue && request.RegistrationCloseDate.HasValue &&
+                request.RegistrationCloseDate.Value <= request.RegistrationOpenDate.Value)
+            {
+                return Fail(ErrorType.Validation, "Registration close date must be after the open date.");
+            }
+
+            section.RegistrationOpenDate = request.RegistrationOpenDate;
+            section.RegistrationCloseDate = request.RegistrationCloseDate;
+
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Fail(ErrorType.Conflict, "This section was modified by someone else. Please reload and try again.");
+            }
+            catch (DbUpdateException)
+            {
+                return Fail(ErrorType.Conflict, "Could not update the registration window due to a data conflict.");
+            }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.SectionRegistrationWindowUpdated,
+                _httpContextAccessor.GetUserId(),
+                $"Updated registration window for SectionID {section.ID}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
+            return new ServiceResult<SectionDto> { Success = true, Data = ToDto(section) };
         }
 
         private static ServiceResult<SectionDto> Fail(ErrorType errorType, string message)

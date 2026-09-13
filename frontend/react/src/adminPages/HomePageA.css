@@ -1,0 +1,512 @@
+.ha-page {
+    padding: 24px;
+    flex: 1;
+    gap: 20px;
+}
+
+/* ---------------- Hero (same structure as the student Home page) ---------------- */
+.ha-hero {
+    position: relative;
+    width: 100%;
+    height: 220px;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    margin-bottom: 20px;
+}
+
+.ha-hero-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.ha-hero-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 4px;
+    padding: 22px 28px;
+    background: linear-gradient(180deg, rgba(52, 20, 60, 0) 35%, rgba(52, 20, 60, 0.82) 100%);
+    color: #fff;
+}
+
+.ha-hero-eyebrow {
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #f0c9f5;
+    text-transform: uppercase;
+}
+
+.ha-hero-title {
+    margin: 2px 0 0;
+    font-size: 1.7rem;
+    font-weight: 800;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.ha-hero-sub {
+    margin: 0;
+    font-size: 0.9rem;
+    color: rgba(255, 255, 255, 0.88);
+}
+
+.ha-widget-box {
+    background: #fff;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    padding: 16px 18px;
+}
+
+.ha-widget-title {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: #868e96;
+    margin-bottom: 8px;
+}
+
+.ha-stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.ha-stat-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+}
+
+.ha-stat-icon {
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+    border-radius: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    color: #fff;
+}
+
+.ha-icon-indigo {
+    background: linear-gradient(135deg, #7c3aed, #4f46e5);
+}
+
+.ha-icon-teal {
+    background: linear-gradient(135deg, #0891b2, #059669);
+}
+
+.ha-stat-body {
+    min-width: 0;
+}
+
+.ha-stat-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #212529;
+}
+
+.ha-stat-hint {
+    font-size: 0.8rem;
+    color: #868e96;
+    margin-top: 2px;
+}
+
+.ha-dept-breakdown {
+    max-height: 190px;
+    overflow-y: auto;
+}
+
+.ha-dept-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.ha-dept-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.85rem;
+    color: #495057;
+}
+
+.ha-dept-count {
+    font-weight: 700;
+    color: #645067;
+}
+
+/* ---------------- Students by Year & Department matrix ---------------- */
+.ha-year-matrix-section {
+    margin-bottom: 20px;
+}
+
+.ha-year-matrix-scroll {
+    overflow-x: auto;
+}
+
+.ha-year-matrix {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+}
+
+    .ha-year-matrix th {
+        text-align: center;
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+        color: #868e96;
+        padding: 8px 10px;
+        border-bottom: 2px solid #f1f3f5;
+    }
+
+.ha-ym-dept-head {
+    text-align: left !important;
+    width: 200px;
+}
+
+.ha-year-matrix td {
+    text-align: center;
+    padding: 8px 10px;
+    border-bottom: 1px solid #f1f3f5;
+}
+
+.ha-ym-dept-cell {
+    text-align: left;
+    font-weight: 600;
+    color: #343a40;
+    border-left: 4px solid transparent;
+    padding-left: 12px !important;
+    white-space: nowrap;
+}
+
+.ha-ym-badge {
+    display: inline-flex;
+    min-width: 26px;
+    justify-content: center;
+    padding: 3px 8px;
+    border-radius: 20px;
+    font-weight: 700;
+    font-size: 0.8rem;
+}
+
+.ha-ym-zero {
+    color: #ced4da;
+}
+
+.ha-ym-total {
+    font-weight: 800;
+    color: #212529;
+}
+
+.ha-calendar-section {
+    margin-bottom: 20px;
+}
+
+.ha-section-title {
+    margin: 0;
+    font-size: 1.05rem;
+    color: #333;
+    display: flex;
+    align-items: center;
+}
+
+/* ---------------- Month calendar header (styled after the student Calendar page) ---------------- */
+.ha-cal-topline {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.ha-cal-heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+    .ha-cal-heading i {
+        color: #645067;
+        font-size: 1.05rem;
+    }
+
+.ha-cal-nav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ha-nav-btn {
+    padding: 6px 12px;
+    border: 1px solid #ccc;
+    background: #fff;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    color: #495057;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+    .ha-nav-btn:hover {
+        background: #f6eff7;
+        border-color: #645067;
+        color: #645067;
+    }
+
+.ha-nav-today {
+    font-weight: 600;
+}
+
+.ha-filter-group-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #adb5bd;
+    margin: 12px 0 6px;
+}
+
+.ha-dept-filters,
+.ha-year-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.ha-filter-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border: 1px solid #ced4da;
+    border-radius: 20px;
+    background: #fff;
+    font-size: 0.78rem;
+    color: #495057;
+    cursor: pointer;
+    transition: transform 0.1s;
+}
+
+    .ha-filter-btn:hover {
+        transform: translateY(-1px);
+    }
+
+    .ha-filter-btn.active {
+        color: #fff;
+        font-weight: 600;
+    }
+
+.ha-filter-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.ha-year-btn {
+    padding: 5px 14px;
+    border: 1px solid #f0c264;
+    border-radius: 20px;
+    background: #fff8ec;
+    color: #a8710a;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.1s;
+}
+
+    .ha-year-btn:hover {
+        transform: translateY(-1px);
+    }
+
+    .ha-year-btn.active {
+        background: #ca8a04;
+        border-color: #ca8a04;
+        color: #fff;
+    }
+
+/* ---------------- Month grid, all departments color-coded ---------------- */
+.ha-month-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    border: 1px solid #e0e0e0;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    margin-top: 14px;
+}
+
+.ha-month-day-head {
+    text-align: center;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #645067;
+    letter-spacing: 0.03em;
+    padding: 10px 6px;
+    background: #f6eff7;
+    border-bottom: 1px solid #e0e0e0;
+    border-right: 1px solid #e0e0e0;
+}
+
+    .ha-month-day-head:nth-child(7n) {
+        border-right: none;
+    }
+
+.ha-month-cell {
+    min-height: 96px;
+    padding: 6px 6px 8px;
+    box-sizing: border-box;
+    background: #fff;
+    border-right: 1px solid #eee;
+    border-bottom: 1px solid #eee;
+    display: flex;
+    flex-direction: column;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.ha-month-grid > .ha-month-cell:nth-child(7n) {
+    border-right: none;
+}
+
+.ha-month-cell:hover {
+    background: #faf6fb;
+}
+
+.ha-month-cell-empty {
+    background: #fbfbfc;
+    cursor: default;
+}
+
+.ha-month-cell.has-events {
+    background: #fdfbff;
+}
+
+.ha-month-cell.is-today {
+    background: #f3e8f4;
+}
+
+.ha-month-cell.is-selected {
+    box-shadow: inset 0 0 0 2px #645067;
+}
+
+.ha-month-daynum {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #495057;
+    margin-bottom: 4px;
+}
+
+.ha-month-cell.is-today .ha-month-daynum {
+    color: #645067;
+    font-weight: 800;
+}
+
+.ha-month-chips {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.ha-month-chip {
+    font-size: 0.66rem;
+    font-weight: 600;
+    color: #fff;
+    padding: 2px 6px;
+    border-radius: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.ha-month-more {
+    font-size: 0.64rem;
+    color: #868e96;
+    font-weight: 600;
+    padding-left: 2px;
+}
+
+/* ---------------- Selected-day drawer ---------------- */
+.ha-day-drawer {
+    margin-top: 16px;
+    padding: 14px 16px;
+    background: #faf8fb;
+    border: 1px solid #e9e4ea;
+    border-radius: 8px;
+}
+
+.ha-day-drawer-title {
+    margin: 0 0 10px;
+    font-size: 0.92rem;
+    color: #333;
+}
+
+.ha-day-drawer-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ha-day-drawer-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    background: #fff;
+    padding: 9px 12px;
+    border-radius: 6px;
+    border: 1px solid #eee;
+    border-left: 4px solid #645067;
+}
+
+.ha-day-drawer-badge {
+    flex-shrink: 0;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #fff;
+    padding: 3px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.ha-announcement-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.ha-announcement-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.85rem;
+    color: #333;
+    border-left: 3px solid #05966933;
+    padding-left: 10px;
+}
+
+@media (max-width: 860px) {
+    .ha-hero {
+        height: 180px;
+    }
+
+    .ha-hero-title {
+        font-size: 1.4rem;
+    }
+
+    .ha-month-grid {
+        grid-template-columns: repeat(7, minmax(100px, 1fr));
+        overflow-x: auto;
+    }
+}

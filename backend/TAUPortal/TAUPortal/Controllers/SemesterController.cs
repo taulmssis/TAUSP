@@ -55,6 +55,18 @@ namespace TAUPortal.Controllers
             return Ok(result.Data);
         }
 
+        // PUT: api/semesters/{id}/registration-window
+        [Authorize(Roles = "Admin")]
+        [HttpPut("{id}/registration-window")]
+        public async Task<IActionResult> SetRegistrationWindow(int id, SemesterRegistrationWindowDto request, CancellationToken cancellationToken)
+        {
+            var result = await _semesterService.SetRegistrationWindowAsync(id, request, cancellationToken);
+            if (!result.Success)
+                return this.ToActionResult(result);
+
+            return Ok(result.Data);
+        }
+
         // DELETE: api/semesters/{id}
         [Authorize(Roles = "Admin")]
         [HttpDelete("{id}")]

@@ -10,6 +10,10 @@
         int Capacity,
         int EnrolledCount,
         List<SectionStaffDto> Staff,
-        List<SectionMeetingDto> Meetings
+        List<SectionMeetingDto> Meetings,
+        DateTime? RegistrationOpenDate,
+        DateTime? RegistrationCloseDate,
+        int DepartmentID,
+        string DepartmentName
     );
 }

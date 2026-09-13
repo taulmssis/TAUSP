@@ -14,11 +14,6 @@ export default function InstructorManagementA() {
     const [departments, setDepartments] = useState([]);
     const [people, setPeople] = useState([]);
     const [existingUserPersonIds, setExistingUserPersonIds] = useState(new Set());
-    // A Person who's already a Student can't also become an Instructor - the
-    // "Existing Person" picker used to only exclude people who already had a
-    // User account, which missed a Student record created without one (e.g.
-    // seeded/imported students who haven't been given login credentials yet),
-    // letting them be turned into an Instructor from here.
     const [existingStudentPersonIds, setExistingStudentPersonIds] = useState(new Set());
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);

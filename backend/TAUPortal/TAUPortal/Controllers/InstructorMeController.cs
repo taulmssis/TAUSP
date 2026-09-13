@@ -85,11 +85,6 @@ namespace TAUPortal.Controllers
             return Ok(result.Data);
         }
 
-        // --- DepartmentHead-only: managed-department scope ---
-        // (class-level Roles already requires Instructor-or-DepartmentHead; the extra
-        // attribute here narrows these four actions down to DepartmentHead only, matching
-        // what InstructorService.ResolveManagedDepartmentIdAsync already enforces server-side.)
-
         [Authorize(Roles = "DepartmentHead")]
         [HttpGet("department/courses")]
         public async Task<IActionResult> GetManagedDepartmentCourses(CancellationToken ct)

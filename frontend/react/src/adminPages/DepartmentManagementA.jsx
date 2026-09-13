@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../utils/api';
 
 const GRADE_SYSTEMS = ['METUSystem', 'ITUSystem', 'HacettepeSystem'];
@@ -6,6 +7,10 @@ const INSTRUCTOR_ROLE_ID = 6;
 const DEPARTMENT_HEAD_ROLE_ID = 7;
 
 export default function DepartmentManagementA() {
+    const [searchParams] = useSearchParams();
+    const highlightedDeptId = searchParams.get('departmentId');
+    const highlightedRowRef = useRef(null);
+
     const [departments, setDepartments] = useState([]);
     const [instructors, setInstructors] = useState([]);
     const [users, setUsers] = useState([]);
@@ -166,6 +171,12 @@ export default function DepartmentManagementA() {
         }
     };
 
+    useEffect(() => {
+        if (highlightedDeptId && highlightedRowRef.current) {
+            highlightedRowRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }, [highlightedDeptId, departments]);
+
     if (loading) return <div style={{ padding: '24px' }}>Loading...</div>;
     if (error) return <div style={{ padding: '24px', color: 'red' }}>Couldn't load departments: {error}</div>;
 
@@ -177,6 +188,7 @@ export default function DepartmentManagementA() {
         .db-table th { background: #f1f3f5; color: #495057; font-weight: 600; text-transform: uppercase; font-size: 0.75rem; }
         .db-input { padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 0.88rem; outline: none; }
         .db-btn { padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 0.82rem; }
+        .db-row-highlighted { background: #fff3cd; }
       `}</style>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
@@ -228,7 +240,11 @@ export default function DepartmentManagementA() {
                             const eligibleInstructors = instructors.filter((i) => i.departmentName === d.departmentName);
 
                             return (
-                                <tr key={d.departmentId}>
+                                <tr
+                                    key={d.departmentId}
+                                    ref={highlightedDeptId && String(d.departmentId) === highlightedDeptId ? highlightedRowRef : null}
+                                    className={highlightedDeptId && String(d.departmentId) === highlightedDeptId ? 'db-row-highlighted' : ''}
+                                >
                                     <td>{d.departmentName}</td>
                                     <td>{d.belongedUni}</td>
                                     <td>{getFacultyName(d.facultyId)}</td>

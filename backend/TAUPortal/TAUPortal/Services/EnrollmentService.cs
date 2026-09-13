@@ -25,21 +25,6 @@ namespace TAUPortal.Services
             _httpContextAccessor = httpContextAccessor;
         }
 
-        // CHANGED: added CourseCode and Credits to the shared projection. Both are
-        // simple single-hop scalar reads off Section.Course (CourseCode, TAUCredits),
-        // so EF Core translates them into the same SQL join it already does for
-        // CourseName/SectionCode - no behavior change for any of the six call sites
-        // below, they just get two extra populated fields for free.
-        //
-        // Schedule and Instructor are NOT set here (left null via the DTO's
-        // defaults) because they come from one-to-many navigations (Meetings,
-        // Staff) that need in-memory formatting (DayOfWeek/TimeOnly text,
-        // picking the Instructor-role staff member) which isn't reliably
-        // translatable inside a single EF expression tree. They're filled in
-        // afterward, only in GetEnrollmentsByStudentAsync (see below) - the
-        // method behind the student's own "My Registered Courses" list - so
-        // the other five consumers of ProjectToDto (admin listing, gradebook,
-        // create/withdraw responses) are completely unaffected.
         private static readonly Expression<Func<Enrollment, EnrollmentDto>> ProjectToDto =
             e => new EnrollmentDto(
                 e.ID,
@@ -59,11 +44,6 @@ namespace TAUPortal.Services
 
         private static readonly Func<Enrollment, EnrollmentDto> ToDto = ProjectToDto.Compile();
 
-        // NEW: shared formatting helpers used by GetAvailableSectionsForSelfAsync and
-        // GetEnrollmentsByStudentAsync so "Class Hours" and "Instructor" are built the
-        // same way in both places. Both operate on already-materialized (in-memory)
-        // collections, so ordinary TimeOnly/DayOfWeek formatting is safe here - this
-        // is plain C#, not an IQueryable being translated to SQL.
         private static string? FormatSchedule(IEnumerable<SectionMeeting> meetings)
         {
             var text = string.Join(
@@ -82,15 +62,6 @@ namespace TAUPortal.Services
             return instructor == null ? null : $"{instructor.Person.FirstName} {instructor.Person.LastName}";
         }
 
-        // NEW: true when any weekly meeting of `candidateMeetings` overlaps (same
-        // DayOfWeek, overlapping time range) with any meeting of any section in
-        // `enrolledSections`. Returns the conflicting course's code, or null if
-        // there's no conflict. Used two ways: as a soft, explanatory reason in
-        // GetAvailableSectionsForSelfAsync (so a clashing section already shows as
-        // ineligible before the student tries it), and as a hard block in
-        // CreateEnrollmentForSelfAsync (the eligibility list is only ever a UI
-        // hint - a student calling POST /api/enrollments directly must be stopped
-        // here too, not just steered away by the available-sections list).
         private static string? FindScheduleConflict(
             IEnumerable<SectionMeeting> candidateMeetings,
             IEnumerable<Section> enrolledSections)
@@ -112,6 +83,26 @@ namespace TAUPortal.Services
                     }
                 }
             }
+
+            return null;
+        }
+
+        private static (DateTime? Open, DateTime? Close) ResolveRegistrationWindow(Section section)
+        {
+            var open = section.RegistrationOpenDate ?? section.Semester.RegistrationOpenDate;
+            var close = section.RegistrationCloseDate ?? section.Semester.RegistrationCloseDate;
+            return (open, close);
+        }
+
+        private static string? CheckRegistrationWindow(Section section, DateTime now)
+        {
+            var (open, close) = ResolveRegistrationWindow(section);
+
+            if (open.HasValue && now < open.Value)
+                return $"Registration for this section opens {open.Value:MMM d, yyyy HH:mm} UTC.";
+
+            if (close.HasValue && now > close.Value)
+                return $"Registration for this section closed on {close.Value:MMM d, yyyy HH:mm} UTC.";
 
             return null;
         }
@@ -179,27 +170,12 @@ namespace TAUPortal.Services
             if (!authorized)
                 return Fail<List<EnrollmentDto>>(ErrorType.Forbidden, "You are not permitted to view this student's enrollments.");
 
-            // CHANGED: only Enrolled rows now - previously this had no Status filter at
-            // all, so a student who withdrew from a section and later re-enrolled in it
-            // (two separate Enrollment rows: one Withdrawn, one Enrolled, same section)
-            // showed up as two identical-looking course cards on both the Dashboard and
-            // "My Courses" pages, which is what this was backing. Completed/Dropped rows
-            // belong on the transcript (GetTranscriptAsync), not in "courses I'm
-            // currently taking", so this now only returns the active ones.
             var enrollments = await _context.Enrollments
                 .AsNoTracking()
                 .Where(e => e.StudentID == studentId && e.Status == EnrollmentStatus.Enrolled)
                 .OrderBy(e => e.ID)
                 .Select(ProjectToDto)
                 .ToListAsync(cancellationToken);
-
-            // CHANGED: this method backs GET /api/students/me/enrollment, which is what
-            // the redesigned Registration/Enrollment page's "My Registered Courses"
-            // cards and credit-limit stat read. Schedule/Instructor aren't in
-            // ProjectToDto (see comment above it), so fetch them here in one extra
-            // batched query keyed by the distinct SectionIDs already in the result,
-            // instead of once per row, and merge with `with` (records support
-            // non-destructive updates, so this doesn't touch the other fields).
             if (enrollments.Count > 0)
             {
                 var sectionIds = enrollments.Select(e => e.SectionID).Distinct().ToList();
@@ -275,10 +251,6 @@ namespace TAUPortal.Services
             if (student == null)
                 return Fail<List<SectionAvailabilityDto>>(ErrorType.Forbidden, "No student record is associated with this account.");
 
-            // CHANGED: added .Include(s => s.Meetings) and .Include(s => s.Staff)
-            // .ThenInclude(st => st.Person) so Schedule and Instructor can be built
-            // below for the section-detail modal on the redesigned Available
-            // Sections cards. Everything else about this query is unchanged.
             var sections = await _context.Sections
                 .Where(s => s.SemesterID == semesterId)
                 .Include(s => s.Course).ThenInclude(c => c.Prerequisites)
@@ -286,6 +258,7 @@ namespace TAUPortal.Services
                 .Include(s => s.Enrollments)
                 .Include(s => s.Meetings)
                 .Include(s => s.Staff).ThenInclude(st => st.Person)
+                .Include(s => s.Semester)
                 .ToListAsync(cancellationToken);
 
             if (sections.Count == 0)
@@ -318,12 +291,7 @@ namespace TAUPortal.Services
                         e.AttemptNo > 1,
                         cancellationToken);
 
-            // Same "current semester load" CreateEnrollmentForSelfAsync computes, plus which
-            // sections the student is already enrolled in this semester.
-            // CHANGED: added .Include(e => e.Section).ThenInclude(s => s.Meetings) so
-            // FindScheduleConflict (below) has something to compare candidate sections
-            // against - this was the only place activeEnrollments' sections didn't
-            // already carry their meeting times.
+
             var activeEnrollments = await _context.Enrollments
                 .Where(e => e.StudentID == student.ID
                     && e.Status == EnrollmentStatus.Enrolled
@@ -368,16 +336,15 @@ namespace TAUPortal.Services
                 {
                     reason = "This section is full.";
                 }
+                else if (CheckRegistrationWindow(section, DateTime.UtcNow) is string windowReason)
+                {
+                    reason = windowReason;
+                }
                 else
                 {
                     var requiredCourseIds = section.Course.Prerequisites.Select(cp => cp.PreCourseID).ToList();
                     var missingPrereqs = requiredCourseIds.Except(completedCourseIds).ToList();
 
-                    // NEW: a schedule clash with an already-enrolled section is a hard
-                    // incompatibility (unlike the credit-limit/retake checks below, which
-                    // are policy limits), so it's checked right after prerequisites and
-                    // before those - the section is not actually available to overlap
-                    // with the credit budget it might have "fit" into.
                     var conflictCourseCode = FindScheduleConflict(
                         section.Meetings,
                         activeEnrollments.Select(e => e.Section));
@@ -437,12 +404,11 @@ namespace TAUPortal.Services
                     $"SELECT 1 FROM \"Students\" WHERE \"ID\" = {student.ID} FOR UPDATE",
                     cancellationToken);
 
-                // CHANGED: added .Include(s => s.Meetings) so the schedule-conflict
-                // check below has this section's meeting times to compare with.
                 var section = await _context.Sections
                 .Include(s => s.Course).ThenInclude(c => c.Prerequisites).ThenInclude(cp => cp.PreCourse)
                 .Include(s => s.Enrollments)
                 .Include(s => s.Meetings)
+                .Include(s => s.Semester)
                 .FirstOrDefaultAsync(s => s.ID == request.SectionID, cancellationToken);
 
                 if (section == null)
@@ -453,6 +419,13 @@ namespace TAUPortal.Services
                 {
                     await transaction.RollbackAsync(cancellationToken);
                     return Fail<EnrollmentDto>(ErrorType.Conflict, "This section is full.");
+                }
+
+                var windowReason = CheckRegistrationWindow(section, DateTime.UtcNow);
+                if (windowReason != null)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return Fail<EnrollmentDto>(ErrorType.Conflict, windowReason);
                 }
                 bool alreadyEnrolled = await _context.Enrollments.AnyAsync(e =>
                     e.StudentID == student.ID &&
@@ -480,12 +453,6 @@ namespace TAUPortal.Services
                     }
                 }
 
-                // NEW: hard block on a schedule clash with a section the student is
-                // currently enrolled in this same semester. This is the actual
-                // enforcement - GetAvailableSectionsForSelfAsync's equivalent check
-                // is only a UI hint (marks the card ineligible before the student
-                // tries), so a request hitting this endpoint directly must be
-                // stopped here too.
                 var enrolledSectionsThisSemester = await _context.Enrollments
                     .Where(e => e.StudentID == student.ID
                         && e.Status == EnrollmentStatus.Enrolled

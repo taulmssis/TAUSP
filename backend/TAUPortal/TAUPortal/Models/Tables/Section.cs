@@ -12,6 +12,10 @@
 
         public int Capacity { get; set; }
 
+        public DateTime? RegistrationOpenDate { get; set; }
+
+        public DateTime? RegistrationCloseDate { get; set; }
+
         public Course Course { get; set; } = null!;
 
         public Semester Semester { get; set; } = null!;

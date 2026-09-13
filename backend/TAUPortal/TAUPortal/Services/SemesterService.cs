@@ -25,7 +25,7 @@ namespace TAUPortal.Services
         }
 
         private static SemesterDto ToDto(Semester s) =>
-            new(s.ID, s.Name, s.StartDate, s.EndDate, s.IsActive);
+            new(s.ID, s.Name, s.StartDate, s.EndDate, s.IsActive, s.RegistrationOpenDate, s.RegistrationCloseDate);
 
         public async Task<List<SemesterDto>> GetSemestersAsync(CancellationToken cancellationToken = default)
             => await _context.Semesters.Select(s => ToDto(s)).ToListAsync(cancellationToken);
@@ -157,6 +157,47 @@ namespace TAUPortal.Services
                 cancellationToken);
 
             return new ServiceResult<SemesterDto> { Success = true, Data = dto };
+        }
+
+        public async Task<ServiceResult<SemesterDto>> SetRegistrationWindowAsync(
+            int semesterId,
+            SemesterRegistrationWindowDto request,
+            CancellationToken cancellationToken = default)
+        {
+            var semester = await _context.Semesters.FirstOrDefaultAsync(s => s.ID == semesterId, cancellationToken);
+            if (semester == null)
+                return Fail(ErrorType.NotFound, "Semester not found.");
+
+            if (request.RegistrationOpenDate.HasValue && request.RegistrationCloseDate.HasValue &&
+                request.RegistrationCloseDate.Value <= request.RegistrationOpenDate.Value)
+            {
+                return Fail(ErrorType.Validation, "Registration close date must be after the open date.");
+            }
+
+            semester.RegistrationOpenDate = request.RegistrationOpenDate;
+            semester.RegistrationCloseDate = request.RegistrationCloseDate;
+
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Fail(ErrorType.Conflict, "This semester was modified by someone else. Please reload and try again.");
+            }
+            catch (DbUpdateException)
+            {
+                return Fail(ErrorType.Conflict, "Could not update the registration window due to a data conflict.");
+            }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.SemesterRegistrationWindowUpdated,
+                _httpContextAccessor.GetUserId(),
+                $"Updated registration window for SemesterID {semester.ID}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
+            return new ServiceResult<SemesterDto> { Success = true, Data = ToDto(semester) };
         }
 
         private static ServiceResult<SemesterDto> Fail(ErrorType errorType, string message)

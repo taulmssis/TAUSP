@@ -10,5 +10,6 @@ namespace TAUPortal.Interfaces
         Task<ServiceResult<SemesterDto>> CreateSemesterAsync(SemesterCreateDto request, CancellationToken cancellationToken = default);
         Task<ServiceResult<SemesterDto>> UpdateSemesterAsync(int semesterId, SemesterUpdateDto request, CancellationToken cancellationToken = default);
         Task<ServiceResult<SemesterDto>> DeleteSemesterAsync(int semesterId, CancellationToken cancellationToken = default);
+        Task<ServiceResult<SemesterDto>> SetRegistrationWindowAsync(int semesterId, SemesterRegistrationWindowDto request, CancellationToken cancellationToken = default);
     }
 }

@@ -679,6 +679,12 @@ namespace TAUPortal.Migrations
                     b.Property<int>("CourseID")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("RegistrationCloseDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("RegistrationOpenDate")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("SectionCode")
                         .IsRequired()
                         .HasMaxLength(10)
@@ -811,6 +817,12 @@ namespace TAUPortal.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<DateTime?>("RegistrationCloseDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("RegistrationOpenDate")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateOnly>("StartDate")
                         .HasColumnType("date");

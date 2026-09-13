@@ -95,6 +95,9 @@ namespace TAUPortal.Models.Enums
         // Announcements
         AnnouncementCreated,
         AnnouncementUpdated,
-        AnnouncementDeleted
+        AnnouncementDeleted,
+
+        SemesterRegistrationWindowUpdated,
+        SectionRegistrationWindowUpdated
     }
 }
