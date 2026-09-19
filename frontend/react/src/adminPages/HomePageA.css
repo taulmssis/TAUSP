@@ -1,3 +1,5 @@
+/* Scoped to HomePageA - "ha-" prefix, matching the project's per-page CSS convention. */
+
 .ha-page {
     padding: 24px;
     flex: 1;
@@ -147,44 +149,84 @@
     margin-bottom: 20px;
 }
 
+.ha-year-matrix-section .ha-section-title {
+     margin-bottom: 14px;
+}
 .ha-year-matrix-scroll {
     overflow-x: auto;
 }
 
 .ha-year-matrix {
     width: 100%;
+    min-width: 520px;
+    table-layout: fixed;
     border-collapse: collapse;
     font-size: 0.85rem;
+    border: 1px solid #eee;
+    border-radius: 8px;
+    overflow: hidden;
 }
 
-    .ha-year-matrix th {
-        text-align: center;
-        font-size: 0.72rem;
-        text-transform: uppercase;
-        letter-spacing: 0.02em;
-        color: #868e96;
-        padding: 8px 10px;
-        border-bottom: 2px solid #f1f3f5;
+.ha-ym-dept-col {
+    width: 30%;
+}
+
+.ha-ym-total-col {
+    width: 12%;
+}
+
+.ha-year-matrix th {
+    text-align: center;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    color: #868e96;
+    background: #fafbfc;
+    padding: 10px 10px;
+    border-bottom: 2px solid #eee;
+    border-right: 1px solid #f1f3f5;
+    border-left: 4px solid transparent;
+}
+
+    .ha-year-matrix th:last-child {
+        border-right: none;
     }
 
 .ha-ym-dept-head {
-    text-align: left !important;
-    width: 200px;
+    text-align: center !important;
+    padding-left: 10px !important;
+}
+
+.ha-ym-total-head {
+    color: #495057;
+    font-weight: 700;
 }
 
 .ha-year-matrix td {
     text-align: center;
-    padding: 8px 10px;
+    padding: 9px 10px;
     border-bottom: 1px solid #f1f3f5;
+    border-right: 1px solid #f7f7f8;
 }
 
+    .ha-year-matrix td:last-child {
+        border-right: none;
+    }
+
+.ha-year-matrix tbody tr:last-child td {
+    border-bottom: none;
+}
+
+
 .ha-ym-dept-cell {
-    text-align: left;
+    text-align: center;
     font-weight: 600;
     color: #343a40;
     border-left: 4px solid transparent;
-    padding-left: 12px !important;
+    padding-left: 10px !important;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .ha-ym-badge {

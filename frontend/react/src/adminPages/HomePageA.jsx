@@ -9,6 +9,7 @@ const DAY_NAME_BY_JS_INDEX = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thurs
 
 const SCOPE_LABEL = { All: 'University-wide', Department: 'Department', Section: 'Section' };
 
+// The academic-year buckets shown as columns/filters.
 const YEAR_BUCKETS = [1, 2, 3, 4];
 const yearLabel = (n) => `Year ${n}`;
 
@@ -18,6 +19,7 @@ function parseTimeToMinutes(timeStr) {
     return (h || 0) * 60 + (m || 0);
 }
 
+// Parses a "YYYY-MM-DD" DateOnly string as a local-midnight date, not UTC.
 function parseDateOnly(str) {
     if (!str) return null;
     const [y, m, d] = str.split('-').map(Number);
@@ -29,6 +31,7 @@ function isSameLocalDay(a, b) {
     return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
+// No stored "year of study" exists, so it's derived from whole years since admission, capped at 4.
 function academicYearOf(admissionDateStr, referenceDate) {
     const admission = parseDateOnly(admissionDateStr);
     if (!admission) return null;
@@ -38,7 +41,7 @@ function academicYearOf(admissionDateStr, referenceDate) {
         (referenceDate.getMonth() === admission.getMonth() && referenceDate.getDate() < admission.getDate());
     if (beforeAnniversary) years -= 1;
     const bucket = Math.max(1, years + 1);
-    return bucket >= 5 ? 5 : bucket;
+    return bucket >= 4 ? 4 : bucket;
 }
 
 export default function HomePageA() {
@@ -110,6 +113,7 @@ export default function HomePageA() {
         return { start, end };
     }, [activeSemester]);
 
+    // Anchors the year-since-admission math to the semester's own start date.
     const yearRefDate = useMemo(() => semesterRange?.start || new Date(), [semesterRange]);
 
     const deptColorMap = useMemo(() => {
@@ -133,6 +137,7 @@ export default function HomePageA() {
         return Object.entries(counts).sort((a, b) => b[1] - a[1]);
     }, [students]);
 
+    // Department x academic-year headcount matrix.
     const yearDeptMatrix = useMemo(() => {
         const rows = {};
         departments.forEach((d) => {
@@ -154,6 +159,7 @@ export default function HomePageA() {
         return Object.entries(rows).sort((a, b) => b[1].total - a[1].total);
     }, [students, departments, yearRefDate]);
 
+    // Academic-year bucket(s) represented in each section, from its enrolled students.
     const sectionYears = useMemo(() => {
         const map = new Map();
         students.forEach((s) => {
@@ -183,6 +189,7 @@ export default function HomePageA() {
         });
     }, [sectionsInActiveSemester, activeDeptId, activeYear, sectionYears]);
 
+    // Calendar month grid: Monday-first weeks, real dates, null padding cells.
     const monthGrid = useMemo(() => {
         const year = viewMonth.getFullYear();
         const month = viewMonth.getMonth();
@@ -320,17 +327,22 @@ export default function HomePageA() {
                 <h3 className="ha-section-title"><i className="fa-solid fa-layer-group" style={{ color: '#ca8a04', marginRight: 8 }} />Students by Year &amp; Department</h3>
                 <div className="ha-year-matrix-scroll">
                     <table className="ha-year-matrix">
+                        <colgroup>
+                            <col className="ha-ym-dept-col" />
+                            {YEAR_BUCKETS.map((y) => <col key={y} />)}
+                            <col className="ha-ym-total-col" />
+                        </colgroup>
                         <thead>
                             <tr>
-                                <th className="ha-ym-dept-head">Department</th>
+                                <th className="ha-ym-dept-head ha-ym-dept-col">Department</th>
                                 {YEAR_BUCKETS.map((y) => <th key={y}>{yearLabel(y)}</th>)}
-                                <th>Total</th>
+                                <th className="ha-ym-total-head">Total</th>
                             </tr>
                         </thead>
                         <tbody>
                             {yearDeptMatrix.map(([deptName, counts]) => (
                                 <tr key={deptName}>
-                                    <td className="ha-ym-dept-cell" style={{ borderLeftColor: deptColorByName[deptName] || '#868e96' }}>
+                                    <td className="ha-ym-dept-cell ha-ym-dept-col" style={{ borderLeftColor: deptColorByName[deptName] || '#868e96' }}>
                                         {deptName}
                                     </td>
                                     {YEAR_BUCKETS.map((y) => (

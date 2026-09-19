@@ -8,6 +8,8 @@
         int DepartmentID,
         string DepartmentName,
         decimal TAUCredits,
-        decimal ECTSCredits
+        decimal ECTSCredits,
+        List<CoursePrerequisiteDto>? Prerequisites = null,
+        List<CoursePrerequisiteDto>? RequiredFor = null
      );
 }

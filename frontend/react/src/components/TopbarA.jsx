@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { apiFetch } from '../utils/api';
 import { logoutUser } from '../utils/auth';
+import EntityInfoModal from './EntityInfoModal';
 import './Topbar.css';
 
 const ADMIN_PAGES = [
@@ -24,6 +25,7 @@ export default function TopbarA({ setActivePage }) {
     const [isProfileOpen, setIsProfileOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [isSearchFocused, setIsSearchFocused] = useState(false);
+    const [openEntity, setOpenEntity] = useState(null);
     const topbarRef = useRef(null);
 
     const [students, setStudents] = useState([]);
@@ -128,6 +130,12 @@ export default function TopbarA({ setActivePage }) {
         setActivePage(page, params);
     };
 
+    // Students/instructors/users/courses open an in-place info window instead of navigating away.
+    const openEntityInfo = (type, id) => {
+        closeSearch();
+        setOpenEntity({ type, id });
+    };
+
     return (
         <header className="topbar" ref={topbarRef}>
             <div className="topbar-left">
@@ -178,7 +186,7 @@ export default function TopbarA({ setActivePage }) {
                                             key={s.id}
                                             href="#"
                                             className="tb-search-result"
-                                            onClick={(e) => { e.preventDefault(); goToPage('StudentManagementA', { studentId: s.id }); }}
+                                            onClick={(e) => { e.preventDefault(); openEntityInfo('student', s.id); }}
                                         >
                                             <i className="fa-solid fa-user-graduate tb-search-result-icon"></i>
                                             <span>
@@ -198,7 +206,7 @@ export default function TopbarA({ setActivePage }) {
                                             key={i.instructorId}
                                             href="#"
                                             className="tb-search-result"
-                                            onClick={(e) => { e.preventDefault(); goToPage('InstructorManagementA', { instructorId: i.instructorId }); }}
+                                            onClick={(e) => { e.preventDefault(); openEntityInfo('instructor', i.instructorId); }}
                                         >
                                             <i className="fa-solid fa-chalkboard-user tb-search-result-icon"></i>
                                             <span>
@@ -218,7 +226,7 @@ export default function TopbarA({ setActivePage }) {
                                             key={u.id}
                                             href="#"
                                             className="tb-search-result"
-                                            onClick={(e) => { e.preventDefault(); goToPage('UserManagementA', { userId: u.id }); }}
+                                            onClick={(e) => { e.preventDefault(); openEntityInfo('user', u.id); }}
                                         >
                                             <i className="fa-solid fa-user tb-search-result-icon"></i>
                                             <span>
@@ -238,7 +246,7 @@ export default function TopbarA({ setActivePage }) {
                                             key={c.id}
                                             href="#"
                                             className="tb-search-result"
-                                            onClick={(e) => { e.preventDefault(); goToPage('CourseManagementA', { courseId: c.id }); }}
+                                            onClick={(e) => { e.preventDefault(); openEntityInfo('course', c.id); }}
                                         >
                                             <i className="fa-solid fa-book tb-search-result-icon"></i>
                                             <span>
@@ -350,6 +358,17 @@ export default function TopbarA({ setActivePage }) {
                     )}
                 </div>
             </div>
+
+            <EntityInfoModal
+                entity={openEntity}
+                onClose={() => setOpenEntity(null)}
+                students={students}
+                instructors={instructors}
+                users={users}
+                courses={courses}
+                sections={sections}
+                departments={departments}
+            />
         </header>
     );
 }
