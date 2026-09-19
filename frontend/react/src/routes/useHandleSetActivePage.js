@@ -70,6 +70,7 @@ export function useHandleSetActivePage() {
             case 'ProfilePageC': navigate('/coordinator/profile'); break;
             case 'SectionManagementC': navigate('/coordinator/section-management'); break;
             case 'StudentManagementC': navigate('/coordinator/student-management'); break;
+            case 'RegistrationApprovalC': navigate('/coordinator/registration-approval'); break;
 
             // Admin Pages
             case 'HomePageA': navigate('/admin/home'); break;

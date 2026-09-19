@@ -13,11 +13,16 @@ namespace TAUPortal.Controllers
     {
         private readonly IInstructorService _instructorService;
         private readonly ICalendarService _calendarService;
+        private readonly IEnrollmentService _enrollmentService;
 
-        public InstructorMeController(IInstructorService instructorService, ICalendarService calendarService)
+        public InstructorMeController(
+            IInstructorService instructorService,
+            ICalendarService calendarService,
+            IEnrollmentService enrollmentService)
         {
             _instructorService = instructorService;
             _calendarService = calendarService;
+            _enrollmentService = enrollmentService;
         }
 
         [HttpGet]
@@ -66,11 +71,17 @@ namespace TAUPortal.Controllers
             if (!result.Success) return this.ToActionResult(result);
             return Ok(result.Data);
         }
+        [HttpGet("my-courses/{sectionId}/dropped-students")]
+        public async Task<IActionResult> GetMyCourseDroppedStudents(int sectionId, CancellationToken ct)
+        {
+            var caller = this.GetCaller();
+            if (caller == null) return Unauthorized();
 
-        // Own calendar feed - every SectionMeeting occurrence for the sections this caller
-        // personally teaches, plus every AssignmentDeadline/Assessment on those sections.
-        // Self-scoped only (personId from the JWT, never a route param), mirroring how
-        // StudentMeController exposes GetStudentCalendarAsync for the signed-in student.
+            var result = await _instructorService.GetMySectionDroppedStudentsAsync(caller.PersonId, sectionId, ct);
+            if (!result.Success) return this.ToActionResult(result);
+            return Ok(result.Data);
+        }
+
         [HttpGet("calendar")]
         public async Task<IActionResult> GetMyCalendar(
             [FromQuery] DateOnly? from,
@@ -129,6 +140,107 @@ namespace TAUPortal.Controllers
             if (caller == null) return Unauthorized();
 
             var result = await _instructorService.GetMyManagedDepartmentStudentsAsync(caller.PersonId, ct);
+            if (!result.Success) return this.ToActionResult(result);
+            return Ok(result.Data);
+        }
+
+        // --- Department Head registration approval ---
+
+        [Authorize(Roles = "DepartmentHead")]
+        [HttpGet("department/registrations/pending")]
+        public async Task<IActionResult> GetPendingRegistrations(CancellationToken ct)
+        {
+            var caller = this.GetCaller();
+            if (caller == null) return Unauthorized();
+
+            var result = await _instructorService.GetPendingRegistrationsForManagedDepartmentAsync(caller.PersonId, ct);
+            if (!result.Success) return this.ToActionResult(result);
+            return Ok(result.Data);
+        }
+
+        [Authorize(Roles = "DepartmentHead")]
+        [HttpPost("department/registrations/{enrollmentId}/accept")]
+        public async Task<IActionResult> AcceptRegistration(int enrollmentId, CancellationToken ct)
+        {
+            var caller = this.GetCaller();
+            if (caller == null) return Unauthorized();
+
+            var result = await _enrollmentService.AcceptRegistrationAsync(caller, enrollmentId, ct);
+            if (!result.Success) return this.ToActionResult(result);
+            return Ok(result.Data);
+        }
+
+        [Authorize(Roles = "DepartmentHead")]
+        [HttpPost("department/registrations/{enrollmentId}/decline")]
+        public async Task<IActionResult> DeclineRegistration(int enrollmentId, CancellationToken ct)
+        {
+            var caller = this.GetCaller();
+            if (caller == null) return Unauthorized();
+
+            var result = await _enrollmentService.DeclineRegistrationAsync(caller, enrollmentId, ct);
+            if (!result.Success) return this.ToActionResult(result);
+            return Ok(result.Data);
+        }
+
+        // Undoes an Accept made by mistake, back to pending (frees the seat again).
+        [Authorize(Roles = "DepartmentHead")]
+        [HttpPost("department/registrations/{enrollmentId}/cancel")]
+        public async Task<IActionResult> CancelAcceptance(int enrollmentId, CancellationToken ct)
+        {
+            var caller = this.GetCaller();
+            if (caller == null) return Unauthorized();
+
+            var result = await _enrollmentService.CancelAcceptanceAsync(caller, enrollmentId, ct);
+            if (!result.Success) return this.ToActionResult(result);
+            return Ok(result.Data);
+        }
+
+        [Authorize(Roles = "DepartmentHead")]
+        [HttpPost("department/registrations/sections/{sectionId}/accept-all")]
+        public async Task<IActionResult> AcceptAllForSection(int sectionId, CancellationToken ct)
+        {
+            var caller = this.GetCaller();
+            if (caller == null) return Unauthorized();
+
+            var result = await _enrollmentService.AcceptAllForSectionAsync(caller, sectionId, ct);
+            if (!result.Success) return this.ToActionResult(result);
+            return Ok(result.Data);
+        }
+
+        // --- Department Head drop-request approval ---
+
+        [Authorize(Roles = "DepartmentHead")]
+        [HttpGet("department/withdrawals/pending")]
+        public async Task<IActionResult> GetPendingWithdrawals(CancellationToken ct)
+        {
+            var caller = this.GetCaller();
+            if (caller == null) return Unauthorized();
+
+            var result = await _instructorService.GetPendingWithdrawalsForManagedDepartmentAsync(caller.PersonId, ct);
+            if (!result.Success) return this.ToActionResult(result);
+            return Ok(result.Data);
+        }
+
+        [Authorize(Roles = "DepartmentHead")]
+        [HttpPost("department/withdrawals/{enrollmentId}/accept")]
+        public async Task<IActionResult> AcceptWithdrawal(int enrollmentId, CancellationToken ct)
+        {
+            var caller = this.GetCaller();
+            if (caller == null) return Unauthorized();
+
+            var result = await _enrollmentService.AcceptWithdrawalAsync(caller, enrollmentId, ct);
+            if (!result.Success) return this.ToActionResult(result);
+            return Ok(result.Data);
+        }
+
+        [Authorize(Roles = "DepartmentHead")]
+        [HttpPost("department/withdrawals/{enrollmentId}/decline")]
+        public async Task<IActionResult> DeclineWithdrawal(int enrollmentId, CancellationToken ct)
+        {
+            var caller = this.GetCaller();
+            if (caller == null) return Unauthorized();
+
+            var result = await _enrollmentService.DeclineWithdrawalAsync(caller, enrollmentId, ct);
             if (!result.Success) return this.ToActionResult(result);
             return Ok(result.Data);
         }

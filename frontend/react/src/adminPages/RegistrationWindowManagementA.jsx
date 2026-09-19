@@ -218,12 +218,8 @@ export default function RegistrationWindowManagementA() {
                         />
                     </div>
                     <button type="submit" className="db-btn" style={{ background: '#645067', color: '#fff' }} disabled={savingSemester}>
-                        {savingSemester ? 'Saving...' : 'Save default window'}
+                        {savingSemester ? 'Saving...' : 'Save'}
                     </button>
-                    <span style={{ fontSize: '0.78rem', color: '#6c757d' }}>
-                        Leave blank for no restriction on that side. Applies to every section in this semester
-                        that doesn't have its own override below.
-                    </span>
                 </form>
             )}
 
