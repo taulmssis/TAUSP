@@ -32,7 +32,7 @@
     justify-content: flex-end;
     gap: 4px;
     padding: 22px 28px;
-    background: linear-gradient(180deg, rgba(52, 20, 60, 0) 35%, rgba(52, 20, 60, 0.82) 100%);
+    background: linear-gradient(180deg, rgba(20, 15, 25, 0) 40%, rgba(20, 15, 25, 0.78) 100%);
     color: #fff;
 }
 
@@ -40,7 +40,7 @@
     font-size: 0.78rem;
     font-weight: 700;
     letter-spacing: 0.04em;
-    color: #f0c9f5;
+    color: rgba(255, 255, 255, 0.85);
     text-transform: uppercase;
 }
 
@@ -98,11 +98,13 @@
 }
 
 .ha-icon-indigo {
-    background: linear-gradient(135deg, #7c3aed, #4f46e5);
+    background: #f6eff7;
+    color: #645067;
 }
 
 .ha-icon-teal {
-    background: linear-gradient(135deg, #0891b2, #059669);
+    background: #f6eff7;
+    color: #645067;
 }
 
 .ha-stat-body {
@@ -357,10 +359,10 @@
 
 .ha-year-btn {
     padding: 5px 14px;
-    border: 1px solid #f0c264;
+    border: 1px solid #d9c8dc;
     border-radius: 20px;
-    background: #fff8ec;
-    color: #a8710a;
+    background: #f6eff7;
+    color: #645067;
     font-size: 0.78rem;
     font-weight: 600;
     cursor: pointer;
@@ -372,8 +374,8 @@
     }
 
     .ha-year-btn.active {
-        background: #ca8a04;
-        border-color: #ca8a04;
+        background: #645067;
+        border-color: #645067;
         color: #fff;
     }
 
@@ -534,7 +536,7 @@
     gap: 2px;
     font-size: 0.85rem;
     color: #333;
-    border-left: 3px solid #05966933;
+    border-left: 3px solid rgba(100, 80, 103, 0.3);
     padding-left: 10px;
 }
 

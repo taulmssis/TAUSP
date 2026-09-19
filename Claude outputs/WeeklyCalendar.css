@@ -1,0 +1,246 @@
+/* WeeklyCalendar - "wc-" prefix. Card chrome comes from .home-widget-box (pages/HomePage.css). */
+
+.wc-box {
+    min-width: 0;
+}
+
+.wc-topline {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.wc-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+    .wc-heading > i {
+        color: var(--topbar-bg);
+        font-size: 1.1rem;
+    }
+
+.wc-month {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.2;
+}
+
+.wc-range {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+}
+
+.wc-nav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.wc-nav-btn {
+    padding: 6px 12px;
+    border: 1px solid #ccc;
+    background: #fff;
+    border-radius: 6px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.8rem;
+    color: #495057;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+    .wc-nav-btn:hover:not(:disabled) {
+        background: var(--sidebar-bg);
+        border-color: var(--topbar-bg);
+        color: var(--topbar-bg);
+    }
+
+    .wc-nav-btn:disabled {
+        opacity: 0.5;
+        cursor: default;
+    }
+
+.wc-nav-today {
+    font-weight: 600;
+}
+
+.wc-empty {
+    margin: 0 0 10px;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+}
+
+/* ---------------- Grid ---------------- */
+.wc-scroll {
+    overflow-x: auto;
+    border: 1px solid #e0e0e0;
+    border-radius: 10px;
+}
+
+.wc-grid {
+    display: grid;
+    min-width: 640px;
+}
+
+.wc-corner,
+.wc-day-head {
+    background: var(--sidebar-bg);
+    border-bottom: 1px solid #e0e0e0;
+}
+
+.wc-day-head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    padding: 8px 4px;
+    border-left: 1px solid #e0e0e0;
+    color: var(--topbar-bg);
+}
+
+.wc-day-name {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.wc-day-num {
+    font-size: 0.95rem;
+    font-weight: 700;
+    min-width: 26px;
+    text-align: center;
+    line-height: 26px;
+    border-radius: 50%;
+}
+
+.wc-day-head.is-today .wc-day-num {
+    background: var(--topbar-bg);
+    color: #fff;
+}
+
+.wc-hours {
+    position: relative;
+    background: #fff;
+}
+
+.wc-hour-label {
+    box-sizing: border-box;
+    padding: 0 8px 0 0;
+    text-align: right;
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+    /* Sit the label on its hour line rather than in the middle of the row. */
+    .wc-hour-label span {
+        position: relative;
+        top: -0.55em;
+        background: #fff;
+        padding-left: 2px;
+    }
+
+    .wc-hour-label:first-child span {
+        top: 2px;
+    }
+
+.wc-col {
+    position: relative;
+    border-left: 1px solid #e0e0e0;
+    background-color: #fff;
+    /* Hour lines: a 1px rule at the bottom of every HOUR_HEIGHT tile (size set inline). */
+    background-image: linear-gradient(to bottom, transparent calc(100% - 1px), #eee 1px);
+    background-repeat: repeat-y;
+}
+
+    /* Sat/Sun get a faint grey wash so the weekend reads as a separate block. */
+    .wc-col.is-weekend {
+        background-color: #fafafa;
+    }
+
+    .wc-col.is-today,
+    .wc-col.is-today.is-weekend {
+        background-color: #fbf6fc;
+    }
+
+/* ---------------- Events ---------------- */
+.wc-event {
+    position: absolute;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 4px 6px;
+    border: none;
+    border-radius: 6px;
+    color: #fff;
+    text-align: left;
+    font: inherit;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+}
+
+    .wc-event.is-clickable {
+        cursor: pointer;
+        transition: filter 0.12s, transform 0.12s;
+    }
+
+        .wc-event.is-clickable:hover,
+        .wc-event.is-clickable:focus-visible {
+            filter: brightness(1.1);
+            transform: translateY(-1px);
+            outline: none;
+            z-index: 2;
+        }
+
+    /* Exams/quizzes: red block with a hatched edge so they read differently from classes. */
+    .wc-event.is-exam {
+        border-left: 4px solid rgba(255, 255, 255, 0.55);
+    }
+
+.wc-event-title {
+    font-size: 0.74rem;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wc-event-time,
+.wc-event-sub {
+    font-size: 0.66rem;
+    line-height: 1.2;
+    opacity: 0.92;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wc-now-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: #e53935;
+    z-index: 3;
+    pointer-events: none;
+}
+
+    .wc-now-line::before {
+        content: '';
+        position: absolute;
+        left: -4px;
+        top: -3px;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #e53935;
+    }

@@ -25,7 +25,7 @@ export default function getStudentRoutes({ userRole, handleSetActivePage }) {
                         path="home"
                         element={
                           <ProtectedRoute allowedRoles={['student']} userRole={userRole}>
-                            <HomePage />
+                            <HomePage setActivePage={handleSetActivePage} />
                           </ProtectedRoute>
                         }
                       />,

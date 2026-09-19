@@ -1,15 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import { apiFetch } from '../utils/api';
+import { useLanguage } from '../i18n/LanguageContext';
+import { enumLabel } from '../i18n/enumLabel';
+import { useApiError } from '../i18n/apiError';
 
 const INSTRUCTOR_ROLE_ID = 6;
 
 // "09:00:00" (TimeOnly's JSON shape, same as SectionManagementA.jsx already
 // consumes) -> "Mon 09:00-09:50".
-function formatMeeting(m) {
-    return `${m.dayOfWeek.slice(0, 3)} ${m.startTime.slice(0, 5)}-${m.endTime.slice(0, 5)}`;
+function formatMeeting(t, m) {
+    return `${enumLabel(t, 'dayShort', m.dayOfWeek)} ${m.startTime.slice(0, 5)}-${m.endTime.slice(0, 5)}`;
 }
 
 export default function InstructorManagementA() {
+    const { t, fmt } = useLanguage();
+    const errorText = useApiError();
+
     const [instructors, setInstructors] = useState([]);
     const [departments, setDepartments] = useState([]);
     const [people, setPeople] = useState([]);
@@ -61,11 +67,11 @@ export default function InstructorManagementA() {
                 apiFetch('/api/users', { method: 'GET' }),
                 apiFetch('/api/students', { method: 'GET' }),
             ]);
-            if (!instrRes.ok) throw new Error(`Status: ${instrRes.status}`);
-            if (!deptRes.ok) throw new Error(`Status: ${deptRes.status}`);
-            if (!peopleRes.ok) throw new Error(`Status: ${peopleRes.status}`);
-            if (!usersRes.ok) throw new Error(`Status: ${usersRes.status}`);
-            if (!studentsRes.ok) throw new Error(`Status: ${studentsRes.status}`);
+            if (!instrRes.ok) throw new Error(await errorText(instrRes));
+            if (!deptRes.ok) throw new Error(await errorText(deptRes));
+            if (!peopleRes.ok) throw new Error(await errorText(peopleRes));
+            if (!usersRes.ok) throw new Error(await errorText(usersRes));
+            if (!studentsRes.ok) throw new Error(await errorText(studentsRes));
             setInstructors(await instrRes.json());
             setDepartments(await deptRes.json());
             setPeople(await peopleRes.json());
@@ -101,7 +107,7 @@ export default function InstructorManagementA() {
     }
 
     const filteredInstructors = instructors.filter((i) =>
-        `${i.firstName} ${i.lastName}`.toLowerCase().includes(searchQuery.toLowerCase())
+        fmt.includes(`${i.firstName} ${i.lastName}`, searchQuery)
     );
 
     const handleAdd = async (e) => {
@@ -134,7 +140,7 @@ export default function InstructorManagementA() {
                         address: newAddress.trim() || null,
                     }),
                 });
-                if (!personRes.ok) throw new Error(`Could not create person (Status: ${personRes.status})`);
+                if (!personRes.ok) throw new Error(t('instructors.personCreateFailed', { reason: await errorText(personRes) }));
                 const personData = await personRes.json();
                 personId = personData.personId;
                 personWasCreatedHere = true;
@@ -150,12 +156,12 @@ export default function InstructorManagementA() {
                         departmentId: Number(newDepartmentId),
                     }),
                 });
-                if (!instrRes.ok) throw new Error(`Status: ${instrRes.status}`);
+                if (!instrRes.ok) throw new Error(await errorText(instrRes));
                 const instrData = await instrRes.json();
                 instructorId = instrData.instructorId;
             } catch (instrErr) {
                 if (personWasCreatedHere) await rollbackPerson(personId);
-                throw new Error(`Could not create instructor record (${instrErr.message}).${personWasCreatedHere ? ' Rolled back — no partial record left behind.' : ''}`);
+                throw new Error(t(personWasCreatedHere ? 'instructors.recordFailedRolledBack' : 'instructors.recordFailed', { reason: instrErr.message }));
             }
 
             // Step 3: create the User record with Instructor role
@@ -169,16 +175,16 @@ export default function InstructorManagementA() {
                         universityEmail: newUniversityEmail.trim(),
                     }),
                 });
-                if (!userRes.ok) throw new Error(`Status: ${userRes.status}`);
+                if (!userRes.ok) throw new Error(await errorText(userRes));
                 const userData = await userRes.json();
 
                 alert(
-                    `Instructor created.\nUsername: ${userData.username}\nTemporary password: ${userData.temporaryPassword}\n\nShare these with the instructor — they should change the password on first login.`
+                    t('instructors.createdAlert', { username: String(userData.username), password: String(userData.temporaryPassword) })
                 );
             } catch (userErr) {
                 await rollbackInstructor(instructorId);
                 if (personWasCreatedHere) await rollbackPerson(personId);
-                throw new Error(`Could not create user account (${userErr.message}).${personWasCreatedHere ? ' Rolled back — no partial record left behind.' : ' Instructor record was rolled back; the existing person is untouched.'}`);
+                throw new Error(t(personWasCreatedHere ? 'instructors.accountFailedRolledBack' : 'instructors.accountFailedUntouched', { reason: userErr.message }));
             }
 
             resetAddForm();
@@ -212,13 +218,13 @@ export default function InstructorManagementA() {
     }
 
     const handleDelete = async (id) => {
-        if (!window.confirm('Delete this instructor?')) return;
+        if (!window.confirm(t('instructors.confirmDelete'))) return;
         try {
             const res = await apiFetch(`/api/instructors/${id}`, { method: 'DELETE' });
-            if (!res.ok) throw new Error(`Status: ${res.status}`);
+            if (!res.ok) throw new Error(await errorText(res));
             await loadAll();
         } catch (err) {
-            alert(`Could not delete instructor: ${err.message}`);
+            alert(t('instructors.deleteFailed', { reason: err.message }));
         }
     };
 
@@ -240,13 +246,12 @@ export default function InstructorManagementA() {
                 }),
             });
             if (!res.ok) {
-                const data = await res.json().catch(() => null);
-                throw new Error(data?.message || `Status: ${res.status}`);
+                throw new Error(await errorText(res));
             }
             setEditingInstructor(null);
             await loadAll();
         } catch (err) {
-            alert(`Could not save instructor: ${err.message}`);
+            alert(t('instructors.saveFailed', { reason: err.message }));
         } finally {
             setSavingEdit(false);
         }
@@ -262,7 +267,7 @@ export default function InstructorManagementA() {
         setViewLoading(true);
         try {
             const res = await apiFetch(`/api/instructors/${instructor.instructorId}/sections`, { method: 'GET' });
-            if (!res.ok) throw new Error(`Status: ${res.status}`);
+            if (!res.ok) throw new Error(await errorText(res));
             setViewSections(await res.json());
         } catch (err) {
             setViewError(err.message);
@@ -271,8 +276,8 @@ export default function InstructorManagementA() {
         }
     };
 
-    if (loading) return <div style={{ padding: '24px' }}>Loading...</div>;
-    if (error) return <div style={{ padding: '24px', color: 'red' }}>Couldn't load instructors: {error}</div>;
+    if (loading) return <div style={{ padding: '24px' }}>{t('common.loading')}</div>;
+    if (error) return <div style={{ padding: '24px', color: 'red' }}>{t('instructors.loadFailed', { reason: error })}</div>;
 
     return (
         <div style={{ padding: '24px', flex: 1 }}>
@@ -289,13 +294,13 @@ export default function InstructorManagementA() {
       `}</style>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                <h2 style={{ margin: 0, fontSize: '1.3rem', color: '#212529' }}>Instructor Management</h2>
+                <h2 style={{ margin: 0, fontSize: '1.3rem', color: '#212529' }}>{t('instructors.title')}</h2>
                 <button className="db-btn" style={{ background: '#645067', color: '#fff' }} onClick={() => setShowAdd(!showAdd)}>
-                    {showAdd ? 'Cancel' : '+ Add Instructor'}
+                    {showAdd ? t('common.cancel') : t('instructors.add')}
                 </button>
             </div>
             <p style={{ margin: '0 0 16px', fontSize: '0.85rem', color: '#6c757d' }}>
-                Instructor accounts across the university. Click a row to see what they teach.
+                {t('instructors.subtitle')}
             </p>
 
             {showAdd && (
@@ -314,16 +319,16 @@ export default function InstructorManagementA() {
                 >
                     <div style={{ width: '100%', display: 'flex', gap: '8px', marginBottom: '4px' }}>
                         <button type="button" className={`mode-tab ${personMode === 'new' ? 'active' : ''}`} onClick={() => setPersonMode('new')}>
-                            New Person
+                            {t('instructors.newPerson')}
                         </button>
                         <button type="button" className={`mode-tab ${personMode === 'existing' ? 'active' : ''}`} onClick={() => setPersonMode('existing')}>
-                            Existing Person
+                            {t('instructors.existingPerson')}
                         </button>
                     </div>
 
                     {personMode === 'existing' ? (
                         <select value={existingPersonId} onChange={(e) => setExistingPersonId(e.target.value)} className="db-input" required style={{ flex: 1, minWidth: '200px' }}>
-                            <option value="">Select person...</option>
+                            <option value="">{t('instructors.selectPerson')}</option>
                             {people
                                 .filter((p) => !existingUserPersonIds.has(p.personId) && !existingStudentPersonIds.has(p.personId))
                                 .map((p) => (
@@ -333,51 +338,51 @@ export default function InstructorManagementA() {
                     ) : (
                         <>
                             <p style={{ width: '100%', margin: '0 0 4px', fontSize: '0.8rem', color: '#6c757d' }}>
-                                Creates a new Person, Instructor record, and User account together.
+                                {t('instructors.createsAll')}
                             </p>
 
-                            <input type="text" placeholder="First name" value={newFirstName} onChange={(e) => setNewFirstName(e.target.value)} className="db-input" required minLength={3} maxLength={20} style={{ width: '150px' }} />
-                            <input type="text" placeholder="Last name" value={newLastName} onChange={(e) => setNewLastName(e.target.value)} className="db-input" required minLength={3} maxLength={20} style={{ width: '150px' }} />
-                            <input type="text" placeholder="Father name" value={newFatherName} onChange={(e) => setNewFatherName(e.target.value)} className="db-input" required minLength={3} maxLength={20} style={{ width: '150px' }} />
+                            <input type="text" placeholder={t('common.firstName')} value={newFirstName} onChange={(e) => setNewFirstName(e.target.value)} className="db-input" required minLength={3} maxLength={20} style={{ width: '150px' }} />
+                            <input type="text" placeholder={t('common.lastName')} value={newLastName} onChange={(e) => setNewLastName(e.target.value)} className="db-input" required minLength={3} maxLength={20} style={{ width: '150px' }} />
+                            <input type="text" placeholder={t('instructors.fatherName')} value={newFatherName} onChange={(e) => setNewFatherName(e.target.value)} className="db-input" required minLength={3} maxLength={20} style={{ width: '150px' }} />
 
                             <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', color: '#495057' }}>
-                                Birth date
+                                {t('instructors.birthDate')}
                                 <input type="date" value={newBirthDate} onChange={(e) => setNewBirthDate(e.target.value)} className="db-input" required />
                             </label>
 
                             <select value={newGender} onChange={(e) => setNewGender(e.target.value)} className="db-input" required>
-                                <option value="" disabled>Select gender</option>
-                                <option value="Male">Male</option>
-                                <option value="Female">Female</option>
+                                <option value="" disabled>{t('instructors.selectGender')}</option>
+                                <option value="Male">{enumLabel(t, 'gender', 'Male')}</option>
+                                <option value="Female">{enumLabel(t, 'gender', 'Female')}</option>
                             </select>
 
-                            <input type="text" placeholder="Phone (optional)" value={newPhone} onChange={(e) => setNewPhone(e.target.value)} className="db-input" style={{ width: '150px' }} />
-                            <input type="email" placeholder="Personal email (optional)" value={newPersonalEmail} onChange={(e) => setNewPersonalEmail(e.target.value)} className="db-input" style={{ width: '200px' }} />
-                            <input type="text" placeholder="Nationality (optional)" value={newNationality} onChange={(e) => setNewNationality(e.target.value)} className="db-input" style={{ width: '150px' }} />
-                            <input type="text" placeholder="Country (optional)" value={newCountry} onChange={(e) => setNewCountry(e.target.value)} className="db-input" style={{ width: '130px' }} />
-                            <input type="text" placeholder="City (optional)" value={newCity} onChange={(e) => setNewCity(e.target.value)} className="db-input" style={{ width: '130px' }} />
-                            <input type="text" placeholder="Address (optional)" value={newAddress} onChange={(e) => setNewAddress(e.target.value)} className="db-input" style={{ width: '220px' }} />
+                            <input type="text" placeholder={t('instructors.phoneOptional')} value={newPhone} onChange={(e) => setNewPhone(e.target.value)} className="db-input" style={{ width: '150px' }} />
+                            <input type="email" placeholder={t('instructors.personalEmailOptional')} value={newPersonalEmail} onChange={(e) => setNewPersonalEmail(e.target.value)} className="db-input" style={{ width: '200px' }} />
+                            <input type="text" placeholder={t('instructors.nationalityOptional')} value={newNationality} onChange={(e) => setNewNationality(e.target.value)} className="db-input" style={{ width: '150px' }} />
+                            <input type="text" placeholder={t('instructors.countryOptional')} value={newCountry} onChange={(e) => setNewCountry(e.target.value)} className="db-input" style={{ width: '130px' }} />
+                            <input type="text" placeholder={t('instructors.cityOptional')} value={newCity} onChange={(e) => setNewCity(e.target.value)} className="db-input" style={{ width: '130px' }} />
+                            <input type="text" placeholder={t('instructors.addressOptional')} value={newAddress} onChange={(e) => setNewAddress(e.target.value)} className="db-input" style={{ width: '220px' }} />
                         </>
                     )}
 
                     <select value={newDepartmentId} onChange={(e) => setNewDepartmentId(e.target.value)} className="db-input" required style={{ width: '200px' }}>
-                        <option value="">Select department...</option>
+                        <option value="">{t('instructors.selectDepartment')}</option>
                         {departments.map((d) => (
                             <option key={d.departmentId} value={d.departmentId}>{d.departmentName}</option>
                         ))}
                     </select>
 
-                    <input type="email" placeholder="University email" value={newUniversityEmail} onChange={(e) => setNewUniversityEmail(e.target.value)} className="db-input" required style={{ width: '220px' }} />
+                    <input type="email" placeholder={t('instructors.universityEmail')} value={newUniversityEmail} onChange={(e) => setNewUniversityEmail(e.target.value)} className="db-input" required style={{ width: '220px' }} />
 
                     <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }} disabled={saving}>
-                        {saving ? 'Creating...' : 'Create Instructor'}
+                        {saving ? t('common.creating') : t('instructors.create')}
                     </button>
                 </form>
             )}
 
             <input
                 type="text"
-                placeholder="Search by name..."
+                placeholder={t('instructors.searchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="db-input"
@@ -388,10 +393,10 @@ export default function InstructorManagementA() {
                 <table className="db-table">
                     <thead>
                         <tr>
-                            <th>Name</th>
-                            <th>Department</th>
-                            <th>Email</th>
-                            <th>Phone</th>
+                            <th>{t('common.name')}</th>
+                            <th>{t('instructors.department')}</th>
+                            <th>{t('common.email')}</th>
+                            <th>{t('common.phone')}</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -404,17 +409,17 @@ export default function InstructorManagementA() {
                                 <td>{i.phone || '—'}</td>
                                 <td style={{ whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
                                     <button className="db-btn" style={{ background: '#3b7ddd', color: '#fff', marginRight: '6px' }} onClick={() => openEdit(i)}>
-                                        Edit
+                                        {t('common.edit')}
                                     </button>
                                     <button className="db-btn" style={{ background: '#d9534f', color: '#fff' }} onClick={() => handleDelete(i.instructorId)}>
-                                        Delete
+                                        {t('common.delete')}
                                     </button>
                                 </td>
                             </tr>
                         ))}
                         {filteredInstructors.length === 0 && (
                             <tr>
-                                <td colSpan="5" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>No instructors matched your query.</td>
+                                <td colSpan="5" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>{t('instructors.empty')}</td>
                             </tr>
                         )}
                     </tbody>
@@ -425,10 +430,10 @@ export default function InstructorManagementA() {
                 <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
                     <form onSubmit={handleEditSave} style={{ background: '#fff', padding: '20px', borderRadius: '6px', width: '360px' }}>
                         <h3 style={{ marginTop: 0 }}>
-                            Edit Instructor — {editingInstructor.firstName} {editingInstructor.lastName}
+                            {t('instructors.editTitle', { name: `${editingInstructor.firstName} ${editingInstructor.lastName}` })}
                         </h3>
                         <div style={{ marginBottom: '16px' }}>
-                            <label style={{ display: 'block', fontSize: '0.8rem', color: '#495057', marginBottom: '4px' }}>Department</label>
+                            <label style={{ display: 'block', fontSize: '0.8rem', color: '#495057', marginBottom: '4px' }}>{t('instructors.department')}</label>
                             <select
                                 value={editDepartmentId}
                                 onChange={(e) => setEditDepartmentId(e.target.value)}
@@ -436,16 +441,16 @@ export default function InstructorManagementA() {
                                 style={{ width: '100%', boxSizing: 'border-box' }}
                                 required
                             >
-                                <option value="">Select department...</option>
+                                <option value="">{t('instructors.selectDepartment')}</option>
                                 {departments.map((d) => (
                                     <option key={d.departmentId} value={d.departmentId}>{d.departmentName}</option>
                                 ))}
                             </select>
                         </div>
                         <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                            <button type="button" className="db-btn" onClick={() => setEditingInstructor(null)}>Cancel</button>
+                            <button type="button" className="db-btn" onClick={() => setEditingInstructor(null)}>{t('common.cancel')}</button>
                             <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }} disabled={savingEdit}>
-                                {savingEdit ? 'Saving...' : 'Save Changes'}
+                                {savingEdit ? t('common.saving') : t('instructors.saveChanges')}
                             </button>
                         </div>
                     </form>
@@ -470,14 +475,14 @@ export default function InstructorManagementA() {
 
                         <div style={{ borderTop: '1px solid #e9ecef', marginTop: '14px', paddingTop: '14px' }}>
                             <h4 style={{ margin: '0 0 10px', fontSize: '0.85rem', color: '#495057', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                                Courses Taught
+                                {t('instructors.coursesTaught')}
                             </h4>
 
-                            {viewLoading && <p style={{ color: '#6c757d', fontSize: '0.85rem' }}>Loading...</p>}
-                            {viewError && <p style={{ color: '#d9534f', fontSize: '0.85rem' }}>Couldn't load courses: {viewError}</p>}
+                            {viewLoading && <p style={{ color: '#6c757d', fontSize: '0.85rem' }}>{t('common.loading')}</p>}
+                            {viewError && <p style={{ color: '#d9534f', fontSize: '0.85rem' }}>{t('instructors.loadCoursesFailed', { reason: viewError })}</p>}
 
                             {!viewLoading && !viewError && viewSections.length === 0 && (
-                                <p style={{ color: '#6c757d', fontSize: '0.85rem' }}>Not currently assigned to any sections.</p>
+                                <p style={{ color: '#6c757d', fontSize: '0.85rem' }}>{t('instructors.notAssigned')}</p>
                             )}
 
                             {!viewLoading && !viewError && viewSections.map((s) => (
@@ -498,12 +503,12 @@ export default function InstructorManagementA() {
                                         <span style={{ fontSize: '0.75rem', color: '#6c757d' }}>{s.semesterName}</span>
                                     </div>
                                     <div style={{ fontSize: '0.78rem', color: '#6c757d', marginTop: '2px' }}>
-                                        Section {s.sectionCode} · {s.enrolledStudentCount}/{s.capacity} enrolled
+                                        {t('instructors.sectionEnrolled', { code: s.sectionCode ?? '', enrolled: s.enrolledStudentCount ?? '', capacity: s.capacity ?? '' })}
                                     </div>
                                     <div style={{ fontSize: '0.8rem', color: '#3c3140', marginTop: '4px' }}>
                                         {s.meetings.length === 0
-                                            ? <span style={{ color: '#adb5bd' }}>No hours set</span>
-                                            : s.meetings.map(formatMeeting).join(', ')}
+                                            ? <span style={{ color: '#adb5bd' }}>{t('instructors.noHours')}</span>
+                                            : s.meetings.map((m) => formatMeeting(t, m)).join(', ')}
                                     </div>
                                 </div>
                             ))}

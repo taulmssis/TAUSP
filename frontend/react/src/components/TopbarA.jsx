@@ -2,26 +2,30 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { apiFetch } from '../utils/api';
 import { logoutUser } from '../utils/auth';
 import EntityInfoModal from './EntityInfoModal';
+import LanguageSwitcher from './LanguageSwitcher';
+import { useLanguage } from '../i18n/LanguageContext';
+import { enumLabel } from '../i18n/enumLabel';
 import './Topbar.css';
 
 const ADMIN_PAGES = [
-    { page: 'HomePageA', label: 'Home', icon: 'fa-house' },
-    { page: 'UserManagementA', label: 'Users', icon: 'fa-user-group' },
-    { page: 'FacultyManagementA', label: 'Faculties', icon: 'fa-building-columns' },
-    { page: 'DepartmentManagementA', label: 'Departments', icon: 'fa-sitemap' },
-    { page: 'CourseManagementA', label: 'Courses', icon: 'fa-book' },
-    { page: 'SectionManagementA', label: 'Sections', icon: 'fa-list' },
-    { page: 'InstructorManagementA', label: 'Instructors', icon: 'fa-chalkboard-user' },
-    { page: 'StudentManagementA', label: 'Students', icon: 'fa-user-graduate' },
-    { page: 'SemesterManagementA', label: 'Semesters', icon: 'fa-calendar-days' },
-    { page: 'RegistrationWindowManagementA', label: 'Registration', icon: 'fa-clipboard-list' },
-    { page: 'UniversityManagementA', label: 'Universities', icon: 'fa-building' },
-    { page: 'GpaPolicyManagementA', label: 'GPA Policies', icon: 'fa-scale-balanced' },
-    { page: 'AuditLogViewerA', label: 'Audit Log', icon: 'fa-clock-rotate-left' },
-    { page: 'AnnouncementsPageA', label: 'Announcements', icon: 'fa-bullhorn' },
+    { page: 'HomePageA', icon: 'fa-house' },
+    { page: 'UserManagementA', icon: 'fa-user-group' },
+    { page: 'FacultyManagementA', icon: 'fa-building-columns' },
+    { page: 'DepartmentManagementA', icon: 'fa-sitemap' },
+    { page: 'CourseManagementA', icon: 'fa-book' },
+    { page: 'SectionManagementA', icon: 'fa-list' },
+    { page: 'InstructorManagementA', icon: 'fa-chalkboard-user' },
+    { page: 'StudentManagementA', icon: 'fa-user-graduate' },
+    { page: 'SemesterManagementA', icon: 'fa-calendar-days' },
+    { page: 'RegistrationWindowManagementA', icon: 'fa-clipboard-list' },
+    { page: 'UniversityManagementA', icon: 'fa-building' },
+    { page: 'GpaPolicyManagementA', icon: 'fa-scale-balanced' },
+    { page: 'AuditLogViewerA', icon: 'fa-clock-rotate-left' },
+    { page: 'AnnouncementsPageA', icon: 'fa-bullhorn' },
 ];
 
 export default function TopbarA({ setActivePage }) {
+    const { t, fmt } = useLanguage();
     const [isProfileOpen, setIsProfileOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [isSearchFocused, setIsSearchFocused] = useState(false);
@@ -76,35 +80,35 @@ export default function TopbarA({ setActivePage }) {
     }, []);
 
     const searchResults = useMemo(() => {
-        const q = searchQuery.trim().toLowerCase();
+        const q = fmt.lower(searchQuery.trim());
         if (!q) return null;
 
         const matchedPages = ADMIN_PAGES
-            .filter((p) => p.label.toLowerCase().includes(q))
+            .filter((p) => fmt.includes(t(`nav.${p.page}`), q))
             .slice(0, 4);
 
         const matchedStudents = students
-            .filter((s) => `${s.firstName} ${s.lastName}`.toLowerCase().includes(q) || (s.studentNumber || '').includes(q))
+            .filter((s) => fmt.includes(`${s.firstName} ${s.lastName}`, q) || (s.studentNumber || '').includes(q))
             .slice(0, 4);
 
         const matchedInstructors = instructors
-            .filter((i) => `${i.firstName} ${i.lastName}`.toLowerCase().includes(q) || (i.departmentName || '').toLowerCase().includes(q))
+            .filter((i) => fmt.includes(`${i.firstName} ${i.lastName}`, q) || fmt.includes(i.departmentName || '', q))
             .slice(0, 4);
 
         const matchedUsers = users
-            .filter((u) => (u.username || '').toLowerCase().includes(q) || (u.universityEmail || '').toLowerCase().includes(q))
+            .filter((u) => fmt.includes(u.username || '', q) || fmt.includes(u.universityEmail || '', q))
             .slice(0, 4);
 
         const matchedCourses = courses
-            .filter((c) => (c.courseCode || '').toLowerCase().includes(q) || (c.courseName || '').toLowerCase().includes(q))
+            .filter((c) => fmt.includes(c.courseCode || '', q) || fmt.includes(c.courseName || '', q))
             .slice(0, 4);
 
         const matchedSections = sections
-            .filter((s) => (s.courseName || '').toLowerCase().includes(q) || (s.sectionCode || '').toLowerCase().includes(q))
+            .filter((s) => fmt.includes(s.courseName || '', q) || fmt.includes(s.sectionCode || '', q))
             .slice(0, 4);
 
         const matchedDepartments = departments
-            .filter((d) => (d.departmentName || '').toLowerCase().includes(q))
+            .filter((d) => fmt.includes(d.departmentName || '', q))
             .slice(0, 4);
 
         return {
@@ -116,7 +120,7 @@ export default function TopbarA({ setActivePage }) {
             matchedSections,
             matchedDepartments,
         };
-    }, [searchQuery, students, instructors, users, courses, sections, departments]);
+    }, [searchQuery, students, instructors, users, courses, sections, departments, t, fmt]);
 
     const hasResults = searchResults && Object.values(searchResults).some((group) => group.length > 0);
 
@@ -146,7 +150,7 @@ export default function TopbarA({ setActivePage }) {
                         setActivePage('HomePageA');
                     }}
                 >
-                    <img src="/assets/tau-logo.png" alt="TAU Logo" className="logo" />
+                    <img src="/assets/tau-logo.png" alt={t('topbar.logoAlt')} className="logo" />
                 </a>
             </div>
 
@@ -156,7 +160,7 @@ export default function TopbarA({ setActivePage }) {
                     <input
                         type="text"
                         className="tb-search-input"
-                        placeholder="Search students, instructors, courses..."
+                        placeholder={t('topbar.searchPlaceholder')}
                         value={searchQuery}
                         onFocus={() => setIsSearchFocused(true)}
                         onChange={(e) => setSearchQuery(e.target.value)}
@@ -166,7 +170,7 @@ export default function TopbarA({ setActivePage }) {
                             type="button"
                             className="tb-search-clear"
                             onClick={() => setSearchQuery('')}
-                            aria-label="Clear search"
+                            aria-label={t('topbar.clearSearch')}
                         >
                             <i className="fa-solid fa-xmark"></i>
                         </button>
@@ -175,12 +179,12 @@ export default function TopbarA({ setActivePage }) {
                     {isSearchFocused && searchQuery && (
                         <div className="tb-search-dropdown">
                             {!hasResults && (
-                                <div className="tb-search-empty">No matches for "{searchQuery}".</div>
+                                <div className="tb-search-empty">{t('topbar.noMatches', { q: searchQuery })}</div>
                             )}
 
                             {searchResults.matchedStudents.length > 0 && (
                                 <>
-                                    <div className="tb-search-group-label">Students</div>
+                                    <div className="tb-search-group-label">{t('nav.StudentManagementA')}</div>
                                     {searchResults.matchedStudents.map((s) => (
                                         <a
                                             key={s.id}
@@ -200,7 +204,7 @@ export default function TopbarA({ setActivePage }) {
 
                             {searchResults.matchedInstructors.length > 0 && (
                                 <>
-                                    <div className="tb-search-group-label">Instructors</div>
+                                    <div className="tb-search-group-label">{t('nav.InstructorManagementA')}</div>
                                     {searchResults.matchedInstructors.map((i) => (
                                         <a
                                             key={i.instructorId}
@@ -220,7 +224,7 @@ export default function TopbarA({ setActivePage }) {
 
                             {searchResults.matchedUsers.length > 0 && (
                                 <>
-                                    <div className="tb-search-group-label">Users</div>
+                                    <div className="tb-search-group-label">{t('nav.UserManagementA')}</div>
                                     {searchResults.matchedUsers.map((u) => (
                                         <a
                                             key={u.id}
@@ -231,7 +235,7 @@ export default function TopbarA({ setActivePage }) {
                                             <i className="fa-solid fa-user tb-search-result-icon"></i>
                                             <span>
                                                 <strong>{u.username}</strong>
-                                                <span className="tb-search-result-sub"> {u.roleName}</span>
+                                                <span className="tb-search-result-sub"> {enumLabel(t, 'role', u.roleName)}</span>
                                             </span>
                                         </a>
                                     ))}
@@ -240,7 +244,7 @@ export default function TopbarA({ setActivePage }) {
 
                             {searchResults.matchedCourses.length > 0 && (
                                 <>
-                                    <div className="tb-search-group-label">Courses</div>
+                                    <div className="tb-search-group-label">{t('nav.CourseManagementA')}</div>
                                     {searchResults.matchedCourses.map((c) => (
                                         <a
                                             key={c.id}
@@ -260,7 +264,7 @@ export default function TopbarA({ setActivePage }) {
 
                             {searchResults.matchedSections.length > 0 && (
                                 <>
-                                    <div className="tb-search-group-label">Sections</div>
+                                    <div className="tb-search-group-label">{t('nav.SectionManagementA')}</div>
                                     {searchResults.matchedSections.map((s) => (
                                         <a
                                             key={s.id}
@@ -280,7 +284,7 @@ export default function TopbarA({ setActivePage }) {
 
                             {searchResults.matchedDepartments.length > 0 && (
                                 <>
-                                    <div className="tb-search-group-label">Departments</div>
+                                    <div className="tb-search-group-label">{t('nav.DepartmentManagementA')}</div>
                                     {searchResults.matchedDepartments.map((d) => (
                                         <a
                                             key={d.departmentId}
@@ -297,7 +301,7 @@ export default function TopbarA({ setActivePage }) {
 
                             {searchResults.matchedPages.length > 0 && (
                                 <>
-                                    <div className="tb-search-group-label">Pages</div>
+                                    <div className="tb-search-group-label">{t('topbar.pages')}</div>
                                     {searchResults.matchedPages.map((p) => (
                                         <a
                                             key={p.page}
@@ -306,7 +310,7 @@ export default function TopbarA({ setActivePage }) {
                                             onClick={(e) => { e.preventDefault(); goToPage(p.page); }}
                                         >
                                             <i className={`fa-solid ${p.icon} tb-search-result-icon`}></i>
-                                            <span>{p.label}</span>
+                                            <span>{t(`nav.${p.page}`)}</span>
                                         </a>
                                     ))}
                                 </>
@@ -317,8 +321,9 @@ export default function TopbarA({ setActivePage }) {
             </div>
 
             <div className="topbar-right">
-                <span className="user-name">ADMIN</span>
-                <div className="profile-circle">AD</div>
+                <LanguageSwitcher />
+                <span className="user-name">{t('topbar.userName')}</span>
+                <div className="profile-circle">{t('topbar.userInitials')}</div>
 
                 <div className="dropdown">
                     <button
@@ -340,7 +345,7 @@ export default function TopbarA({ setActivePage }) {
                                     setActivePage('ChangePasswordPageA');
                                 }}
                             >
-                                Profile
+                                {t('topbar.profile')}
                             </a>
                             <div className="dropdown-divider" />
                             <a
@@ -352,7 +357,7 @@ export default function TopbarA({ setActivePage }) {
                                     logoutUser();
                                 }}
                             >
-                                Log Out
+                                {t('topbar.logout')}
                             </a>
                         </div>
                     )}

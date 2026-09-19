@@ -1,10 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../utils/api';
+import { useLanguage } from '../i18n/LanguageContext';
+import { enumLabel } from '../i18n/enumLabel';
+import { useApiError } from '../i18n/apiError';
 
 const ADMIN_ROLE_ID = 5;
 
 export default function UserManagementA() {
+    const { t, fmt } = useLanguage();
+    const errorText = useApiError();
     const [searchParams] = useSearchParams();
     const highlightedUserId = searchParams.get('userId');
     const highlightedRowRef = useRef(null);
@@ -37,8 +42,8 @@ export default function UserManagementA() {
                 apiFetch('/api/users', { method: 'GET' }),
                 apiFetch('/api/users/locked', { method: 'GET' }),
             ]);
-            if (!usersRes.ok) throw new Error(`Status: ${usersRes.status}`);
-            if (!lockedRes.ok) throw new Error(`Status: ${lockedRes.status}`);
+            if (!usersRes.ok) throw new Error(await errorText(usersRes));
+            if (!lockedRes.ok) throw new Error(await errorText(lockedRes));
             const usersData = await usersRes.json();
             const lockedData = await lockedRes.json();
             setUsers(usersData);
@@ -89,7 +94,7 @@ export default function UserManagementA() {
                     address: newAddress.trim() || null,
                 }),
             });
-            if (!personRes.ok) throw new Error(`Could not create person (Status: ${personRes.status})`);
+            if (!personRes.ok) throw new Error(t('users.createPersonFailed', { reason: await errorText(personRes) }));
             const personData = await personRes.json();
             const personId = personData.personId;
 
@@ -103,11 +108,11 @@ export default function UserManagementA() {
                     universityEmail: newUniversityEmail.trim(),
                 }),
             });
-            if (!userRes.ok) throw new Error(`Person was created, but user creation failed (Status: ${userRes.status})`);
+            if (!userRes.ok) throw new Error(t('users.createUserFailed', { reason: await errorText(userRes) }));
             const userData = await userRes.json();
 
             alert(
-                `Admin user created.\nUsername: ${userData.username}\nTemporary password: ${userData.temporaryPassword}\n\nShare these with the user — they should change the password on first login.`
+                t('users.adminCreated', { username: String(userData.username), password: String(userData.temporaryPassword) })
             );
 
             resetAddForm();
@@ -127,57 +132,57 @@ export default function UserManagementA() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ isActive: !user.isActive }),
             });
-            if (!res.ok) throw new Error(`Status: ${res.status}`);
+            if (!res.ok) throw new Error(await errorText(res));
             setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, isActive: !u.isActive } : u)));
         } catch (err) {
-            alert(`Could not update user: ${err.message}`);
+            alert(t('users.updateFailed', { reason: err.message }));
         }
     };
 
     const handleUnlock = async (id) => {
         try {
             const res = await apiFetch(`/api/users/${id}/unlock`, { method: 'PUT' });
-            if (!res.ok) throw new Error(`Status: ${res.status}`);
+            if (!res.ok) throw new Error(await errorText(res));
             setLockedIds((prev) => {
                 const next = new Set(prev);
                 next.delete(id);
                 return next;
             });
         } catch (err) {
-            alert(`Could not unlock user: ${err.message}`);
+            alert(t('users.unlockFailed', { reason: err.message }));
         }
     };
 
     const handleResetPassword = async (id) => {
-        if (!window.confirm("Reset this user's password?")) return;
+        if (!window.confirm(t('users.confirmReset'))) return;
         try {
             const res = await apiFetch(`/api/users/${id}/reset-password`, { method: 'PUT' });
-            if (!res.ok) throw new Error(`Status: ${res.status}`);
+            if (!res.ok) throw new Error(await errorText(res));
             const data = await res.json();
-            alert(`Password reset for ${data.username}. Temporary password: ${data.temporaryPassword}`);
+            alert(t('users.passwordReset', { username: String(data.username), password: String(data.temporaryPassword) }));
             setLockedIds((prev) => {
                 const next = new Set(prev);
                 next.delete(id);
                 return next;
             });
         } catch (err) {
-            alert(`Could not reset password: ${err.message}`);
+            alert(t('users.resetFailed', { reason: err.message }));
         }
     };
 
     const handleDelete = async (id) => {
-        if (!window.confirm('Delete this user account?')) return;
+        if (!window.confirm(t('users.confirmDelete'))) return;
         try {
             const res = await apiFetch(`/api/users/${id}`, { method: 'DELETE' });
-            if (!res.ok) throw new Error(`Status: ${res.status}`);
+            if (!res.ok) throw new Error(await errorText(res));
             setUsers((prev) => prev.filter((u) => u.id !== id));
         } catch (err) {
-            alert(`Could not delete user: ${err.message}`);
+            alert(t('users.deleteFailed', { reason: err.message }));
         }
     };
 
     const filteredUsers = users.filter((u) => {
-        const matchesSearch = u.username.toLowerCase().includes(searchQuery.toLowerCase());
+        const matchesSearch = fmt.includes(u.username, searchQuery);
         const matchesRole = roleFilter === 'ALL' || u.roleName === roleFilter;
         return matchesSearch && matchesRole;
     });
@@ -188,8 +193,8 @@ export default function UserManagementA() {
         }
     }, [highlightedUserId, users]);
 
-    if (loading) return <div style={{ padding: '24px' }}>Loading...</div>;
-    if (error) return <div style={{ padding: '24px', color: 'red' }}>Couldn't load users: {error}</div>;
+    if (loading) return <div style={{ padding: '24px' }}>{t('common.loading')}</div>;
+    if (error) return <div style={{ padding: '24px', color: 'red' }}>{t('users.loadFailed', { error })}</div>;
 
     return (
         <div style={{ padding: '24px', flex: 1 }}>
@@ -203,13 +208,13 @@ export default function UserManagementA() {
       `}</style>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                <h2 style={{ margin: 0, fontSize: '1.3rem', color: '#212529' }}>User Management</h2>
+                <h2 style={{ margin: 0, fontSize: '1.3rem', color: '#212529' }}>{t('users.title')}</h2>
                 <button className="db-btn" style={{ background: '#645067', color: '#fff' }} onClick={() => setShowAdd(!showAdd)}>
-                    {showAdd ? 'Cancel' : '+ Add Admin'}
+                    {showAdd ? t('common.cancel') : t('users.addAdmin')}
                 </button>
             </div>
             <p style={{ margin: '0 0 16px', fontSize: '0.85rem', color: '#6c757d' }}>
-                All user accounts across the portal.
+                {t('users.subtitle')}
             </p>
 
             {showAdd && (
@@ -227,35 +232,35 @@ export default function UserManagementA() {
                     }}
                 >
                     <p style={{ width: '100%', margin: '0 0 4px', fontSize: '0.8rem', color: '#6c757d' }}>
-                        Creates a new Admin account. Students and Instructors are created from their own pages.
+                        {t('users.addHint')}
                     </p>
 
-                    <input type="text" placeholder="First name" value={newFirstName} onChange={(e) => setNewFirstName(e.target.value)} className="db-input" required minLength={3} maxLength={20} style={{ width: '150px' }} />
-                    <input type="text" placeholder="Last name" value={newLastName} onChange={(e) => setNewLastName(e.target.value)} className="db-input" required minLength={3} maxLength={20} style={{ width: '150px' }} />
-                    <input type="text" placeholder="Father name" value={newFatherName} onChange={(e) => setNewFatherName(e.target.value)} className="db-input" required minLength={3} maxLength={20} style={{ width: '150px' }} />
+                    <input type="text" placeholder={t('common.firstName')} value={newFirstName} onChange={(e) => setNewFirstName(e.target.value)} className="db-input" required minLength={3} maxLength={20} style={{ width: '150px' }} />
+                    <input type="text" placeholder={t('common.lastName')} value={newLastName} onChange={(e) => setNewLastName(e.target.value)} className="db-input" required minLength={3} maxLength={20} style={{ width: '150px' }} />
+                    <input type="text" placeholder={t('users.fatherName')} value={newFatherName} onChange={(e) => setNewFatherName(e.target.value)} className="db-input" required minLength={3} maxLength={20} style={{ width: '150px' }} />
 
                     <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', color: '#495057' }}>
-                        Birth date
+                        {t('users.birthDate')}
                         <input type="date" value={newBirthDate} onChange={(e) => setNewBirthDate(e.target.value)} className="db-input" required />
                     </label>
 
                     <select value={newGender} onChange={(e) => setNewGender(e.target.value)} className="db-input" required>
-                        <option value="" disabled>Select gender</option>
-                        <option value="Male">Male</option>
-                        <option value="Female">Female</option>
+                        <option value="" disabled>{t('users.selectGender')}</option>
+                        <option value="Male">{enumLabel(t, 'gender', 'Male')}</option>
+                        <option value="Female">{enumLabel(t, 'gender', 'Female')}</option>
                     </select>
 
-                    <input type="text" placeholder="Phone (optional)" value={newPhone} onChange={(e) => setNewPhone(e.target.value)} className="db-input" style={{ width: '150px' }} />
-                    <input type="email" placeholder="Personal email (optional)" value={newPersonalEmail} onChange={(e) => setNewPersonalEmail(e.target.value)} className="db-input" style={{ width: '200px' }} />
-                    <input type="text" placeholder="Nationality (optional)" value={newNationality} onChange={(e) => setNewNationality(e.target.value)} className="db-input" style={{ width: '150px' }} />
-                    <input type="text" placeholder="Country (optional)" value={newCountry} onChange={(e) => setNewCountry(e.target.value)} className="db-input" style={{ width: '130px' }} />
-                    <input type="text" placeholder="City (optional)" value={newCity} onChange={(e) => setNewCity(e.target.value)} className="db-input" style={{ width: '130px' }} />
-                    <input type="text" placeholder="Address (optional)" value={newAddress} onChange={(e) => setNewAddress(e.target.value)} className="db-input" style={{ width: '220px' }} />
+                    <input type="text" placeholder={t('users.phoneOptional')} value={newPhone} onChange={(e) => setNewPhone(e.target.value)} className="db-input" style={{ width: '150px' }} />
+                    <input type="email" placeholder={t('users.personalEmailOptional')} value={newPersonalEmail} onChange={(e) => setNewPersonalEmail(e.target.value)} className="db-input" style={{ width: '200px' }} />
+                    <input type="text" placeholder={t('users.nationalityOptional')} value={newNationality} onChange={(e) => setNewNationality(e.target.value)} className="db-input" style={{ width: '150px' }} />
+                    <input type="text" placeholder={t('users.countryOptional')} value={newCountry} onChange={(e) => setNewCountry(e.target.value)} className="db-input" style={{ width: '130px' }} />
+                    <input type="text" placeholder={t('users.cityOptional')} value={newCity} onChange={(e) => setNewCity(e.target.value)} className="db-input" style={{ width: '130px' }} />
+                    <input type="text" placeholder={t('users.addressOptional')} value={newAddress} onChange={(e) => setNewAddress(e.target.value)} className="db-input" style={{ width: '220px' }} />
 
-                    <input type="email" placeholder="University email" value={newUniversityEmail} onChange={(e) => setNewUniversityEmail(e.target.value)} className="db-input" required style={{ width: '220px' }} />
+                    <input type="email" placeholder={t('users.universityEmail')} value={newUniversityEmail} onChange={(e) => setNewUniversityEmail(e.target.value)} className="db-input" required style={{ width: '220px' }} />
 
                     <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }} disabled={saving}>
-                        {saving ? 'Creating...' : 'Create Admin'}
+                        {saving ? t('common.creating') : t('users.createAdmin')}
                     </button>
                 </form>
             )}
@@ -263,18 +268,18 @@ export default function UserManagementA() {
             <div style={{ display: 'flex', gap: '12px', marginBottom: '16px' }}>
                 <input
                     type="text"
-                    placeholder="Search by username..."
+                    placeholder={t('users.searchPlaceholder')}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="db-input"
                     style={{ width: '280px' }}
                 />
                 <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className="db-input">
-                    <option value="ALL">All Roles</option>
-                    <option value="Student">Student</option>
-                    <option value="Instructor">Instructor</option>
-                    <option value="DepartmentHead">DepartmentHead</option>
-                    <option value="Admin">Admin</option>
+                    <option value="ALL">{t('users.allRoles')}</option>
+                    <option value="Student">{enumLabel(t, 'role', 'Student')}</option>
+                    <option value="Instructor">{enumLabel(t, 'role', 'Instructor')}</option>
+                    <option value="DepartmentHead">{enumLabel(t, 'role', 'DepartmentHead')}</option>
+                    <option value="Admin">{enumLabel(t, 'role', 'Admin')}</option>
                 </select>
             </div>
 
@@ -282,10 +287,10 @@ export default function UserManagementA() {
                 <table className="db-table">
                     <thead>
                         <tr>
-                            <th>Username</th>
-                            <th>Role</th>
-                            <th>Email</th>
-                            <th>Status</th>
+                            <th>{t('users.username')}</th>
+                            <th>{t('users.role')}</th>
+                            <th>{t('common.email')}</th>
+                            <th>{t('common.status')}</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -300,39 +305,39 @@ export default function UserManagementA() {
                                     className={isHighlighted ? 'db-row-highlighted' : ''}
                                 >
                                     <td>{u.username}</td>
-                                    <td>{u.roleName}</td>
+                                    <td>{enumLabel(t, 'role', u.roleName)}</td>
                                     <td>{u.universityEmail}</td>
                                     <td>
                                         {isLocked ? (
-                                            <span style={{ color: '#d9534f', fontWeight: 600 }}>Locked</span>
+                                            <span style={{ color: '#d9534f', fontWeight: 600 }}>{t('common.locked')}</span>
                                         ) : (
                                             <span style={{ color: u.isActive ? '#2b8a3e' : '#d9534f', fontWeight: 600 }}>
-                                                {u.isActive ? 'Active' : 'Inactive'}
+                                                {u.isActive ? t('common.active') : t('common.inactive')}
                                             </span>
                                         )}
                                     </td>
                                     <td style={{ display: 'flex', gap: '6px' }}>
                                         {isLocked ? (
                                             <button className="db-btn" style={{ background: '#e0a800', color: '#fff' }} onClick={() => handleUnlock(u.id)}>
-                                                Unlock
+                                                {t('users.unlock')}
                                             </button>
                                         ) : (
                                             <button className="db-btn" style={{ background: '#645067', color: '#fff' }} onClick={() => handleToggleActive(u)}>
-                                                {u.isActive ? 'Deactivate' : 'Activate'}
+                                                {u.isActive ? t('users.deactivate') : t('users.activate')}
                                             </button>
                                         )}
                                         <button className="db-btn" style={{ background: '#0275d8', color: '#fff' }} onClick={() => handleResetPassword(u.id)}>
-                                            Reset Password
+                                            {t('users.resetPassword')}
                                         </button>
                                         <button className="db-btn" style={{ background: '#d9534f', color: '#fff' }} onClick={() => handleDelete(u.id)}>
-                                            Delete
+                                            {t('common.delete')}
                                         </button>
                                     </td>
                                 </tr>
                             );
                         })}
                         {filteredUsers.length === 0 && (
-                            <tr><td colSpan="5" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>No users matched your query.</td></tr>
+                            <tr><td colSpan="5" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>{t('users.noMatch')}</td></tr>
                         )}
                     </tbody>
                 </table>

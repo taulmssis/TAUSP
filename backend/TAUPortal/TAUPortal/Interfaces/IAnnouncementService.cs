@@ -37,5 +37,21 @@ namespace TAUPortal.Interfaces
             int announcementId,
             int studentId,
             CancellationToken cancellationToken = default);
+
+        // Staff (Instructor / DepartmentHead) equivalents of the two student methods
+        // above, keyed by PersonID (what CallerContext carries) instead of StudentID.
+        Task<ServiceResult<List<AnnouncementDetailsDto>>> GetAnnouncementsForStaffAsync(
+            int personId,
+            CancellationToken cancellationToken = default);
+
+        Task<ServiceResult<AnnouncementDetailsDto>> MarkAnnouncementReadForStaffAsync(
+            int announcementId,
+            int personId,
+            CancellationToken cancellationToken = default);
+
+        // Returns how many announcements were newly marked read by this call.
+        Task<ServiceResult<int>> MarkAllAnnouncementsReadForStaffAsync(
+            int personId,
+            CancellationToken cancellationToken = default);
     }
 }

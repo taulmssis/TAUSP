@@ -39,6 +39,7 @@ namespace TAUPortal.Data
         public DbSet<CourseMaterial> CourseMaterials { get; set; }
         public DbSet<Announcement> Announcements { get; set; }
         public DbSet<AnnouncementRead> AnnouncementReads { get; set; }
+        public DbSet<StaffAnnouncementRead> StaffAnnouncementReads { get; set; }
         public DbSet<SectionGrade> SectionGrades { get; set; }
         public DbSet<GPARecord> GPARecords { get; set; }
         public DbSet<RefreshToken> RefreshTokens { get; set; }
@@ -319,6 +320,18 @@ namespace TAUPortal.Data
                 .HasForeignKey(r => r.StudentID)
                 .OnDelete(DeleteBehavior.Cascade);
 
+            modelBuilder.Entity<StaffAnnouncementRead>()
+                .HasOne(r => r.Announcement)
+                .WithMany()
+                .HasForeignKey(r => r.AnnouncementID)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<StaffAnnouncementRead>()
+                .HasOne(r => r.Person)
+                .WithMany()
+                .HasForeignKey(r => r.PersonID)
+                .OnDelete(DeleteBehavior.Cascade);
+
             modelBuilder.Entity<GPARecord>()
                 .HasOne(g => g.Student)
                 .WithMany(s => s.GPARecords)
@@ -482,6 +495,13 @@ namespace TAUPortal.Data
             modelBuilder.Entity<AnnouncementRead>()
                 .HasIndex(r => new { r.AnnouncementID, r.StudentID })
                 .IsUnique();
+
+            modelBuilder.Entity<StaffAnnouncementRead>()
+                .HasIndex(r => new { r.AnnouncementID, r.PersonID })
+                .IsUnique();
+
+            modelBuilder.Entity<StaffAnnouncementRead>()
+                .HasIndex(r => r.PersonID);
 
             modelBuilder.Entity<AuditLog>(b =>
             {

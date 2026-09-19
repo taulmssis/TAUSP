@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { apiFetch } from '../utils/api';
+import { useLanguage } from '../i18n/LanguageContext';
+import { useApiError } from '../i18n/apiError';
 
 const EVENT_TYPES = [
   'LoginSucceeded', 'LoginFailed', 'Logout', 'LogoutFailed',
@@ -28,6 +30,18 @@ const EVENT_TYPES = [
 const PAGE_SIZE = 25;
 
 export default function AuditLogViewerA() {
+  const { t, fmt } = useLanguage();
+  const errorText = useApiError();
+
+  // Event names are wire values (query parameter / server field); only the displayed label is localized.
+  // Unknown names fall back to the raw enum name.
+  const eventLabel = (name) => {
+    if (name == null || name === '') return '';
+    const key = `audit.event.${name}`;
+    const label = t(key);
+    return label === key ? name : label;
+  };
+
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -53,7 +67,7 @@ export default function AuditLogViewerA() {
       params.set('pageSize', PAGE_SIZE);
 
       const res = await apiFetch(`/api/audit?${params.toString()}`, { method: 'GET' });
-      if (!res.ok) throw new Error(`Status: ${res.status}`);
+      if (!res.ok) throw new Error(await errorText(res));
       setLogs(await res.json());
       setPage(targetPage);
     } catch (err) {
@@ -79,7 +93,7 @@ export default function AuditLogViewerA() {
     loadLogs(1);
   };
 
-  if (error) return <div style={{ padding: '24px', color: 'red' }}>Couldn't load audit log: {error}</div>;
+  if (error) return <div style={{ padding: '24px', color: 'red' }}>{t('audit.loadFailed', { error })}</div>;
 
   return (
     <div style={{ padding: '24px', flex: 1 }}>
@@ -91,45 +105,45 @@ export default function AuditLogViewerA() {
         .db-btn { padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 0.82rem; }
       `}</style>
 
-      <h2 style={{ margin: '0 0 4px', fontSize: '1.3rem', color: '#212529' }}>Audit Log</h2>
+      <h2 style={{ margin: '0 0 4px', fontSize: '1.3rem', color: '#212529' }}>{t('audit.title')}</h2>
       <p style={{ margin: '0 0 16px', fontSize: '0.85rem', color: '#6c757d' }}>
-        System-wide record of security and data-changing events.
+        {t('audit.subtitle')}
       </p>
 
       <form onSubmit={handleFilter} style={{ display: 'flex', gap: '10px', marginBottom: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
         <select value={eventType} onChange={(e) => setEventType(e.target.value)} className="db-input" style={{ width: '200px' }}>
-          <option value="">All event types</option>
-          {EVENT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+          <option value="">{t('audit.allEventTypes')}</option>
+          {EVENT_TYPES.map((type) => <option key={type} value={type}>{eventLabel(type)}</option>)}
         </select>
-        <input type="number" placeholder="User ID" value={userId} onChange={(e) => setUserId(e.target.value)} className="db-input" style={{ width: '100px' }} />
-        <input type="text" placeholder="IP address" value={ipAddress} onChange={(e) => setIpAddress(e.target.value)} className="db-input" style={{ width: '140px' }} />
-        <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="db-input" title="From" />
-        <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="db-input" title="To" />
-        <button type="submit" className="db-btn" style={{ background: '#645067', color: '#fff' }}>Filter</button>
-        <button type="button" className="db-btn" style={{ background: '#6c757d', color: '#fff' }} onClick={handleClear}>Clear</button>
+        <input type="number" placeholder={t('audit.userIdPlaceholder')} value={userId} onChange={(e) => setUserId(e.target.value)} className="db-input" style={{ width: '100px' }} />
+        <input type="text" placeholder={t('audit.ipPlaceholder')} value={ipAddress} onChange={(e) => setIpAddress(e.target.value)} className="db-input" style={{ width: '140px' }} />
+        <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="db-input" title={t('audit.from')} />
+        <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="db-input" title={t('audit.to')} />
+        <button type="submit" className="db-btn" style={{ background: '#645067', color: '#fff' }}>{t('audit.filter')}</button>
+        <button type="button" className="db-btn" style={{ background: '#6c757d', color: '#fff' }} onClick={handleClear}>{t('common.clear')}</button>
       </form>
 
       <div style={{ background: '#fff', border: '1px solid #dee2e6', borderRadius: '6px', overflow: 'hidden' }}>
         <table className="db-table">
           <thead>
             <tr>
-              <th>Time</th>
-              <th>Event</th>
-              <th>User</th>
-              <th>IP Address</th>
-              <th>Details</th>
+              <th>{t('audit.col.time')}</th>
+              <th>{t('audit.col.event')}</th>
+              <th>{t('audit.col.user')}</th>
+              <th>{t('audit.col.ip')}</th>
+              <th>{t('audit.col.details')}</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan="5" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>Loading...</td></tr>
+              <tr><td colSpan="5" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>{t('common.loading')}</td></tr>
             ) : logs.length === 0 ? (
-              <tr><td colSpan="5" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>No matching audit events.</td></tr>
+              <tr><td colSpan="5" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>{t('audit.empty')}</td></tr>
             ) : (
               logs.map((l) => (
                 <tr key={l.id}>
-                  <td style={{ whiteSpace: 'nowrap' }}>{new Date(l.createdAt).toLocaleString()}</td>
-                  <td>{l.eventType}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{fmt.dateTime(l.createdAt)}</td>
+                  <td>{eventLabel(l.eventType)}</td>
                   <td>{l.username || (l.userID != null ? `#${l.userID}` : '—')}</td>
                   <td>{l.ipAddress || '—'}</td>
                   <td>{l.details || '—'}</td>
@@ -142,11 +156,11 @@ export default function AuditLogViewerA() {
 
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '12px' }}>
         <button className="db-btn" style={{ background: '#6c757d', color: '#fff' }} disabled={page <= 1 || loading} onClick={() => loadLogs(page - 1)}>
-          ← Previous
+          {t('audit.previous')}
         </button>
-        <span style={{ fontSize: '0.85rem', color: '#495057', alignSelf: 'center' }}>Page {page}</span>
+        <span style={{ fontSize: '0.85rem', color: '#495057', alignSelf: 'center' }}>{t('common.page', { n: page })}</span>
         <button className="db-btn" style={{ background: '#6c757d', color: '#fff' }} disabled={logs.length < PAGE_SIZE || loading} onClick={() => loadLogs(page + 1)}>
-          Next →
+          {t('audit.next')}
         </button>
       </div>
     </div>

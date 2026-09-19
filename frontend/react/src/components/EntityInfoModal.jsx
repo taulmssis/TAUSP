@@ -1,4 +1,6 @@
 import React, { useMemo } from 'react';
+import { useLanguage } from '../i18n/LanguageContext';
+import { enumLabel } from '../i18n/enumLabel';
 import './EntityInfoModal.css';
 
 function getInitials(first, last) {
@@ -20,8 +22,9 @@ function academicYearOf(admissionDateStr) {
     return bucket >= 4 ? 4 : bucket;
 }
 
-function formatMeeting(m) {
-    const day = (m.dayOfWeek || '').slice(0, 3);
+function formatMeeting(m, t) {
+    const shortDay = enumLabel(t, 'dayShort', m.dayOfWeek);
+    const day = shortDay === (m.dayOfWeek || '') ? shortDay.slice(0, 3) : shortDay;
     const start = (m.startTime || '').slice(0, 5);
     const end = (m.endTime || '').slice(0, 5);
     return `${day} ${start}-${end}`;
@@ -37,7 +40,8 @@ function Field({ label, value }) {
 }
 
 function SectionsTable({ rows, columns }) {
-    if (rows.length === 0) return <p className="eim-empty">None on record.</p>;
+    const { t } = useLanguage();
+    if (rows.length === 0) return <p className="eim-empty">{t('entity.noneOnRecord')}</p>;
     return (
         <div className="eim-table-scroll">
             <table className="eim-table">
@@ -51,6 +55,7 @@ function SectionsTable({ rows, columns }) {
 }
 
 export default function EntityInfoModal({ entity, onClose, students, instructors, users, courses, sections, departments }) {
+    const { t, fmt } = useLanguage();
     const record = useMemo(() => {
         if (!entity) return null;
         if (entity.type === 'student') return students.find((s) => s.id === entity.id);
@@ -79,30 +84,30 @@ export default function EntityInfoModal({ entity, onClose, students, instructors
         body = (
             <>
                 <div className="eim-grid">
-                    <Field label="Father Name" value={s.fatherName} />
-                    <Field label="Gender" value={s.gender} />
-                    <Field label="Birth Date" value={s.birthDate} />
-                    <Field label="Admission Date" value={s.admissionDate} />
-                    <Field label="Academic Year" value={yr ? `Year ${yr}` : null} />
-                    <Field label="Current CGPA" value={s.currentCGPA != null ? Number(s.currentCGPA).toFixed(2) : null} />
-                    <Field label="Current Semester" value={s.currentSemester} />
-                    <Field label="University Email" value={s.universityEmail} />
-                    <Field label="Personal Email" value={s.personalEmail} />
-                    <Field label="Phone" value={s.phone} />
-                    <Field label="Nationality" value={s.nationality} />
-                    <Field label="Country / City" value={[s.country, s.city].filter(Boolean).join(' / ')} />
-                    <Field label="Address" value={s.address} />
+                    <Field label={t('entity.fatherName')} value={s.fatherName} />
+                    <Field label={t('entity.gender')} value={enumLabel(t, 'gender', s.gender)} />
+                    <Field label={t('entity.birthDate')} value={s.birthDate} />
+                    <Field label={t('entity.admissionDate')} value={s.admissionDate} />
+                    <Field label={t('entity.academicYear')} value={yr ? t(`entity.year${yr}`) : null} />
+                    <Field label={t('entity.currentCgpa')} value={s.currentCGPA != null ? fmt.fixed(s.currentCGPA) : null} />
+                    <Field label={t('entity.currentSemester')} value={s.currentSemester} />
+                    <Field label={t('entity.universityEmail')} value={s.universityEmail} />
+                    <Field label={t('entity.personalEmail')} value={s.personalEmail} />
+                    <Field label={t('common.phone')} value={s.phone} />
+                    <Field label={t('entity.nationality')} value={s.nationality} />
+                    <Field label={t('entity.countryCity')} value={[s.country, s.city].filter(Boolean).join(' / ')} />
+                    <Field label={t('common.address')} value={s.address} />
                 </div>
-                <h4 className="eim-subhead">Enrolled Sections</h4>
+                <h4 className="eim-subhead">{t('entity.enrolledSections')}</h4>
                 <SectionsTable
-                    columns={['Course', 'Section', 'Semester', 'Instructor(s)', 'Schedule']}
+                    columns={[t('entity.col.course'), t('entity.col.section'), t('entity.col.semester'), t('entity.col.instructors'), t('entity.col.schedule')]}
                     rows={enrolled.map((sec) => (
                         <tr key={sec.id}>
                             <td>{sec.courseName}</td>
                             <td>{sec.sectionCode}</td>
                             <td>{sec.semesterName}</td>
                             <td>{sec.staff.filter((st) => st.role === 'Instructor').map((st) => `${st.firstName} ${st.lastName}`).join(', ') || '—'}</td>
-                            <td>{sec.meetings.map(formatMeeting).join(', ') || '—'}</td>
+                            <td>{sec.meetings.map((m) => formatMeeting(m, t)).join(', ') || '—'}</td>
                         </tr>
                     ))}
                 />
@@ -112,27 +117,27 @@ export default function EntityInfoModal({ entity, onClose, students, instructors
         const i = record;
         const taught = sections.filter((sec) => sec.staff.some((st) => st.personID === i.personID && st.role === 'Instructor'));
         title = `${i.firstName} ${i.lastName}`;
-        subtitle = `Instructor · ${i.departmentName}`;
+        subtitle = `${enumLabel(t, 'role', 'Instructor')} · ${i.departmentName}`;
         initials = getInitials(i.firstName, i.lastName);
         body = (
             <>
                 <div className="eim-grid">
-                    <Field label="Father Name" value={i.fatherName} />
-                    <Field label="Birth Date" value={i.birthDate} />
-                    <Field label="University Email" value={i.universityEmail} />
-                    <Field label="Phone" value={i.phone} />
-                    <Field label="Department" value={i.departmentName} />
+                    <Field label={t('entity.fatherName')} value={i.fatherName} />
+                    <Field label={t('entity.birthDate')} value={i.birthDate} />
+                    <Field label={t('entity.universityEmail')} value={i.universityEmail} />
+                    <Field label={t('common.phone')} value={i.phone} />
+                    <Field label={t('entity.department')} value={i.departmentName} />
                 </div>
-                <h4 className="eim-subhead">Sections Teaching</h4>
+                <h4 className="eim-subhead">{t('entity.sectionsTeaching')}</h4>
                 <SectionsTable
-                    columns={['Course', 'Section', 'Semester', 'Enrolled', 'Schedule']}
+                    columns={[t('entity.col.course'), t('entity.col.section'), t('entity.col.semester'), t('entity.col.enrolled'), t('entity.col.schedule')]}
                     rows={taught.map((sec) => (
                         <tr key={sec.id}>
                             <td>{sec.courseName}</td>
                             <td>{sec.sectionCode}</td>
                             <td>{sec.semesterName}</td>
                             <td>{sec.enrolledCount}/{sec.capacity}</td>
-                            <td>{sec.meetings.map(formatMeeting).join(', ') || '—'}</td>
+                            <td>{sec.meetings.map((m) => formatMeeting(m, t)).join(', ') || '—'}</td>
                         </tr>
                     ))}
                 />
@@ -143,17 +148,17 @@ export default function EntityInfoModal({ entity, onClose, students, instructors
         const linkedStudent = students.find((s) => s.personID === u.personID);
         const linkedInstructor = instructors.find((i) => i.personID === u.personID);
         title = u.username;
-        subtitle = u.roleName;
+        subtitle = enumLabel(t, 'role', u.roleName);
         initials = getInitials(u.username, '');
         body = (
             <>
                 <div className="eim-grid">
-                    <Field label="Role" value={u.roleName} />
-                    <Field label="University Email" value={u.universityEmail} />
-                    <Field label="Status" value={u.isActive ? 'Active' : 'Inactive'} />
-                    <Field label="Linked Person" value={linkedStudent ? `${linkedStudent.firstName} ${linkedStudent.lastName} (Student)` : linkedInstructor ? `${linkedInstructor.firstName} ${linkedInstructor.lastName} (Instructor)` : 'No linked student/instructor record'} />
+                    <Field label={t('entity.role')} value={enumLabel(t, 'role', u.roleName)} />
+                    <Field label={t('entity.universityEmail')} value={u.universityEmail} />
+                    <Field label={t('common.status')} value={u.isActive ? t('common.active') : t('common.inactive')} />
+                    <Field label={t('entity.linkedPerson')} value={linkedStudent ? t('entity.personWithRole', { name: `${linkedStudent.firstName} ${linkedStudent.lastName}`, role: enumLabel(t, 'role', 'Student') }) : linkedInstructor ? t('entity.personWithRole', { name: `${linkedInstructor.firstName} ${linkedInstructor.lastName}`, role: enumLabel(t, 'role', 'Instructor') }) : t('entity.noLinkedPerson')} />
                     {(linkedStudent || linkedInstructor) && (
-                        <Field label="Department" value={(linkedStudent || linkedInstructor).departmentName} />
+                        <Field label={t('entity.department')} value={(linkedStudent || linkedInstructor).departmentName} />
                     )}
                 </div>
             </>
@@ -169,36 +174,36 @@ export default function EntityInfoModal({ entity, onClose, students, instructors
         body = (
             <>
                 <div className="eim-grid">
-                    <Field label="Department" value={c.departmentName} />
-                    <Field label="TAU Credits" value={c.tauCredits} />
-                    <Field label="ECTS Credits" value={c.ectsCredits} />
+                    <Field label={t('entity.department')} value={c.departmentName} />
+                    <Field label={t('entity.tauCredits')} value={c.tauCredits} />
+                    <Field label={t('entity.ectsCredits')} value={c.ectsCredits} />
                 </div>
-                <h4 className="eim-subhead">Prerequisites</h4>
+                <h4 className="eim-subhead">{t('entity.prerequisites')}</h4>
                 {prereqs.length === 0 ? (
-                    <p className="eim-empty">No prerequisites.</p>
+                    <p className="eim-empty">{t('entity.noPrerequisites')}</p>
                 ) : (
                     <div className="eim-chip-row">
                         {prereqs.map((p) => <span className="eim-chip" key={p.courseID}>{p.courseCode} · {p.courseName}</span>)}
                     </div>
                 )}
-                <h4 className="eim-subhead">Required For</h4>
+                <h4 className="eim-subhead">{t('entity.requiredFor')}</h4>
                 {requiredFor.length === 0 ? (
-                    <p className="eim-empty">Not a prerequisite for any other course.</p>
+                    <p className="eim-empty">{t('entity.notPrerequisite')}</p>
                 ) : (
                     <div className="eim-chip-row">
                         {requiredFor.map((p) => <span className="eim-chip eim-chip-alt" key={p.courseID}>{p.courseCode} · {p.courseName}</span>)}
                     </div>
                 )}
-                <h4 className="eim-subhead">Sections</h4>
+                <h4 className="eim-subhead">{t('entity.sections')}</h4>
                 <SectionsTable
-                    columns={['Section', 'Semester', 'Instructor(s)', 'Enrolled', 'Schedule']}
+                    columns={[t('entity.col.section'), t('entity.col.semester'), t('entity.col.instructors'), t('entity.col.enrolled'), t('entity.col.schedule')]}
                     rows={courseSections.map((sec) => (
                         <tr key={sec.id}>
                             <td>{sec.sectionCode}</td>
                             <td>{sec.semesterName}</td>
                             <td>{sec.staff.filter((st) => st.role === 'Instructor').map((st) => `${st.firstName} ${st.lastName}`).join(', ') || '—'}</td>
                             <td>{sec.enrolledCount}/{sec.capacity}</td>
-                            <td>{sec.meetings.map(formatMeeting).join(', ') || '—'}</td>
+                            <td>{sec.meetings.map((m) => formatMeeting(m, t)).join(', ') || '—'}</td>
                         </tr>
                     ))}
                 />
@@ -209,7 +214,7 @@ export default function EntityInfoModal({ entity, onClose, students, instructors
     return (
         <div className="eim-overlay" onClick={onClose}>
             <div className="eim-modal" onClick={stop}>
-                <button type="button" className="eim-close" onClick={onClose} aria-label="Close">
+                <button type="button" className="eim-close" onClick={onClose} aria-label={t('common.close')}>
                     <i className="fa-solid fa-xmark" />
                 </button>
                 <div className={`eim-header eim-header-${entity.type}`}>

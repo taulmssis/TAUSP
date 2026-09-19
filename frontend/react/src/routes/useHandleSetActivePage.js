@@ -69,7 +69,10 @@ export function useHandleSetActivePage() {
             case 'NotificationsPageC': navigate('/coordinator/notifications'); break;
             case 'ProfilePageC': navigate('/coordinator/profile'); break;
             case 'SectionManagementC': navigate('/coordinator/section-management'); break;
-            case 'StudentManagementC': navigate('/coordinator/student-management'); break;
+            case 'StudentManagementC':
+                // ?q= prefills the page's own search box (used by the topbar search).
+                navigate(params.q ? `/coordinator/student-management?q=${encodeURIComponent(params.q)}` : '/coordinator/student-management');
+                break;
 
             // Admin Pages
             case 'HomePageA': navigate('/admin/home'); break;

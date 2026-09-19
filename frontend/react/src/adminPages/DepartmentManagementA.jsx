@@ -1,12 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../utils/api';
+import { useLanguage } from '../i18n/LanguageContext';
+import { useApiError } from '../i18n/apiError';
 
 const GRADE_SYSTEMS = ['METUSystem', 'ITUSystem', 'HacettepeSystem'];
 const INSTRUCTOR_ROLE_ID = 6;
 const DEPARTMENT_HEAD_ROLE_ID = 7;
 
 export default function DepartmentManagementA() {
+    const { t } = useLanguage();
+    const errorText = useApiError();
     const [searchParams] = useSearchParams();
     const highlightedDeptId = searchParams.get('departmentId');
     const highlightedRowRef = useRef(null);
@@ -29,6 +33,13 @@ export default function DepartmentManagementA() {
     const [selectedNewHeadId, setSelectedNewHeadId] = useState('');
     const [assigningHead, setAssigningHead] = useState(false);
 
+    // Shown as the raw wire name (as before); the Azerbaijani text is added in the catalog.
+    function gradeSystemLabel(value) {
+        const key = `departments.gradeSystem.${value}`;
+        const label = t(key);
+        return label === key ? String(value) : label;
+    }
+
     async function loadAll() {
         try {
             const [deptRes, instrRes, usersRes, facultiesRes] = await Promise.all([
@@ -37,10 +48,10 @@ export default function DepartmentManagementA() {
                 apiFetch('/api/users', { method: 'GET' }),
                 apiFetch('/api/faculties', { method: 'GET' }),
             ]);
-            if (!deptRes.ok) throw new Error(`Status: ${deptRes.status}`);
-            if (!instrRes.ok) throw new Error(`Status: ${instrRes.status}`);
-            if (!usersRes.ok) throw new Error(`Status: ${usersRes.status}`);
-            if (!facultiesRes.ok) throw new Error(`Status: ${facultiesRes.status}`);
+            if (!deptRes.ok) throw new Error(await errorText(deptRes));
+            if (!instrRes.ok) throw new Error(await errorText(instrRes));
+            if (!usersRes.ok) throw new Error(await errorText(usersRes));
+            if (!facultiesRes.ok) throw new Error(await errorText(facultiesRes));
             setDepartments(await deptRes.json());
             setInstructors(await instrRes.json());
             setUsers(await usersRes.json());
@@ -83,25 +94,25 @@ export default function DepartmentManagementA() {
                     departmentHeadId: null,
                 }),
             });
-            if (!res.ok) throw new Error(`Status: ${res.status}`);
+            if (!res.ok) throw new Error(await errorText(res));
             setNewName('');
             setNewBelongedUni('');
             setNewFacultyId('');
             setShowAdd(false);
             await loadAll();
         } catch (err) {
-            alert(`Could not create department: ${err.message}`);
+            alert(t('departments.createFailed', { reason: err.message }));
         }
     };
 
     const handleDelete = async (id) => {
-        if (!window.confirm('Delete this department?')) return;
+        if (!window.confirm(t('departments.confirmDelete'))) return;
         try {
             const res = await apiFetch(`/api/departments/${id}`, { method: 'DELETE' });
-            if (!res.ok) throw new Error(`Status: ${res.status}`);
+            if (!res.ok) throw new Error(await errorText(res));
             await loadAll();
         } catch (err) {
-            alert(`Could not delete department: ${err.message}`);
+            alert(t('departments.deleteFailed', { reason: err.message }));
         }
     };
 
@@ -128,7 +139,7 @@ export default function DepartmentManagementA() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ departmentHeadId: newInstructorId }),
             });
-            if (!deptRes.ok) throw new Error(`Could not update department (Status: ${deptRes.status})`);
+            if (!deptRes.ok) throw new Error(t('departments.updateFailed', { reason: await errorText(deptRes) }));
 
             const newInstructor = getInstructorById(newInstructorId);
             const newUser = getUserByEmail(newInstructor?.universityEmail);
@@ -139,10 +150,10 @@ export default function DepartmentManagementA() {
                     body: JSON.stringify({ roleID: DEPARTMENT_HEAD_ROLE_ID }),
                 });
                 if (!promoteRes.ok) {
-                    alert(`Department head was updated, but the new head's role could not be promoted (Status: ${promoteRes.status}). Please update their role manually in User Management.`);
+                    alert(t('departments.promoteFailed', { reason: await errorText(promoteRes) }));
                 }
             } else {
-                alert(`Department head was updated, but no matching user account was found for this instructor — their role was not changed. Please check them manually in User Management.`);
+                alert(t('departments.noUserForNewHead'));
             }
 
             if (oldInstructorId && oldInstructorId !== newInstructorId) {
@@ -155,10 +166,10 @@ export default function DepartmentManagementA() {
                         body: JSON.stringify({ roleID: INSTRUCTOR_ROLE_ID }),
                     });
                     if (!revertRes.ok) {
-                        alert(`New head assigned, but the previous head's role could not be reverted (Status: ${revertRes.status}). Please update their role manually in User Management.`);
+                        alert(t('departments.revertFailed', { reason: await errorText(revertRes) }));
                     }
                 } else {
-                    alert(`New head assigned, but no matching user account was found for the previous head — their role was not reverted. Please check them manually in User Management.`);
+                    alert(t('departments.noUserForOldHead'));
                 }
             }
 
@@ -177,8 +188,8 @@ export default function DepartmentManagementA() {
         }
     }, [highlightedDeptId, departments]);
 
-    if (loading) return <div style={{ padding: '24px' }}>Loading...</div>;
-    if (error) return <div style={{ padding: '24px', color: 'red' }}>Couldn't load departments: {error}</div>;
+    if (loading) return <div style={{ padding: '24px' }}>{t('common.loading')}</div>;
+    if (error) return <div style={{ padding: '24px', color: 'red' }}>{t('departments.loadFailed', { error })}</div>;
 
     return (
         <div style={{ padding: '24px', flex: 1 }}>
@@ -192,32 +203,32 @@ export default function DepartmentManagementA() {
       `}</style>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                <h2 style={{ margin: 0, fontSize: '1.3rem', color: '#212529' }}>Department Management</h2>
+                <h2 style={{ margin: 0, fontSize: '1.3rem', color: '#212529' }}>{t('departments.title')}</h2>
                 <button className="db-btn" style={{ background: '#645067', color: '#fff' }} onClick={() => setShowAdd(!showAdd)}>
-                    {showAdd ? 'Cancel' : '+ Add Department'}
+                    {showAdd ? t('common.cancel') : t('departments.addDepartment')}
                 </button>
             </div>
             <p style={{ margin: '0 0 16px', fontSize: '0.85rem', color: '#6c757d' }}>
-                Departments across the university.
+                {t('departments.subtitle')}
             </p>
 
             {showAdd && (
                 <form onSubmit={handleAdd} style={{ display: 'flex', gap: '10px', marginBottom: '16px', flexWrap: 'wrap' }}>
-                    <input type="text" placeholder="Department name" value={newName} onChange={(e) => setNewName(e.target.value)} className="db-input" required style={{ width: '200px' }} />
-                    <input type="text" placeholder="Belonged university" value={newBelongedUni} onChange={(e) => setNewBelongedUni(e.target.value)} className="db-input" required style={{ width: '180px' }} />
+                    <input type="text" placeholder={t('departments.namePlaceholder')} value={newName} onChange={(e) => setNewName(e.target.value)} className="db-input" required style={{ width: '200px' }} />
+                    <input type="text" placeholder={t('departments.belongedUniPlaceholder')} value={newBelongedUni} onChange={(e) => setNewBelongedUni(e.target.value)} className="db-input" required style={{ width: '180px' }} />
                     <select value={newFacultyId} onChange={(e) => setNewFacultyId(e.target.value)} className="db-input" required style={{ width: '180px' }}>
-                        <option value="">Select faculty...</option>
+                        <option value="">{t('departments.selectFaculty')}</option>
                         {faculties.map((f) => (
                             <option key={f.facultyId} value={f.facultyId}>{f.name}</option>
                         ))}
                     </select>
                     <select value={newGradeSystem} onChange={(e) => setNewGradeSystem(e.target.value)} className="db-input">
                         {GRADE_SYSTEMS.map((g) => (
-                            <option key={g} value={g}>{g}</option>
+                            <option key={g} value={g}>{gradeSystemLabel(g)}</option>
                         ))}
                     </select>
-                    <input type="number" placeholder="University ID" value={newUniversityID} onChange={(e) => setNewUniversityID(e.target.value)} className="db-input" required style={{ width: '110px' }} />
-                    <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }}>Save</button>
+                    <input type="number" placeholder={t('departments.universityIdPlaceholder')} value={newUniversityID} onChange={(e) => setNewUniversityID(e.target.value)} className="db-input" required style={{ width: '110px' }} />
+                    <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }}>{t('common.save')}</button>
                 </form>
             )}
 
@@ -225,11 +236,11 @@ export default function DepartmentManagementA() {
                 <table className="db-table">
                     <thead>
                         <tr>
-                            <th>Department Name</th>
-                            <th>Belonged University</th>
-                            <th>Faculty</th>
-                            <th>Grade System</th>
-                            <th>Department Head</th>
+                            <th>{t('departments.nameHeader')}</th>
+                            <th>{t('departments.belongedUniHeader')}</th>
+                            <th>{t('departments.facultyHeader')}</th>
+                            <th>{t('departments.gradeSystemHeader')}</th>
+                            <th>{t('departments.headHeader')}</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -248,42 +259,42 @@ export default function DepartmentManagementA() {
                                     <td>{d.departmentName}</td>
                                     <td>{d.belongedUni}</td>
                                     <td>{getFacultyName(d.facultyId)}</td>
-                                    <td>{d.gradeSystem}</td>
+                                    <td>{gradeSystemLabel(d.gradeSystem)}</td>
                                     <td>
                                         {isEditingThisRow ? (
                                             <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
                                                 <select value={selectedNewHeadId} onChange={(e) => setSelectedNewHeadId(e.target.value)} className="db-input" style={{ width: '160px' }}>
-                                                    <option value="">Select instructor...</option>
+                                                    <option value="">{t('departments.selectInstructor')}</option>
                                                     {eligibleInstructors.map((i) => (
                                                         <option key={i.instructorId} value={i.instructorId}>{i.firstName} {i.lastName}</option>
                                                     ))}
                                                 </select>
                                                 <button className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }} disabled={assigningHead || !selectedNewHeadId} onClick={() => handleAssignHead(d)}>
-                                                    {assigningHead ? 'Saving...' : 'Save'}
+                                                    {assigningHead ? t('common.saving') : t('common.save')}
                                                 </button>
                                                 <button className="db-btn" style={{ background: '#6c757d', color: '#fff' }} onClick={cancelEditingHead}>
-                                                    Cancel
+                                                    {t('common.cancel')}
                                                 </button>
                                             </div>
                                         ) : (
-                                            <span>{head ? `${head.firstName} ${head.lastName}` : 'Unassigned'}</span>
+                                            <span>{head ? `${head.firstName} ${head.lastName}` : t('common.unassigned')}</span>
                                         )}
                                     </td>
                                     <td style={{ display: 'flex', gap: '6px' }}>
                                         {!isEditingThisRow && (
                                             <button className="db-btn" style={{ background: '#0275d8', color: '#fff' }} onClick={() => startEditingHead(d)}>
-                                                {head ? 'Replace Head' : 'Assign Head'}
+                                                {head ? t('departments.replaceHead') : t('departments.assignHead')}
                                             </button>
                                         )}
                                         <button className="db-btn" style={{ background: '#d9534f', color: '#fff' }} onClick={() => handleDelete(d.departmentId)}>
-                                            Delete
+                                            {t('common.delete')}
                                         </button>
                                     </td>
                                 </tr>
                             );
                         })}
                         {departments.length === 0 && (
-                            <tr><td colSpan="6" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>No departments.</td></tr>
+                            <tr><td colSpan="6" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>{t('departments.empty')}</td></tr>
                         )}
                     </tbody>
                 </table>

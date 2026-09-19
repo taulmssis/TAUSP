@@ -21,7 +21,7 @@ export default function getCoordinatorRoutes({ userRole, handleSetActivePage, se
                         path="coordinator/home"
                         element={
                           <ProtectedRoute allowedRoles={['coordinator']} userRole={userRole}>
-                            <HomePageC />
+                            <HomePageC setActivePage={handleSetActivePage} />
                           </ProtectedRoute>
                         }
                       />,

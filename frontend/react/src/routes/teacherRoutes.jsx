@@ -19,7 +19,7 @@ export default function getTeacherRoutes({ userRole, handleSetActivePage, select
                         path="teacher/home"
                         element={
                           <ProtectedRoute allowedRoles={['teacher']} userRole={userRole}>
-                            <HomePageT />
+                            <HomePageT setActivePage={handleSetActivePage} />
                           </ProtectedRoute>
                         }
                       />,

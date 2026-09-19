@@ -1,0 +1,39 @@
+/* LanguageSwitcher - "ls-" prefix. Sits on the coloured topbar, so it uses translucent white. */
+
+.ls-switch {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    margin-right: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    border-radius: 999px;
+}
+
+.ls-btn {
+    min-width: 34px;
+    padding: 3px 10px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+}
+
+    .ls-btn:hover:not(.is-active) {
+        background: rgba(255, 255, 255, 0.2);
+    }
+
+    .ls-btn:focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 1px;
+    }
+
+    .ls-btn.is-active {
+        background: #fff;
+        color: var(--topbar-bg);
+    }

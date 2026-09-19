@@ -1,9 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { apiFetch } from '../utils/api';
+import { useLanguage } from '../i18n/LanguageContext';
+import { useApiError } from '../i18n/apiError';
 
 const emptyForm = { name: '', startDate: '', endDate: '', isActive: false };
 
 export default function SemesterManagementA() {
+  const { t } = useLanguage();
+  const errorText = useApiError();
   const [semesters, setSemesters] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -19,7 +23,7 @@ export default function SemesterManagementA() {
   async function loadSemesters() {
     try {
       const res = await apiFetch('/api/semesters', { method: 'GET' });
-      if (!res.ok) throw new Error(`Status: ${res.status}`);
+      if (!res.ok) throw new Error(await errorText(res));
       setSemesters(await res.json());
     } catch (err) {
       setError(err.message);
@@ -45,14 +49,13 @@ export default function SemesterManagementA() {
         }),
       });
       if (!res.ok) {
-        const errData = await res.json().catch(() => null);
-        throw new Error(errData?.message || `Status: ${res.status}`);
+        throw new Error(await errorText(res));
       }
       setForm(emptyForm);
       setShowAdd(false);
       await loadSemesters();
     } catch (err) {
-      alert(`Could not create semester: ${err.message}`);
+      alert(t('semesters.createFailed', { reason: err.message }));
     } finally {
       setCreating(false);
     }
@@ -82,34 +85,32 @@ export default function SemesterManagementA() {
         }),
       });
       if (!res.ok) {
-        const errData = await res.json().catch(() => null);
-        throw new Error(errData?.message || `Status: ${res.status}`);
+        throw new Error(await errorText(res));
       }
       cancelEditing();
       await loadSemesters();
     } catch (err) {
-      alert(`Could not update semester: ${err.message}`);
+      alert(t('semesters.updateFailed', { reason: err.message }));
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Delete this semester?')) return;
+    if (!window.confirm(t('semesters.confirmDelete'))) return;
     try {
       const res = await apiFetch(`/api/semesters/${id}`, { method: 'DELETE' });
       if (!res.ok) {
-        const errData = await res.json().catch(() => null);
-        throw new Error(errData?.message || `Status: ${res.status}`);
+        throw new Error(await errorText(res));
       }
       await loadSemesters();
     } catch (err) {
-      alert(`Could not delete semester: ${err.message}`);
+      alert(t('semesters.deleteFailed', { reason: err.message }));
     }
   };
 
-  if (loading) return <div style={{ padding: '24px' }}>Loading...</div>;
-  if (error) return <div style={{ padding: '24px', color: 'red' }}>Couldn't load semesters: {error}</div>;
+  if (loading) return <div style={{ padding: '24px' }}>{t('common.loading')}</div>;
+  if (error) return <div style={{ padding: '24px', color: 'red' }}>{t('semesters.loadFailed', { reason: error })}</div>;
 
   return (
     <div style={{ padding: '24px', flex: 1 }}>
@@ -122,26 +123,26 @@ export default function SemesterManagementA() {
       `}</style>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-        <h2 style={{ margin: 0, fontSize: '1.3rem', color: '#212529' }}>Semester Management</h2>
+        <h2 style={{ margin: 0, fontSize: '1.3rem', color: '#212529' }}>{t('semesters.title')}</h2>
         <button className="db-btn" style={{ background: '#645067', color: '#fff' }} onClick={() => setShowAdd(!showAdd)}>
-          {showAdd ? 'Cancel' : '+ Add Semester'}
+          {showAdd ? t('common.cancel') : t('semesters.addSemester')}
         </button>
       </div>
       <p style={{ margin: '0 0 16px', fontSize: '0.85rem', color: '#6c757d' }}>
-        Academic semesters. Only one semester may be active at a time.
+        {t('semesters.subtitle')}
       </p>
 
       {showAdd && (
         <form onSubmit={handleAdd} style={{ display: 'flex', gap: '10px', marginBottom: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
-          <input type="text" placeholder="Name (e.g. Fall 2026)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="db-input" required style={{ width: '180px' }} />
+          <input type="text" placeholder={t('semesters.namePlaceholder')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="db-input" required style={{ width: '180px' }} />
           <input type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} className="db-input" required />
           <input type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} className="db-input" required />
           <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem' }}>
             <input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />
-            Active
+            {t('common.active')}
           </label>
           <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }} disabled={creating}>
-            {creating ? 'Saving...' : 'Save'}
+            {creating ? t('common.saving') : t('common.save')}
           </button>
         </form>
       )}
@@ -150,10 +151,10 @@ export default function SemesterManagementA() {
         <table className="db-table">
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Start Date</th>
-              <th>End Date</th>
-              <th>Active</th>
+              <th>{t('common.name')}</th>
+              <th>{t('semesters.col.startDate')}</th>
+              <th>{t('semesters.col.endDate')}</th>
+              <th>{t('common.active')}</th>
               <th></th>
             </tr>
           </thead>
@@ -172,9 +173,9 @@ export default function SemesterManagementA() {
                       </td>
                       <td style={{ display: 'flex', gap: '6px' }}>
                         <button className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }} disabled={saving} onClick={() => handleSaveEdit(s.id)}>
-                          {saving ? 'Saving...' : 'Save'}
+                          {saving ? t('common.saving') : t('common.save')}
                         </button>
-                        <button className="db-btn" style={{ background: '#6c757d', color: '#fff' }} onClick={cancelEditing}>Cancel</button>
+                        <button className="db-btn" style={{ background: '#6c757d', color: '#fff' }} onClick={cancelEditing}>{t('common.cancel')}</button>
                       </td>
                     </>
                   ) : (
@@ -184,8 +185,8 @@ export default function SemesterManagementA() {
                       <td>{s.endDate}</td>
                       <td>{s.isActive ? '✓' : '—'}</td>
                       <td style={{ display: 'flex', gap: '6px' }}>
-                        <button className="db-btn" style={{ background: '#0275d8', color: '#fff' }} onClick={() => startEditing(s)}>Edit</button>
-                        <button className="db-btn" style={{ background: '#d9534f', color: '#fff' }} onClick={() => handleDelete(s.id)}>Delete</button>
+                        <button className="db-btn" style={{ background: '#0275d8', color: '#fff' }} onClick={() => startEditing(s)}>{t('common.edit')}</button>
+                        <button className="db-btn" style={{ background: '#d9534f', color: '#fff' }} onClick={() => handleDelete(s.id)}>{t('common.delete')}</button>
                       </td>
                     </>
                   )}
@@ -193,7 +194,7 @@ export default function SemesterManagementA() {
               );
             })}
             {semesters.length === 0 && (
-              <tr><td colSpan="5" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>No semesters.</td></tr>
+              <tr><td colSpan="5" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>{t('semesters.empty')}</td></tr>
             )}
           </tbody>
         </table>

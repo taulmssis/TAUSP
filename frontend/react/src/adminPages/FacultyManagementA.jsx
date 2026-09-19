@@ -1,7 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { apiFetch } from '../utils/api';
+import { useLanguage } from '../i18n/LanguageContext';
+import { useApiError } from '../i18n/apiError';
 
 export default function FacultyManagementA() {
+  const { t } = useLanguage();
+  const errorText = useApiError();
   const [faculties, setFaculties] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -17,7 +21,7 @@ export default function FacultyManagementA() {
   async function loadFaculties() {
     try {
       const res = await apiFetch('/api/faculties', { method: 'GET' });
-      if (!res.ok) throw new Error(`Status: ${res.status}`);
+      if (!res.ok) throw new Error(await errorText(res));
       setFaculties(await res.json());
     } catch (err) {
       setError(err.message);
@@ -39,14 +43,13 @@ export default function FacultyManagementA() {
         body: JSON.stringify({ name: newName.trim() }),
       });
       if (!res.ok) {
-        const errData = await res.json().catch(() => null);
-        throw new Error(errData?.message || `Status: ${res.status}`);
+        throw new Error(await errorText(res));
       }
       setNewName('');
       setShowAdd(false);
       await loadFaculties();
     } catch (err) {
-      alert(`Could not create faculty: ${err.message}`);
+      alert(t('faculties.createFailed', { reason: err.message }));
     } finally {
       setCreating(false);
     }
@@ -72,34 +75,32 @@ export default function FacultyManagementA() {
         body: JSON.stringify({ name: editName.trim() }),
       });
       if (!res.ok) {
-        const errData = await res.json().catch(() => null);
-        throw new Error(errData?.message || `Status: ${res.status}`);
+        throw new Error(await errorText(res));
       }
       cancelEditing();
       await loadFaculties();
     } catch (err) {
-      alert(`Could not update faculty: ${err.message}`);
+      alert(t('faculties.updateFailed', { reason: err.message }));
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (facultyId) => {
-    if (!window.confirm('Delete this faculty?')) return;
+    if (!window.confirm(t('faculties.confirmDelete'))) return;
     try {
       const res = await apiFetch(`/api/faculties/${facultyId}`, { method: 'DELETE' });
       if (!res.ok) {
-        const errData = await res.json().catch(() => null);
-        throw new Error(errData?.message || `Status: ${res.status}`);
+        throw new Error(await errorText(res));
       }
       await loadFaculties();
     } catch (err) {
-      alert(`Could not delete faculty: ${err.message}`);
+      alert(t('faculties.deleteFailed', { reason: err.message }));
     }
   };
 
-  if (loading) return <div style={{ padding: '24px' }}>Loading...</div>;
-  if (error) return <div style={{ padding: '24px', color: 'red' }}>Couldn't load faculties: {error}</div>;
+  if (loading) return <div style={{ padding: '24px' }}>{t('common.loading')}</div>;
+  if (error) return <div style={{ padding: '24px', color: 'red' }}>{t('faculties.loadFailed', { error })}</div>;
 
   return (
     <div style={{ padding: '24px', flex: 1 }}>
@@ -112,20 +113,20 @@ export default function FacultyManagementA() {
       `}</style>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-        <h2 style={{ margin: 0, fontSize: '1.3rem', color: '#212529' }}>Faculty Management</h2>
+        <h2 style={{ margin: 0, fontSize: '1.3rem', color: '#212529' }}>{t('faculties.title')}</h2>
         <button className="db-btn" style={{ background: '#645067', color: '#fff' }} onClick={() => setShowAdd(!showAdd)}>
-          {showAdd ? 'Cancel' : '+ Add Faculty'}
+          {showAdd ? t('common.cancel') : t('faculties.addFaculty')}
         </button>
       </div>
       <p style={{ margin: '0 0 16px', fontSize: '0.85rem', color: '#6c757d' }}>
-        Faculties across the university.
+        {t('faculties.subtitle')}
       </p>
 
       {showAdd && (
         <form onSubmit={handleAdd} style={{ display: 'flex', gap: '10px', marginBottom: '16px' }}>
           <input
             type="text"
-            placeholder="Faculty name"
+            placeholder={t('faculties.namePlaceholder')}
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             className="db-input"
@@ -133,7 +134,7 @@ export default function FacultyManagementA() {
             style={{ flex: 1 }}
           />
           <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }} disabled={creating}>
-            {creating ? 'Saving...' : 'Save'}
+            {creating ? t('common.saving') : t('common.save')}
           </button>
         </form>
       )}
@@ -142,7 +143,7 @@ export default function FacultyManagementA() {
         <table className="db-table">
           <thead>
             <tr>
-              <th>Faculty Name</th>
+              <th>{t('faculties.nameHeader')}</th>
               <th></th>
             </tr>
           </thead>
@@ -168,19 +169,19 @@ export default function FacultyManagementA() {
                     {isEditingThisRow ? (
                       <>
                         <button className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }} disabled={saving} onClick={() => handleSaveEdit(f.facultyId)}>
-                          {saving ? 'Saving...' : 'Save'}
+                          {saving ? t('common.saving') : t('common.save')}
                         </button>
                         <button className="db-btn" style={{ background: '#6c757d', color: '#fff' }} onClick={cancelEditing}>
-                          Cancel
+                          {t('common.cancel')}
                         </button>
                       </>
                     ) : (
                       <>
                         <button className="db-btn" style={{ background: '#0275d8', color: '#fff' }} onClick={() => startEditing(f)}>
-                          Rename
+                          {t('faculties.rename')}
                         </button>
                         <button className="db-btn" style={{ background: '#d9534f', color: '#fff' }} onClick={() => handleDelete(f.facultyId)}>
-                          Delete
+                          {t('common.delete')}
                         </button>
                       </>
                     )}
@@ -190,7 +191,7 @@ export default function FacultyManagementA() {
             })}
             {faculties.length === 0 && (
               <tr>
-                <td colSpan="2" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>No faculties.</td>
+                <td colSpan="2" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>{t('faculties.empty')}</td>
               </tr>
             )}
           </tbody>

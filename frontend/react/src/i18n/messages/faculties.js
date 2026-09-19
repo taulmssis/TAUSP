@@ -1,0 +1,32 @@
+// Faculty Management (adminPages/FacultyManagementA.jsx).
+export default {
+    ns: 'faculties',
+    en: {
+        title: 'Faculty Management',
+        addFaculty: '+ Add Faculty',
+        subtitle: 'Faculties across the university.',
+        namePlaceholder: 'Faculty name',
+        nameHeader: 'Faculty Name',
+        rename: 'Rename',
+        empty: 'No faculties.',
+        loadFailed: "Couldn't load faculties: {error}",
+        createFailed: 'Could not create faculty: {reason}',
+        updateFailed: 'Could not update faculty: {reason}',
+        confirmDelete: 'Delete this faculty?',
+        deleteFailed: 'Could not delete faculty: {reason}',
+    },
+    az: {
+        title: 'Fakültələrin idarə edilməsi',
+        addFaculty: '+ Fakültə əlavə et',
+        subtitle: 'Universitet üzrə fakültələr.',
+        namePlaceholder: 'Fakültənin adı',
+        nameHeader: 'Fakültənin adı',
+        rename: 'Adını dəyiş',
+        empty: 'Fakültə yoxdur.',
+        loadFailed: 'Fakültələri yükləmək mümkün olmadı: {error}',
+        createFailed: 'Fakültə yaradıla bilmədi: {reason}',
+        updateFailed: 'Fakültəni yeniləmək mümkün olmadı: {reason}',
+        confirmDelete: 'Bu fakültə silinsin?',
+        deleteFailed: 'Fakültəni silmək mümkün olmadı: {reason}',
+    },
+};

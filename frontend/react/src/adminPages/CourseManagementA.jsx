@@ -1,8 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../utils/api';
+import { useLanguage } from '../i18n/LanguageContext';
+import { useApiError } from '../i18n/apiError';
 
 export default function CourseManagementA() {
+    const { t, fmt } = useLanguage();
+    const errorText = useApiError();
     const [searchParams] = useSearchParams();
     const highlightedCourseId = searchParams.get('courseId');
     const highlightedRowRef = useRef(null);
@@ -35,8 +39,8 @@ export default function CourseManagementA() {
                 apiFetch('/api/courses', { method: 'GET' }),
                 apiFetch('/api/departments', { method: 'GET' }),
             ]);
-            if (!courseRes.ok) throw new Error(`Status: ${courseRes.status}`);
-            if (!deptRes.ok) throw new Error(`Status: ${deptRes.status}`);
+            if (!courseRes.ok) throw new Error(await errorText(courseRes));
+            if (!deptRes.ok) throw new Error(await errorText(deptRes));
             setCourses(await courseRes.json());
             setDepartments(await deptRes.json());
         } catch (err) {
@@ -50,8 +54,8 @@ export default function CourseManagementA() {
 
     const filteredCourses = courses.filter(
         (c) =>
-            c.courseCode.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            c.courseName.toLowerCase().includes(searchQuery.toLowerCase())
+            fmt.includes(c.courseCode, searchQuery) ||
+            fmt.includes(c.courseName, searchQuery)
     );
 
     const handleAdd = async (e) => {
@@ -68,7 +72,7 @@ export default function CourseManagementA() {
                     ectsCredits: Number(newEcts),
                 }),
             });
-            if (!res.ok) throw new Error(`Status: ${res.status}`);
+            if (!res.ok) throw new Error(await errorText(res));
             setNewCode('');
             setNewName('');
             setNewCredits('');
@@ -77,18 +81,18 @@ export default function CourseManagementA() {
             setShowAdd(false);
             await loadAll();
         } catch (err) {
-            alert(`Could not create course: ${err.message}`);
+            alert(t('courses.createFailed', { reason: err.message }));
         }
     };
 
     const handleDelete = async (id) => {
-        if (!window.confirm('Delete this course?')) return;
+        if (!window.confirm(t('courses.confirmDelete'))) return;
         try {
             const res = await apiFetch(`/api/courses/${id}`, { method: 'DELETE' });
-            if (!res.ok) throw new Error(`Status: ${res.status}`);
+            if (!res.ok) throw new Error(await errorText(res));
             await loadAll();
         } catch (err) {
-            alert(`Could not delete course: ${err.message}`);
+            alert(t('courses.deleteFailed', { reason: err.message }));
         }
     };
 
@@ -115,13 +119,12 @@ export default function CourseManagementA() {
                 }),
             });
             if (!res.ok) {
-                const data = await res.json().catch(() => null);
-                throw new Error(data?.message || `Status: ${res.status}`);
+                throw new Error(await errorText(res));
             }
             setEditingCourse(null);
             await loadAll();
         } catch (err) {
-            alert(`Could not save course: ${err.message}`);
+            alert(t('courses.saveFailed', { reason: err.message }));
         } finally {
             setSavingEdit(false);
         }
@@ -133,8 +136,8 @@ export default function CourseManagementA() {
         }
     }, [highlightedCourseId, courses]);
 
-    if (loading) return <div style={{ padding: '24px' }}>Loading...</div>;
-    if (error) return <div style={{ padding: '24px', color: 'red' }}>Couldn't load courses: {error}</div>;
+    if (loading) return <div style={{ padding: '24px' }}>{t('common.loading')}</div>;
+    if (error) return <div style={{ padding: '24px', color: 'red' }}>{t('courses.loadFailed', { reason: error })}</div>;
 
     return (
         <div style={{ padding: '24px', flex: 1 }}>
@@ -148,34 +151,34 @@ export default function CourseManagementA() {
       `}</style>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                <h2 style={{ margin: 0, fontSize: '1.3rem', color: '#212529' }}>Course Management</h2>
+                <h2 style={{ margin: 0, fontSize: '1.3rem', color: '#212529' }}>{t('courses.title')}</h2>
                 <button className="db-btn" style={{ background: '#645067', color: '#fff' }} onClick={() => setShowAdd(!showAdd)}>
-                    {showAdd ? 'Cancel' : '+ Add Course'}
+                    {showAdd ? t('common.cancel') : t('courses.addCourse')}
                 </button>
             </div>
             <p style={{ margin: '0 0 16px', fontSize: '0.85rem', color: '#6c757d' }}>
-                All courses offered across the university.
+                {t('courses.subtitle')}
             </p>
 
             {showAdd && (
                 <form onSubmit={handleAdd} style={{ display: 'flex', gap: '10px', marginBottom: '16px', flexWrap: 'wrap' }}>
-                    <input type="text" placeholder="Course code" value={newCode} onChange={(e) => setNewCode(e.target.value)} className="db-input" required style={{ width: '120px' }} />
-                    <input type="text" placeholder="Course name" value={newName} onChange={(e) => setNewName(e.target.value)} className="db-input" required style={{ flex: 1, minWidth: '200px' }} />
+                    <input type="text" placeholder={t('courses.codePlaceholder')} value={newCode} onChange={(e) => setNewCode(e.target.value)} className="db-input" required style={{ width: '120px' }} />
+                    <input type="text" placeholder={t('courses.namePlaceholder')} value={newName} onChange={(e) => setNewName(e.target.value)} className="db-input" required style={{ flex: 1, minWidth: '200px' }} />
                     <select value={newDepartmentId} onChange={(e) => setNewDepartmentId(e.target.value)} className="db-input" required>
-                        <option value="">Select department...</option>
+                        <option value="">{t('courses.selectDepartment')}</option>
                         {departments.map((d) => (
                             <option key={d.departmentId} value={d.departmentId}>{d.departmentName}</option>
                         ))}
                     </select>
-                    <input type="number" step="0.01" placeholder="TAU Credits" value={newCredits} onChange={(e) => setNewCredits(e.target.value)} className="db-input" style={{ width: '110px' }} />
-                    <input type="number" step="0.01" placeholder="ECTS Credits" value={newEcts} onChange={(e) => setNewEcts(e.target.value)} className="db-input" style={{ width: '110px' }} />
-                    <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }}>Save</button>
+                    <input type="number" step="0.01" placeholder={t('courses.tauCredits')} value={newCredits} onChange={(e) => setNewCredits(e.target.value)} className="db-input" style={{ width: '110px' }} />
+                    <input type="number" step="0.01" placeholder={t('courses.ectsCredits')} value={newEcts} onChange={(e) => setNewEcts(e.target.value)} className="db-input" style={{ width: '110px' }} />
+                    <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }}>{t('common.save')}</button>
                 </form>
             )}
 
             <input
                 type="text"
-                placeholder="Search by code or name..."
+                placeholder={t('courses.searchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="db-input"
@@ -186,10 +189,10 @@ export default function CourseManagementA() {
                 <table className="db-table">
                     <thead>
                         <tr>
-                            <th>Code</th>
-                            <th>Course Name</th>
-                            <th>Credits</th>
-                            <th>Department</th>
+                            <th>{t('courses.col.code')}</th>
+                            <th>{t('courses.col.name')}</th>
+                            <th>{t('courses.col.credits')}</th>
+                            <th>{t('courses.col.department')}</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -202,20 +205,20 @@ export default function CourseManagementA() {
                             >
                                 <td>{c.courseCode}</td>
                                 <td>{c.courseName}</td>
-                                <td>{c.tauCredits} TAU / {c.ectsCredits} ECTS</td>
+                                <td>{t('courses.creditsValue', { tau: fmt.number(c.tauCredits, { maximumFractionDigits: 20 }), ects: fmt.number(c.ectsCredits, { maximumFractionDigits: 20 }) })}</td>
                                 <td>{c.departmentName}</td>
                                 <td style={{ whiteSpace: 'nowrap' }}>
                                     <button className="db-btn" style={{ background: '#3b7ddd', color: '#fff', marginRight: '6px' }} onClick={() => openEdit(c)}>
-                                        Edit
+                                        {t('common.edit')}
                                     </button>
                                     <button className="db-btn" style={{ background: '#d9534f', color: '#fff' }} onClick={() => handleDelete(c.id)}>
-                                        Delete
+                                        {t('common.delete')}
                                     </button>
                                 </td>
                             </tr>
                         ))}
                         {filteredCourses.length === 0 && (
-                            <tr><td colSpan="5" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>No courses matched your query.</td></tr>
+                            <tr><td colSpan="5" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>{t('courses.noMatch')}</td></tr>
                         )}
                     </tbody>
                 </table>
@@ -224,9 +227,9 @@ export default function CourseManagementA() {
             {editingCourse && (
                 <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
                     <form onSubmit={handleEditSave} style={{ background: '#fff', padding: '20px', borderRadius: '6px', width: '380px' }}>
-                        <h3 style={{ marginTop: 0 }}>Edit Course</h3>
+                        <h3 style={{ marginTop: 0 }}>{t('courses.editTitle')}</h3>
                         <div style={{ marginBottom: '12px' }}>
-                            <label style={{ display: 'block', fontSize: '0.8rem', color: '#495057', marginBottom: '4px' }}>Course code</label>
+                            <label style={{ display: 'block', fontSize: '0.8rem', color: '#495057', marginBottom: '4px' }}>{t('courses.codePlaceholder')}</label>
                             <input
                                 type="text"
                                 className="db-input"
@@ -237,7 +240,7 @@ export default function CourseManagementA() {
                             />
                         </div>
                         <div style={{ marginBottom: '12px' }}>
-                            <label style={{ display: 'block', fontSize: '0.8rem', color: '#495057', marginBottom: '4px' }}>Course name</label>
+                            <label style={{ display: 'block', fontSize: '0.8rem', color: '#495057', marginBottom: '4px' }}>{t('courses.namePlaceholder')}</label>
                             <input
                                 type="text"
                                 className="db-input"
@@ -249,7 +252,7 @@ export default function CourseManagementA() {
                         </div>
                         <div style={{ display: 'flex', gap: '10px', marginBottom: '16px' }}>
                             <div style={{ flex: 1 }}>
-                                <label style={{ display: 'block', fontSize: '0.8rem', color: '#495057', marginBottom: '4px' }}>TAU Credits</label>
+                                <label style={{ display: 'block', fontSize: '0.8rem', color: '#495057', marginBottom: '4px' }}>{t('courses.tauCredits')}</label>
                                 <input
                                     type="number"
                                     step="0.01"
@@ -261,7 +264,7 @@ export default function CourseManagementA() {
                                 />
                             </div>
                             <div style={{ flex: 1 }}>
-                                <label style={{ display: 'block', fontSize: '0.8rem', color: '#495057', marginBottom: '4px' }}>ECTS Credits</label>
+                                <label style={{ display: 'block', fontSize: '0.8rem', color: '#495057', marginBottom: '4px' }}>{t('courses.ectsCredits')}</label>
                                 <input
                                     type="number"
                                     step="0.01"
@@ -274,12 +277,12 @@ export default function CourseManagementA() {
                             </div>
                         </div>
                         <p style={{ fontSize: '0.78rem', color: '#6c757d', margin: '0 0 16px' }}>
-                            Department can't be changed from here - delete and recreate the course to move it.
+                            {t('courses.departmentNote')}
                         </p>
                         <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                            <button type="button" className="db-btn" onClick={() => setEditingCourse(null)}>Cancel</button>
+                            <button type="button" className="db-btn" onClick={() => setEditingCourse(null)}>{t('common.cancel')}</button>
                             <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }} disabled={savingEdit}>
-                                {savingEdit ? 'Saving...' : 'Save Changes'}
+                                {savingEdit ? t('common.saving') : t('courses.saveChanges')}
                             </button>
                         </div>
                     </form>

@@ -183,6 +183,189 @@ namespace TAUPortal.Services
             };
         }
 
+        // ------------------------------------------------------------------
+        // Staff (Instructor / DepartmentHead) feed + read tracking.
+        //
+        // Mirrors GetAnnouncementsForStudentAsync / MarkAnnouncementReadForStudentAsync,
+        // but keyed by PersonID. The existing staff list (GET /api/announcements) is a
+        // management view that returns EVERY announcement in the university, which is
+        // wrong for a notification bell - this feed is scoped to what the caller would
+        // actually be notified about:
+        //   - University-wide announcements (AnnouncementScope.All)
+        //   - Department announcements for the caller's own department and, for a
+        //     DepartmentHead, the department they head
+        //   - Section announcements for sections the caller is staffed on
+        // Announcements the caller wrote themselves are still returned (so they show on
+        // the Notifications page) but always come back IsRead = true, so they never
+        // light up their own bell.
+        // ------------------------------------------------------------------
+        public async Task<ServiceResult<List<AnnouncementDetailsDto>>> GetAnnouncementsForStaffAsync(
+            int personId,
+            CancellationToken cancellationToken = default)
+        {
+            var visible = await BuildStaffVisibleQueryAsync(personId, cancellationToken);
+
+            var announcements = await visible
+                .Include(a => a.User).ThenInclude(u => u.Person)
+                .Include(a => a.User).ThenInclude(u => u.Role)
+                .Include(a => a.Department)
+                .Include(a => a.Section).ThenInclude(s => s.Course)
+                .OrderByDescending(a => a.CreatedAt)
+                .ToListAsync(cancellationToken);
+
+            var readAnnouncementIds = (await _context.StaffAnnouncementReads
+                .AsNoTracking()
+                .Where(r => r.PersonID == personId)
+                .Select(r => r.AnnouncementID)
+                .ToListAsync(cancellationToken))
+                .ToHashSet();
+
+            var result = announcements
+                .Select(a => ToEnrichedDto(
+                    a,
+                    isRead: readAnnouncementIds.Contains(a.ID) || a.User.PersonID == personId))
+                .ToList();
+
+            return new ServiceResult<List<AnnouncementDetailsDto>>
+            {
+                Success = true,
+                Data = result
+            };
+        }
+
+        public async Task<ServiceResult<AnnouncementDetailsDto>> MarkAnnouncementReadForStaffAsync(
+            int announcementId,
+            int personId,
+            CancellationToken cancellationToken = default)
+        {
+            var announcement = await _context.Announcements
+                .AsNoTracking()
+                .Include(a => a.User).ThenInclude(u => u.Person)
+                .Include(a => a.User).ThenInclude(u => u.Role)
+                .Include(a => a.Department)
+                .Include(a => a.Section).ThenInclude(s => s.Course)
+                .FirstOrDefaultAsync(a => a.ID == announcementId, cancellationToken);
+
+            if (announcement == null)
+                return Fail<AnnouncementDetailsDto>(ErrorType.NotFound, "Announcement not found.");
+
+            var alreadyRead = await _context.StaffAnnouncementReads
+                .AnyAsync(r => r.AnnouncementID == announcementId && r.PersonID == personId, cancellationToken);
+
+            if (!alreadyRead)
+            {
+                _context.StaffAnnouncementReads.Add(new StaffAnnouncementRead
+                {
+                    AnnouncementID = announcementId,
+                    PersonID = personId,
+                    ReadAt = DateTime.UtcNow
+                });
+
+                try
+                {
+                    await _context.SaveChangesAsync(cancellationToken);
+                }
+                catch (DbUpdateException)
+                {
+                    // Lost a race with a concurrent "mark read" for the same pair - the unique
+                    // (AnnouncementID, PersonID) index already guarantees exactly one row, and
+                    // the end state (read) is what the caller asked for, so this is not an error.
+                }
+            }
+
+            return new ServiceResult<AnnouncementDetailsDto>
+            {
+                Success = true,
+                Data = ToEnrichedDto(announcement, isRead: true)
+            };
+        }
+
+        public async Task<ServiceResult<int>> MarkAllAnnouncementsReadForStaffAsync(
+            int personId,
+            CancellationToken cancellationToken = default)
+        {
+            var visible = await BuildStaffVisibleQueryAsync(personId, cancellationToken);
+            var visibleIds = await visible.Select(a => a.ID).ToListAsync(cancellationToken);
+
+            var marked = 0;
+
+            // Two attempts: a single concurrent single-item "mark read" can collide with the
+            // batch on the unique index and fail the whole SaveChanges - on the retry the
+            // already-read set is re-queried, so that row is simply skipped.
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                var alreadyRead = (await _context.StaffAnnouncementReads
+                    .AsNoTracking()
+                    .Where(r => r.PersonID == personId && visibleIds.Contains(r.AnnouncementID))
+                    .Select(r => r.AnnouncementID)
+                    .ToListAsync(cancellationToken))
+                    .ToHashSet();
+
+                var toMark = visibleIds.Where(id => !alreadyRead.Contains(id)).ToList();
+                if (toMark.Count == 0)
+                    break;
+
+                var now = DateTime.UtcNow;
+                _context.StaffAnnouncementReads.AddRange(toMark.Select(id => new StaffAnnouncementRead
+                {
+                    AnnouncementID = id,
+                    PersonID = personId,
+                    ReadAt = now
+                }));
+
+                try
+                {
+                    await _context.SaveChangesAsync(cancellationToken);
+                    marked = toMark.Count;
+                    break;
+                }
+                catch (DbUpdateException)
+                {
+                    _context.ChangeTracker.Clear();
+                }
+            }
+
+            return new ServiceResult<int>
+            {
+                Success = true,
+                Data = marked
+            };
+        }
+
+        // Announcements a staff member is a recipient of (see the block comment above).
+        // Returned un-included so callers can add exactly the Include chain they need.
+        private async Task<IQueryable<Announcement>> BuildStaffVisibleQueryAsync(
+            int personId,
+            CancellationToken cancellationToken)
+        {
+            // Own department (Instructor row) plus any department this person heads.
+            var departmentIds = await _context.Instructors
+                .AsNoTracking()
+                .Where(i => i.PersonID == personId)
+                .Select(i => i.DepartmentID)
+                .Union(_context.Departments
+                    .AsNoTracking()
+                    .Where(d => d.DepartmentHead != null && d.DepartmentHead.PersonID == personId)
+                    .Select(d => d.ID))
+                .ToListAsync(cancellationToken);
+
+            var sectionIds = await _context.SectionStaff
+                .AsNoTracking()
+                .Where(ss => ss.PersonID == personId)
+                .Select(ss => ss.SectionID)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+
+            return _context.Announcements
+                .AsNoTracking()
+                .Where(a =>
+                    a.AudienceScope == AnnouncementScope.All ||
+                    (a.AudienceScope == AnnouncementScope.Department &&
+                        a.DepartmentID != null && departmentIds.Contains(a.DepartmentID.Value)) ||
+                    (a.AudienceScope == AnnouncementScope.Section &&
+                        a.SectionID != null && sectionIds.Contains(a.SectionID.Value)));
+        }
+
         private static AnnouncementDetailsDto ToEnrichedDto(Announcement a, bool isRead)
         {
             return new AnnouncementDetailsDto(

@@ -1,9 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { logoutUser } from '../utils/auth';
 import { useAuth } from '../context/AuthContext';
-import { useAnnouncementsContext } from '../context/AnnouncementsContext';
 import { useDashboardCourses } from '../utils/useDashboardCourses';
-import { formatRelativeTime } from '../utils/time';
+import NotificationBell from './NotificationBell';
 import './Topbar.css';
 
 const SUPPORT_TOPICS = [
@@ -14,18 +13,12 @@ const SUPPORT_TOPICS = [
 
 export default function Topbar({ setActivePage }) {
     const { currentUser: student, loading } = useAuth();
-    const { announcements } = useAnnouncementsContext();
     const { courses } = useDashboardCourses();
 
     const [isNotifOpen, setIsNotifOpen] = useState(false);
     const [isProfileOpen, setIsProfileOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [isSearchFocused, setIsSearchFocused] = useState(false);
-
-    // Real unread count now, driven by server-side read-tracking - no longer just
-    // "posted in the last 24h".
-    const recentCount = announcements.filter((a) => !a.isRead).length;
-    const previewAnnouncements = announcements.slice(0, 3);
 
     const topbarRef = useRef(null);
 
@@ -219,86 +212,19 @@ export default function Topbar({ setActivePage }) {
             {/* RIGHT SIDE: Notifications and Profile Dropdowns */}
             <div className="topbar-right">
 
-                {/* Notification Dropdown */}
-                <div className="dropdown notification-dropdown">
-
-                    <i
-                        className="fa-solid fa-bell not"
-                        role="button"
-                        onClick={() => {
-                            setIsNotifOpen(!isNotifOpen);
-                            setIsProfileOpen(false);
-                        }}
-                    ></i>
-
-                    {recentCount > 0 && <span className="notification-badge">{recentCount}</span>}
-
-                    {isNotifOpen && (
-                        <div className="custom-dropdown-menu notification-menu">
-
-                            <div className="dropdown-header">
-                                Notifications
-                            </div>
-
-                            <div className="dropdown-divider" />
-
-                            {previewAnnouncements.length === 0 ? (
-                                <div className="notification-item" style={{ color: '#888' }}>
-                                    No notifications yet.
-                                </div>
-                            ) : (
-                                previewAnnouncements.map((item, i) => (
-                                    <React.Fragment key={item.id}>
-                                        <a
-                                            className="notification-item"
-                                            href="#"
-                                            onClick={(e) => {
-                                                e.preventDefault();
-                                                setIsNotifOpen(false);
-                                                setActivePage('Notifications');
-                                            }}
-                                        >
-                                            <div className="notification-title">
-                                                {item.title}
-                                            </div>
-
-                                            <div className="notification-text">
-                                                {item.content}
-                                            </div>
-
-                                            <span className="notification-time">
-                                                {formatRelativeTime(item.createdAt)}
-                                            </span>
-                                        </a>
-
-                                        {i < previewAnnouncements.length - 1 && <div className="dropdown-divider" />}
-                                    </React.Fragment>
-                                ))
-                            )}
-
-                            <div className="dropdown-divider" />
-
-                            <a
-                                className="notification-item view-all"
-                                href="#"
-                                onClick={(e) => {
-                                    e.preventDefault();
-                                    setIsNotifOpen(false);
-                                    setActivePage('Notifications');
-                                }}
-                                style={{
-                                    textAlign: 'center',
-                                    fontWeight: 'bold',
-                                    color: '#645067'
-                                }}
-                            >
-                                View All Notifications
-                            </a>
-
-                        </div>
-                    )}
-
-                </div>
+                {/* Notification bell: unread only; read items leave the bell but stay on the
+                    Notifications page */}
+                <NotificationBell
+                    open={isNotifOpen}
+                    onToggle={() => {
+                        setIsNotifOpen(!isNotifOpen);
+                        setIsProfileOpen(false);
+                    }}
+                    onClose={() => setIsNotifOpen(false)}
+                    setActivePage={setActivePage}
+                    notificationsPage="Notifications"
+                    hideAdminAuthor={false}
+                />
 
                 {/* Student name */}
                 <span className="user-name">

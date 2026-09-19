@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../utils/api';
 import '../pages/DashboardPage.css';
 
@@ -6,7 +7,15 @@ export default function StudentManagementC() {
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [searchQuery, setSearchQuery] = useState('');
+  // ?q= comes from the topbar search ("Students" results) and prefills the box;
+  // the effect below keeps it in sync if the topbar search is used while already here.
+  const [searchParams] = useSearchParams();
+  const urlQuery = searchParams.get('q') || '';
+  const [searchQuery, setSearchQuery] = useState(urlQuery);
+
+  useEffect(() => {
+    setSearchQuery(urlQuery);
+  }, [urlQuery]);
   const [selectedCourseFilter, setSelectedCourseFilter] = useState('ALL');
   // Which students' Enrolled Sections cell is showing every section instead
   // of the collapsed preview - a student in many sections used to dump every

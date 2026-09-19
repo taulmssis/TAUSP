@@ -13,7 +13,11 @@
         string Title,
         string CourseCode,
         DateTime Start,
-        DateTime End
+        DateTime End,
+
+        // The section the event belongs to, so the UI can open the exact section
+        // (a course code alone is ambiguous when a person has several sections of it).
+        int? SectionID = null
 
     );
 }

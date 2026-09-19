@@ -1,19 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { logoutUser } from '../utils/auth';
 import { useAuth } from '../context/AuthContext';
-import { useAnnouncements } from '../utils/useAnnouncements';
-import { isRecent, formatRelativeTime } from '../utils/time';
+import NotificationBell from './NotificationBell';
+import StaffTopbarSearch from './StaffTopbarSearch';
 
 export default function TopbarC({ setActivePage }) {
   const { currentUser: coordinator, loading } = useAuth();
-  const { announcements, error: announcementsError } = useAnnouncements();
 
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   const topbarRef = useRef(null);
-
-  const recentCount = announcements.filter((a) => isRecent(a.createdAt)).length;
 
   const displayName = loading
     ? 'Loading...'
@@ -50,64 +47,22 @@ export default function TopbarC({ setActivePage }) {
         </a>
       </div>
 
-      <div className="topbar-right">
-        <div className="dropdown notification-dropdown">
-          <i
-            className="fa-solid fa-bell not"
-            role="button"
-            onClick={() => {
-              setIsNotifOpen(!isNotifOpen);
-              setIsProfileOpen(false);
-            }}
-          ></i>
-          {recentCount > 0 && <span className="notification-badge">{recentCount}</span>}
+      <StaffTopbarSearch role="coordinator" setActivePage={setActivePage} />
 
-          {isNotifOpen && (
-            <div className="custom-dropdown-menu notification-menu">
-              <div className="dropdown-header">Faculty Notifications</div>
-              <div className="dropdown-divider" />
-              {announcementsError && (
-                <p style={{ padding: '10px', fontSize: '0.8rem', color: 'red' }}>
-                  Couldn't load announcements.
-                </p>
-              )}
-              {!announcementsError && announcements.length === 0 && (
-                <p style={{ padding: '10px', fontSize: '0.8rem' }}>No announcements yet.</p>
-              )}
-              {!announcementsError &&
-                announcements.slice(0, 5).map((a) => (
-                  <React.Fragment key={a.id}>
-                    <a
-                      className="notification-item"
-                      href="#"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        setIsNotifOpen(false);
-                        setActivePage('NotificationsC');
-                      }}
-                    >
-                      <div className="notification-title">{a.title}</div>
-                      <div className="notification-text">{a.content}</div>
-                      <span className="notification-time">{formatRelativeTime(a.createdAt)}</span>
-                    </a>
-                    <div className="dropdown-divider" />
-                  </React.Fragment>
-                ))}
-              <a
-                className="notification-item view-all"
-                href="#"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setIsNotifOpen(false);
-                  setActivePage('NotificationsC');
-                }}
-                style={{ textAlign: 'center', fontWeight: 'bold', color: '#645067' }}
-              >
-                View All Notifications
-              </a>
-            </div>
-          )}
-        </div>
+      <div className="topbar-right">
+        {/* The old bell sent 'NotificationsC', but the route table only knows
+            'NotificationsPageC' - every "View All" click fell through to the
+            default '/dashboard' (a student route). */}
+        <NotificationBell
+          open={isNotifOpen}
+          onToggle={() => {
+            setIsNotifOpen(!isNotifOpen);
+            setIsProfileOpen(false);
+          }}
+          onClose={() => setIsNotifOpen(false)}
+          setActivePage={setActivePage}
+          notificationsPage="NotificationsPageC"
+        />
 
         <span className="user-name">{displayName}</span>
         <div className="profile-circle">{initials}</div>

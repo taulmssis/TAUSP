@@ -1,0 +1,138 @@
+/* Scoped to NotificationBell - "nb-" prefix, matching the project's per-component
+   CSS convention. The container/badge/item base styles still come from index.css
+   (.notification-menu, .notification-badge, .notification-item ...). */
+
+.nb-bell-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+}
+
+.nb-menu {
+    width: 320px;
+}
+
+.nb-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 16px;
+}
+
+.nb-header-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.nb-header-count {
+    font-size: 0.66rem;
+    font-weight: 700;
+    color: var(--topbar-bg);
+    background: var(--sidebar-bg);
+    padding: 2px 8px;
+    border-radius: 999px;
+}
+
+.nb-mark-all {
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--topbar-bg);
+    cursor: pointer;
+}
+
+    .nb-mark-all:hover {
+        text-decoration: underline;
+    }
+
+/* Rows are <button>s (they open the announcement), so reset the button chrome and
+   keep them looking like the anchor-based rows they replace. */
+.nb-item {
+    width: 100%;
+    text-align: left;
+    background: none;
+    border: none;
+    border-bottom: 1px solid #f0f0f0;
+    font: inherit;
+    cursor: pointer;
+}
+
+    .nb-item:hover,
+    .nb-item:focus-visible {
+        background-color: var(--sidebar-bg);
+        outline: none;
+    }
+
+.nb-item .notification-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 700;
+}
+
+.nb-unread-dot {
+    flex-shrink: 0;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--topbar-bg);
+}
+
+.nb-item-text {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.nb-message {
+    margin: 0;
+    padding: 8px 16px;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.nb-message-error {
+    color: #d9534f;
+}
+
+.nb-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 22px 16px;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+    .nb-empty i {
+        font-size: 1.3rem;
+        color: #4caf50;
+    }
+
+.nb-view-all {
+    text-align: center;
+    font-weight: 700;
+    color: var(--topbar-bg) !important;
+    border-bottom: none;
+}
+
+/* The badge sits over the bell's corner but is a sibling of the button, so let clicks
+   on it fall through to the button instead of being swallowed. */
+.nb-bell-btn + .notification-badge {
+    pointer-events: none;
+}

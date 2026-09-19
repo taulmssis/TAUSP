@@ -1,12 +1,18 @@
 import React, { useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useAnnouncements } from '../utils/useAnnouncements';
+import { useAnnouncementsContext } from '../context/AnnouncementsContext';
 import { useCalendarEvents } from '../utils/useCalendarEvents';
 import { useDashboardCourses } from '../utils/useDashboardCourses';
 import { formatRelativeTime } from '../utils/time';
+import WeeklyCalendar from '../components/WeeklyCalendar';
+import AnnouncementModal from '../components/AnnouncementModal';
 import './HomePage.css';
+import '../components/StaffHome.css';
 
-const DAY_ABBR = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+// Student Home - laid out like the instructor/coordinator Home (StaffHomePage):
+// hero + three stat cards, then a weekly timetable on the left with Recent
+// Announcements over Upcoming Deadlines on the right. The timetable, modal and
+// the sh-* layout styles are the shared components from the staff pages.
 
 function isSameDay(a, b) {
     return a.getFullYear() === b.getFullYear()
@@ -76,11 +82,15 @@ function NextClassCard({ loading, nextClass, courseName }) {
     );
 }
 
-export default function HomePage() {
+export default function HomePage({ setActivePage }) {
     const { currentUser: student } = useAuth();
-    const { announcements, error: announcementsError } = useAnnouncements();
+    const {
+        announcements,
+        error: announcementsError,
+        markAsRead,
+    } = useAnnouncementsContext();
     const { events, loading: eventsLoading, error: eventsError } = useCalendarEvents();
-    const { courses, loading: coursesLoading, error: coursesError } = useDashboardCourses();
+    const { courses, loading: coursesLoading } = useDashboardCourses();
     const [openAnnouncement, setOpenAnnouncement] = useState(null);
 
     const now = useMemo(() => new Date(), []);
@@ -90,12 +100,21 @@ export default function HomePage() {
         [courses]
     );
 
-    const todaysClasses = useMemo(
-        () => events
-            .filter((e) => e.type === 'SectionMeeting' && isSameDay(new Date(e.start), now))
-            .sort((a, b) => new Date(a.start) - new Date(b.start)),
-        [events, now]
-    );
+    const courseByCode = useMemo(() => {
+        const map = {};
+        courses.forEach((c) => {
+            if (!(c.courseCode in map)) map[c.courseCode] = c;
+        });
+        return map;
+    }, [courses]);
+
+    const courseNames = useMemo(() => {
+        const map = {};
+        Object.entries(courseByCode).forEach(([code, c]) => {
+            map[code] = c.courseName;
+        });
+        return map;
+    }, [courseByCode]);
 
     const nextClass = useMemo(
         () => events.find((e) => e.type === 'SectionMeeting' && new Date(e.start) > now) || null,
@@ -109,10 +128,27 @@ export default function HomePage() {
         [events, now]
     );
 
-    const nextClassCourseName = useMemo(
-        () => nextClass ? courses.find((c) => c.courseCode === nextClass.courseCode)?.courseName : null,
-        [nextClass, courses]
+    const todaysClassCount = useMemo(
+        () => events.filter((e) => e.type === 'SectionMeeting' && isSameDay(new Date(e.start), now)).length,
+        [events, now]
     );
+
+    // The enrollment a calendar block / deadline belongs to: match on the exact section
+    // first (a course code alone can't tell two enrollments apart), course code as fallback.
+    const courseForEvent = (evt) =>
+        (evt.sectionID != null ? courses.find((c) => c.sectionID === evt.sectionID) : null)
+        || courseByCode[evt.courseCode];
+
+    // Jump to the course a calendar block / deadline belongs to.
+    const openCourseFor = (evt) => {
+        const course = courseForEvent(evt);
+        if (course && setActivePage) setActivePage('course-detail', { enrollmentId: course.enrollmentId });
+    };
+
+    const handleOpenAnnouncement = (item) => {
+        if (!item.isRead) markAsRead(item.id);
+        setOpenAnnouncement({ ...item, isRead: true });
+    };
 
     const firstName = student?.firstName || 'there';
     const todayLabel = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -126,7 +162,11 @@ export default function HomePage() {
                     <h1 className="home-hero-title">Welcome back, {firstName}</h1>
                     <p className="home-hero-sub">
                         {student?.departmentName ? `${student.departmentName} · ` : ''}
-                        Here's what's happening today.
+                        {eventsLoading
+                            ? "Here's what's happening today."
+                            : todaysClassCount > 0
+                                ? `You have ${todaysClassCount} class${todaysClassCount === 1 ? '' : 'es'} today.`
+                                : 'No classes today.'}
                     </p>
                 </div>
             </div>
@@ -148,106 +188,75 @@ export default function HomePage() {
                 <NextClassCard
                     loading={eventsLoading}
                     nextClass={nextClass}
-                    courseName={nextClassCourseName}
+                    courseName={nextClass ? courseNames[nextClass.courseCode] : null}
                 />
             </div>
 
-            {/* Widgets */}
-            <div className="home-widgets-row">
+            <div className="sh-main-grid">
+                <WeeklyCalendar
+                    events={events}
+                    loading={eventsLoading}
+                    error={eventsError}
+                    courseNames={courseNames}
+                    onEventClick={setActivePage ? openCourseFor : undefined}
+                />
 
-                <section className="home-widget-box">
-                    <h3 className="home-widget-title"><i className="fa-solid fa-calendar-day"></i> Today's Schedule</h3>
-                    {eventsError && <p className="home-error-text">Couldn't load your schedule.</p>}
-                    {!eventsError && !eventsLoading && todaysClasses.length === 0 && (
-                        <EmptyRow text="No classes scheduled for today." />
-                    )}
-                    {!eventsError && (
-                        <div className="home-timeline">
-                            {todaysClasses.map((evt, i) => (
-                                <div className="home-timeline-item" key={i}>
-                                    <span className="home-timeline-time">
-                                        {new Date(evt.start).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
-                                    </span>
-                                    <div className="home-timeline-dot" />
-                                    <div className="home-timeline-body">
-                                        <strong>{evt.title}</strong>
-                                        <span className="home-muted-text">
-                                            {DAY_ABBR[new Date(evt.start).getDay()]} · until{' '}
-                                            {new Date(evt.end).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
-                                        </span>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </section>
-
-                <section className="home-widget-box">
-                    <h3 className="home-widget-title"><i className="fa-solid fa-list-check"></i> Upcoming Deadlines</h3>
-                    {eventsError && <p className="home-error-text">Couldn't load deadlines.</p>}
-                    {!eventsError && !eventsLoading && upcomingDeadlines.length === 0 && (
-                        <EmptyRow text="Nothing due soon." />
-                    )}
-                    {!eventsError && upcomingDeadlines.map((evt, i) => {
-                        const status = dueStatus(new Date(evt.start), now);
-                        return (
-                            <div className="home-deadline-item" key={i}>
-                                <div className="home-deadline-body">
-                                    <strong>{evt.title}</strong>
-                                    <span className="home-muted-text">{evt.courseCode}</span>
-                                </div>
-                                <span className={`home-tag home-tag-${status.tone}`}>{status.label}</span>
-                            </div>
-                        );
-                    })}
-                </section>
-
-                <section className="home-widget-box">
-                    <h3 className="home-widget-title"><i className="fa-solid fa-bullhorn"></i> Recent Announcements</h3>
-                    {announcementsError && <p className="home-error-text">Couldn't load announcements.</p>}
-                    {!announcementsError && announcements.length === 0 && (
-                        <EmptyRow text="No announcements yet." />
-                    )}
-                    {!announcementsError && announcements.slice(0, 4).map((item, i) => (
-                        <button
-                            type="button"
-                            className="home-announcement-item"
-                            key={item.id ?? i}
-                            onClick={() => setOpenAnnouncement(item)}
-                        >
-                            <strong>{item.title}</strong>
-                            <span className="home-muted-text">{formatRelativeTime(item.createdAt)}</span>
-                        </button>
-                    ))}
-                </section>
-
-            </div>
-
-            {openAnnouncement && (
-                <div className="home-announcement-modal-overlay" onClick={() => setOpenAnnouncement(null)}>
-                    <div className="home-announcement-modal" onClick={(e) => e.stopPropagation()}>
-                        <div className="home-announcement-modal-header">
-                            <h2 className="home-announcement-modal-title">{openAnnouncement.title}</h2>
+                <div className="sh-side-col">
+                    <section className="home-widget-box">
+                        <h3 className="home-widget-title"><i className="fa-solid fa-bullhorn"></i> Recent Announcements</h3>
+                        {announcementsError && <p className="home-error-text">Couldn't load announcements.</p>}
+                        {!announcementsError && announcements.length === 0 && (
+                            <EmptyRow text="No announcements yet." />
+                        )}
+                        {!announcementsError && announcements.slice(0, 4).map((item, i) => (
                             <button
                                 type="button"
-                                className="home-announcement-modal-close"
-                                onClick={() => setOpenAnnouncement(null)}
-                                aria-label="Close"
+                                className="home-announcement-item"
+                                key={item.id ?? i}
+                                onClick={() => handleOpenAnnouncement(item)}
                             >
-                                <i className="fa-solid fa-xmark"></i>
+                                <strong className="sh-ann-title">
+                                    {!item.isRead && <span className="sh-unread-dot" aria-label="Unread" />}
+                                    {item.title}
+                                </strong>
+                                <span className="home-muted-text">{formatRelativeTime(item.createdAt)}</span>
                             </button>
-                        </div>
-                        <div className="home-announcement-modal-meta">
-                            {openAnnouncement.authorName && (
-                                <span><i className="fa-solid fa-user"></i> {openAnnouncement.authorName}</span>
-                            )}
-                            <span><i className="fa-solid fa-bullhorn"></i> {openAnnouncement.scopeLabel || '—'}</span>
-                            <span><i className="fa-solid fa-clock"></i> {formatRelativeTime(openAnnouncement.createdAt)}</span>
-                        </div>
-                        <p className="home-announcement-modal-content">{openAnnouncement.content}</p>
-                    </div>
+                        ))}
+                    </section>
+
+                    <section className="home-widget-box">
+                        <h3 className="home-widget-title"><i className="fa-solid fa-list-check"></i> Upcoming Deadlines</h3>
+                        {eventsError && <p className="home-error-text">Couldn't load deadlines.</p>}
+                        {!eventsError && !eventsLoading && upcomingDeadlines.length === 0 && (
+                            <EmptyRow text="Nothing due soon." />
+                        )}
+                        {!eventsError && upcomingDeadlines.map((evt, i) => {
+                            const status = dueStatus(new Date(evt.start), now);
+                            const clickable = setActivePage && courseForEvent(evt);
+                            const Tag = clickable ? 'button' : 'div';
+                            return (
+                                <Tag
+                                    className={`home-deadline-item ${clickable ? 'sh-deadline-clickable' : ''}`}
+                                    key={i}
+                                    {...(clickable ? { type: 'button', onClick: () => openCourseFor(evt) } : {})}
+                                >
+                                    <div className="home-deadline-body">
+                                        <strong>{evt.title}</strong>
+                                        <span className="home-muted-text">{evt.courseCode}</span>
+                                    </div>
+                                    <span className={`home-tag home-tag-${status.tone}`}>{status.label}</span>
+                                </Tag>
+                            );
+                        })}
+                    </section>
                 </div>
-            )}
+            </div>
+
+            <AnnouncementModal
+                item={openAnnouncement}
+                onClose={() => setOpenAnnouncement(null)}
+                hideAdminAuthor={false}
+            />
         </main>
     );
 }

@@ -144,7 +144,8 @@ namespace TAUPortal.Services
                         $"{assessment.Title} Deadline",
                         courseCode,
                         deadline,
-                        deadline
+                        deadline,
+                        section.ID
                     );
                 }
                 else
@@ -157,7 +158,8 @@ namespace TAUPortal.Services
                         assessment.Title,
                         courseCode,
                         assessment.ScheduledStart,
-                        assessment.ScheduledEnd
+                        assessment.ScheduledEnd,
+                        section.ID
                     );
                 }
             }
@@ -180,7 +182,8 @@ namespace TAUPortal.Services
                         $"{courseCode} Class",
                         courseCode,
                         date.ToDateTime(meeting.StartTime),
-                        date.ToDateTime(meeting.EndTime)
+                        date.ToDateTime(meeting.EndTime),
+                        section.ID
                     );
                 }
             }

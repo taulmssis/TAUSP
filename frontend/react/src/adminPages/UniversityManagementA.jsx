@@ -1,9 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { apiFetch } from '../utils/api';
+import { useLanguage } from '../i18n/LanguageContext';
+import { useApiError } from '../i18n/apiError';
 
 const emptyForm = { name: '', maxCreditsPerSemester: '', maxRetakesPerSemester: '', maxRetakes: '' };
 
 export default function UniversityManagementA() {
+  const { t } = useLanguage();
+  const errorText = useApiError();
   const [universities, setUniversities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -19,7 +23,7 @@ export default function UniversityManagementA() {
   async function loadUniversities() {
     try {
       const res = await apiFetch('/api/universities', { method: 'GET' });
-      if (!res.ok) throw new Error(`Status: ${res.status}`);
+      if (!res.ok) throw new Error(await errorText(res));
       setUniversities(await res.json());
     } catch (err) {
       setError(err.message);
@@ -45,14 +49,13 @@ export default function UniversityManagementA() {
         }),
       });
       if (!res.ok) {
-        const errData = await res.json().catch(() => null);
-        throw new Error(errData?.message || `Status: ${res.status}`);
+        throw new Error(await errorText(res));
       }
       setForm(emptyForm);
       setShowAdd(false);
       await loadUniversities();
     } catch (err) {
-      alert(`Could not create university: ${err.message}`);
+      alert(t('universities.createFailed', { reason: err.message }));
     } finally {
       setCreating(false);
     }
@@ -87,34 +90,32 @@ export default function UniversityManagementA() {
         }),
       });
       if (!res.ok) {
-        const errData = await res.json().catch(() => null);
-        throw new Error(errData?.message || `Status: ${res.status}`);
+        throw new Error(await errorText(res));
       }
       cancelEditing();
       await loadUniversities();
     } catch (err) {
-      alert(`Could not update university: ${err.message}`);
+      alert(t('universities.updateFailed', { reason: err.message }));
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Delete this university?')) return;
+    if (!window.confirm(t('universities.confirmDelete'))) return;
     try {
       const res = await apiFetch(`/api/universities/${id}`, { method: 'DELETE' });
       if (!res.ok) {
-        const errData = await res.json().catch(() => null);
-        throw new Error(errData?.message || `Status: ${res.status}`);
+        throw new Error(await errorText(res));
       }
       await loadUniversities();
     } catch (err) {
-      alert(`Could not delete university: ${err.message}`);
+      alert(t('universities.deleteFailed', { reason: err.message }));
     }
   };
 
-  if (loading) return <div style={{ padding: '24px' }}>Loading...</div>;
-  if (error) return <div style={{ padding: '24px', color: 'red' }}>Couldn't load universities: {error}</div>;
+  if (loading) return <div style={{ padding: '24px' }}>{t('common.loading')}</div>;
+  if (error) return <div style={{ padding: '24px', color: 'red' }}>{t('universities.loadFailed', { error })}</div>;
 
   return (
     <div style={{ padding: '24px', flex: 1 }}>
@@ -127,23 +128,23 @@ export default function UniversityManagementA() {
       `}</style>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-        <h2 style={{ margin: 0, fontSize: '1.3rem', color: '#212529' }}>University Management</h2>
+        <h2 style={{ margin: 0, fontSize: '1.3rem', color: '#212529' }}>{t('universities.title')}</h2>
         <button className="db-btn" style={{ background: '#645067', color: '#fff' }} onClick={() => setShowAdd(!showAdd)}>
-          {showAdd ? 'Cancel' : '+ Add University'}
+          {showAdd ? t('common.cancel') : t('universities.addUniversity')}
         </button>
       </div>
       <p style={{ margin: '0 0 16px', fontSize: '0.85rem', color: '#6c757d' }}>
-        Universities and their global academic limits.
+        {t('universities.subtitle')}
       </p>
 
       {showAdd && (
         <form onSubmit={handleAdd} style={{ display: 'flex', gap: '10px', marginBottom: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
-          <input type="text" placeholder="University name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="db-input" required style={{ width: '200px' }} />
-          <input type="number" step="0.5" placeholder="Max credits/semester" value={form.maxCreditsPerSemester} onChange={(e) => setForm({ ...form, maxCreditsPerSemester: e.target.value })} className="db-input" required style={{ width: '150px' }} />
-          <input type="number" placeholder="Max retakes/semester" value={form.maxRetakesPerSemester} onChange={(e) => setForm({ ...form, maxRetakesPerSemester: e.target.value })} className="db-input" required style={{ width: '140px' }} />
-          <input type="number" placeholder="Max retakes (total)" value={form.maxRetakes} onChange={(e) => setForm({ ...form, maxRetakes: e.target.value })} className="db-input" required style={{ width: '130px' }} />
+          <input type="text" placeholder={t('universities.namePlaceholder')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="db-input" required style={{ width: '200px' }} />
+          <input type="number" step="0.5" placeholder={t('universities.maxCreditsPlaceholder')} value={form.maxCreditsPerSemester} onChange={(e) => setForm({ ...form, maxCreditsPerSemester: e.target.value })} className="db-input" required style={{ width: '150px' }} />
+          <input type="number" placeholder={t('universities.maxRetakesSemesterPlaceholder')} value={form.maxRetakesPerSemester} onChange={(e) => setForm({ ...form, maxRetakesPerSemester: e.target.value })} className="db-input" required style={{ width: '140px' }} />
+          <input type="number" placeholder={t('universities.maxRetakesTotalPlaceholder')} value={form.maxRetakes} onChange={(e) => setForm({ ...form, maxRetakes: e.target.value })} className="db-input" required style={{ width: '130px' }} />
           <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }} disabled={creating}>
-            {creating ? 'Saving...' : 'Save'}
+            {creating ? t('common.saving') : t('common.save')}
           </button>
         </form>
       )}
@@ -152,10 +153,10 @@ export default function UniversityManagementA() {
         <table className="db-table">
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Max Credits/Semester</th>
-              <th>Max Retakes/Semester</th>
-              <th>Max Retakes (Total)</th>
+              <th>{t('common.name')}</th>
+              <th>{t('universities.maxCreditsHeader')}</th>
+              <th>{t('universities.maxRetakesSemesterHeader')}</th>
+              <th>{t('universities.maxRetakesTotalHeader')}</th>
               <th></th>
             </tr>
           </thead>
@@ -172,9 +173,9 @@ export default function UniversityManagementA() {
                       <td><input type="number" value={editForm.maxRetakes} onChange={(e) => setEditForm({ ...editForm, maxRetakes: e.target.value })} className="db-input" style={{ width: '90px' }} /></td>
                       <td style={{ display: 'flex', gap: '6px' }}>
                         <button className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }} disabled={saving} onClick={() => handleSaveEdit(u.id)}>
-                          {saving ? 'Saving...' : 'Save'}
+                          {saving ? t('common.saving') : t('common.save')}
                         </button>
-                        <button className="db-btn" style={{ background: '#6c757d', color: '#fff' }} onClick={cancelEditing}>Cancel</button>
+                        <button className="db-btn" style={{ background: '#6c757d', color: '#fff' }} onClick={cancelEditing}>{t('common.cancel')}</button>
                       </td>
                     </>
                   ) : (
@@ -184,8 +185,8 @@ export default function UniversityManagementA() {
                       <td>{u.maxRetakesPerSemester}</td>
                       <td>{u.maxRetakes}</td>
                       <td style={{ display: 'flex', gap: '6px' }}>
-                        <button className="db-btn" style={{ background: '#0275d8', color: '#fff' }} onClick={() => startEditing(u)}>Edit</button>
-                        <button className="db-btn" style={{ background: '#d9534f', color: '#fff' }} onClick={() => handleDelete(u.id)}>Delete</button>
+                        <button className="db-btn" style={{ background: '#0275d8', color: '#fff' }} onClick={() => startEditing(u)}>{t('common.edit')}</button>
+                        <button className="db-btn" style={{ background: '#d9534f', color: '#fff' }} onClick={() => handleDelete(u.id)}>{t('common.delete')}</button>
                       </td>
                     </>
                   )}
@@ -193,7 +194,7 @@ export default function UniversityManagementA() {
               );
             })}
             {universities.length === 0 && (
-              <tr><td colSpan="5" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>No universities.</td></tr>
+              <tr><td colSpan="5" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>{t('universities.empty')}</td></tr>
             )}
           </tbody>
         </table>

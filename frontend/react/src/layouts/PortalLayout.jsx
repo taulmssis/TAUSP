@@ -12,6 +12,7 @@ import SidebarC from '../components/SidebarC';
 import SidebarMainC from '../components/SidebarMainC';
 import SidebarMainA from '../components/SidebarMainA';
 import { AnnouncementsProvider } from '../context/AnnouncementsContext';
+import { LanguageProvider } from '../i18n/LanguageContext';
 
 export default function PortalLayout({
     userRole,
@@ -119,7 +120,17 @@ export default function PortalLayout({
         </div>
     );
 
-    return isStudent ? (
-        <AnnouncementsProvider>{content}</AnnouncementsProvider>
-    ) : content;
+    // Students and staff (instructor / coordinator) each get their own self-scoped
+    // announcements feed with server-side read tracking, mounted once here so the
+    // bell, the Notifications page and the Home widgets all share the same state.
+    // Admin has no notification feed (its topbar has no bell), so it gets no announcements
+    // provider - it gets the EN/AZ language provider instead (persisted in localStorage,
+    // keeps <html lang> in sync). Other roles are untouched and stay English.
+    if (isAdmin) return <LanguageProvider>{content}</LanguageProvider>;
+
+    return (
+        <AnnouncementsProvider audience={isStudent ? 'student' : 'staff'}>
+            {content}
+        </AnnouncementsProvider>
+    );
 }

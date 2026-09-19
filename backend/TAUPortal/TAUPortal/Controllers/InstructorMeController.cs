@@ -13,11 +13,16 @@ namespace TAUPortal.Controllers
     {
         private readonly IInstructorService _instructorService;
         private readonly ICalendarService _calendarService;
+        private readonly IAnnouncementService _announcementService;
 
-        public InstructorMeController(IInstructorService instructorService, ICalendarService calendarService)
+        public InstructorMeController(
+            IInstructorService instructorService,
+            ICalendarService calendarService,
+            IAnnouncementService announcementService)
         {
             _instructorService = instructorService;
             _calendarService = calendarService;
+            _announcementService = announcementService;
         }
 
         [HttpGet]
@@ -83,6 +88,44 @@ namespace TAUPortal.Controllers
             var result = await _calendarService.GetInstructorCalendarAsync(caller.PersonId, from, to, ct);
             if (!result.Success) return this.ToActionResult(result);
             return Ok(result.Data);
+        }
+
+        // Own notification feed - the staff counterpart of GET /api/students/me/announcements.
+        // Scoped to what this person is actually a recipient of (university-wide, their
+        // department, sections they're staffed on) with a per-person IsRead flag, unlike
+        // GET /api/announcements which is the unscoped management list. personId always
+        // comes from the JWT, never a route parameter.
+        [HttpGet("announcements")]
+        public async Task<IActionResult> GetMyAnnouncements(CancellationToken ct)
+        {
+            var caller = this.GetCaller();
+            if (caller == null) return Unauthorized();
+
+            var result = await _announcementService.GetAnnouncementsForStaffAsync(caller.PersonId, ct);
+            if (!result.Success) return this.ToActionResult(result);
+            return Ok(result.Data);
+        }
+
+        [HttpPut("announcements/{id:int}/read")]
+        public async Task<IActionResult> MarkAnnouncementRead(int id, CancellationToken ct)
+        {
+            var caller = this.GetCaller();
+            if (caller == null) return Unauthorized();
+
+            var result = await _announcementService.MarkAnnouncementReadForStaffAsync(id, caller.PersonId, ct);
+            if (!result.Success) return this.ToActionResult(result);
+            return Ok(result.Data);
+        }
+
+        [HttpPut("announcements/read-all")]
+        public async Task<IActionResult> MarkAllAnnouncementsRead(CancellationToken ct)
+        {
+            var caller = this.GetCaller();
+            if (caller == null) return Unauthorized();
+
+            var result = await _announcementService.MarkAllAnnouncementsReadForStaffAsync(caller.PersonId, ct);
+            if (!result.Success) return this.ToActionResult(result);
+            return Ok(new { marked = result.Data });
         }
 
         [Authorize(Roles = "DepartmentHead")]

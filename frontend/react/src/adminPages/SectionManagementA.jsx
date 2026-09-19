@@ -1,11 +1,24 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../utils/api';
+import { useLanguage } from '../i18n/LanguageContext';
+import { enumLabel } from '../i18n/enumLabel';
+import { useApiError } from '../i18n/apiError';
 
 const ROLES = ['Instructor', 'TeachingAssistant'];
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
+// Display label for a SectionRole wire value (page-local keys: the original UI showed the
+// raw value, e.g. "TeachingAssistant"). Unknown values fall back to the raw value.
+function roleLabel(t, role) {
+    if (role == null || role === '') return '';
+    const key = `sections.role.${role}`;
+    const label = t(key);
+    return label === key ? String(role) : label;
+}
+
 function MeetingRow({ meeting, onChange, onRemove }) {
+    const { t } = useLanguage();
     return (
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '8px' }}>
             <select
@@ -14,7 +27,7 @@ function MeetingRow({ meeting, onChange, onRemove }) {
                 onChange={(e) => onChange({ ...meeting, dayOfWeek: e.target.value })}
                 style={{ width: '130px' }}
             >
-                {DAYS.map((d) => <option key={d} value={d}>{d}</option>)}
+                {DAYS.map((d) => <option key={d} value={d}>{enumLabel(t, 'day', d)}</option>)}
             </select>
             <input
                 type="time"
@@ -23,7 +36,7 @@ function MeetingRow({ meeting, onChange, onRemove }) {
                 onChange={(e) => onChange({ ...meeting, startTime: e.target.value })}
                 required
             />
-            <span style={{ color: '#6c757d' }}>to</span>
+            <span style={{ color: '#6c757d' }}>{t('sections.meetingTo')}</span>
             <input
                 type="time"
                 className="db-input"
@@ -34,7 +47,7 @@ function MeetingRow({ meeting, onChange, onRemove }) {
             <button
                 type="button"
                 onClick={onRemove}
-                title="Remove this meeting time"
+                title={t('sections.removeMeeting')}
                 style={{ background: 'none', border: 'none', color: '#dc3545', cursor: 'pointer', fontWeight: 'bold', fontSize: '1rem' }}
             >
                 ×
@@ -44,6 +57,7 @@ function MeetingRow({ meeting, onChange, onRemove }) {
 }
 
 function MeetingsEditor({ meetings, setMeetings }) {
+    const { t } = useLanguage();
     const addRow = () =>
         setMeetings([...meetings, { dayOfWeek: 'Monday', startTime: '09:00', endTime: '09:50' }]);
 
@@ -56,11 +70,11 @@ function MeetingsEditor({ meetings, setMeetings }) {
     return (
         <div>
             <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '6px', color: '#495057' }}>
-                Meeting Hours
+                {t('sections.meetingHours')}
             </label>
             {meetings.length === 0 && (
                 <p style={{ fontSize: '0.8rem', color: '#6c757d', margin: '0 0 8px' }}>
-                    No meeting times set yet - the section won't show up on students' calendars until you add at least one.
+                    {t('sections.noMeetings')}
                 </p>
             )}
             {meetings.map((m, i) => (
@@ -77,20 +91,26 @@ function MeetingsEditor({ meetings, setMeetings }) {
                 onClick={addRow}
                 style={{ background: '#e9ecef', color: '#212529' }}
             >
-                + Add meeting time
+                {t('sections.addMeeting')}
             </button>
         </div>
     );
 }
 
-function formatMeetingsForDisplay(meetings) {
-    if (!meetings || meetings.length === 0) return <span style={{ color: '#adb5bd' }}>No hours set</span>;
+function formatMeetingsForDisplay(meetings, t) {
+    if (!meetings || meetings.length === 0) return <span style={{ color: '#adb5bd' }}>{t('sections.noHours')}</span>;
     return meetings
-        .map((m) => `${m.dayOfWeek.slice(0, 3)} ${m.startTime.slice(0, 5)}-${m.endTime.slice(0, 5)}`)
+        .map((m) => {
+            const short = enumLabel(t, 'dayShort', m.dayOfWeek);
+            const day = short === m.dayOfWeek ? m.dayOfWeek.slice(0, 3) : short;
+            return `${day} ${m.startTime.slice(0, 5)}-${m.endTime.slice(0, 5)}`;
+        })
         .join(', ');
 }
 
 export default function SectionManagementA() {
+    const { t } = useLanguage();
+    const errorText = useApiError();
     const [searchParams] = useSearchParams();
     const highlightedSectionId = searchParams.get('sectionId');
     const highlightedRowRef = useRef(null);
@@ -132,11 +152,11 @@ export default function SectionManagementA() {
                 apiFetch('/api/people?pageSize=500', { method: 'GET' }),
                 apiFetch('/api/users', { method: 'GET' }),
             ]);
-            if (!secRes.ok) throw new Error(`Status: ${secRes.status}`);
-            if (!courseRes.ok) throw new Error(`Status: ${courseRes.status}`);
-            if (!semRes.ok) throw new Error(`Status: ${semRes.status}`);
-            if (!peopleRes.ok) throw new Error(`Status: ${peopleRes.status}`);
-            if (!usersRes.ok) throw new Error(`Status: ${usersRes.status}`);
+            if (!secRes.ok) throw new Error(await errorText(secRes));
+            if (!courseRes.ok) throw new Error(await errorText(courseRes));
+            if (!semRes.ok) throw new Error(await errorText(semRes));
+            if (!peopleRes.ok) throw new Error(await errorText(peopleRes));
+            if (!usersRes.ok) throw new Error(await errorText(usersRes));
             setSections(await secRes.json());
             setCourses(await courseRes.json());
             setSemesters(await semRes.json());
@@ -195,8 +215,7 @@ export default function SectionManagementA() {
                 }),
             });
             if (!res.ok) {
-                const data = await res.json().catch(() => null);
-                throw new Error(data?.message || `Status: ${res.status}`);
+                throw new Error(await errorText(res));
             }
             setNewSectionCode('');
             setNewCourseId('');
@@ -207,18 +226,18 @@ export default function SectionManagementA() {
             setShowAdd(false);
             await loadAll();
         } catch (err) {
-            alert(`Could not create section: ${err.message}`);
+            alert(t('sections.createFailed', { reason: err.message }));
         }
     };
 
     const handleDelete = async (id) => {
-        if (!window.confirm('Delete this section?')) return;
+        if (!window.confirm(t('sections.confirmDelete'))) return;
         try {
             const res = await apiFetch(`/api/sections/${id}`, { method: 'DELETE' });
-            if (!res.ok) throw new Error(`Status: ${res.status}`);
+            if (!res.ok) throw new Error(await errorText(res));
             await loadAll();
         } catch (err) {
-            alert(`Could not delete section: ${err.message}`);
+            alert(t('sections.deleteFailed', { reason: err.message }));
         }
     };
 
@@ -246,13 +265,12 @@ export default function SectionManagementA() {
                 }),
             });
             if (!res.ok) {
-                const data = await res.json().catch(() => null);
-                throw new Error(data?.message || `Status: ${res.status}`);
+                throw new Error(await errorText(res));
             }
             setEditingSection(null);
             await loadAll();
         } catch (err) {
-            alert(`Could not save section: ${err.message}`);
+            alert(t('sections.saveFailed', { reason: err.message }));
         } finally {
             setSavingEdit(false);
         }
@@ -266,22 +284,22 @@ export default function SectionManagementA() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ personID: Number(staffPersonId), role: staffRole }),
             });
-            if (!res.ok) throw new Error(`Status: ${res.status}`);
+            if (!res.ok) throw new Error(await errorText(res));
             setAddStaffFor(null);
             setStaffPersonId('');
             await loadAll();
         } catch (err) {
-            alert(`Could not add staff: ${err.message}`);
+            alert(t('sections.addStaffFailed', { reason: err.message }));
         }
     };
 
     const handleRemoveStaff = async (sectionId, personId) => {
         try {
             const res = await apiFetch(`/api/sections/${sectionId}/staff/${personId}`, { method: 'DELETE' });
-            if (!res.ok) throw new Error(`Status: ${res.status}`);
+            if (!res.ok) throw new Error(await errorText(res));
             await loadAll();
         } catch (err) {
-            alert(`Could not remove staff: ${err.message}`);
+            alert(t('sections.removeStaffFailed', { reason: err.message }));
         }
     };
 
@@ -291,8 +309,8 @@ export default function SectionManagementA() {
         }
     }, [highlightedSectionId, sections]);
 
-    if (loading) return <div style={{ padding: '24px' }}>Loading...</div>;
-    if (error) return <div style={{ padding: '24px', color: 'red' }}>Couldn't load sections: {error}</div>;
+    if (loading) return <div style={{ padding: '24px' }}>{t('common.loading')}</div>;
+    if (error) return <div style={{ padding: '24px', color: 'red' }}>{t('sections.loadFailed', { reason: error })}</div>;
 
     return (
         <div style={{ padding: '24px', flex: 1 }}>
@@ -307,38 +325,38 @@ export default function SectionManagementA() {
       `}</style>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                <h2 style={{ margin: 0, fontSize: '1.3rem', color: '#212529' }}>Section Management</h2>
+                <h2 style={{ margin: 0, fontSize: '1.3rem', color: '#212529' }}>{t('sections.title')}</h2>
                 <button className="db-btn" style={{ background: '#645067', color: '#fff' }} onClick={() => setShowAdd(!showAdd)}>
-                    {showAdd ? 'Cancel' : '+ Add Section'}
+                    {showAdd ? t('common.cancel') : t('sections.addSection')}
                 </button>
             </div>
             <p style={{ margin: '0 0 16px', fontSize: '0.85rem', color: '#6c757d' }}>
-                Course sections and instructor staffing.
+                {t('sections.subtitle')}
             </p>
 
             {showAdd && (
                 <form onSubmit={handleAdd} style={{ background: '#fff', border: '1px solid #dee2e6', borderRadius: '6px', padding: '16px', marginBottom: '16px' }}>
                     <div style={{ display: 'flex', gap: '10px', marginBottom: '14px', flexWrap: 'wrap' }}>
-                        <input type="text" placeholder="Section code" value={newSectionCode} onChange={(e) => setNewSectionCode(e.target.value)} className="db-input" required style={{ width: '120px' }} />
+                        <input type="text" placeholder={t('sections.sectionCode')} value={newSectionCode} onChange={(e) => setNewSectionCode(e.target.value)} className="db-input" required style={{ width: '120px' }} />
                         <select value={newCourseId} onChange={(e) => setNewCourseId(e.target.value)} className="db-input" required>
-                            <option value="">Select course...</option>
+                            <option value="">{t('sections.selectCourse')}</option>
                             {courses.map((c) => (
                                 <option key={c.id} value={c.id}>{c.courseCode} — {c.courseName}</option>
                             ))}
                         </select>
                         <select value={newSemesterId} onChange={(e) => setNewSemesterId(e.target.value)} className="db-input" required>
-                            <option value="">Select semester...</option>
+                            <option value="">{t('sections.selectSemester')}</option>
                             {semesters.map((s) => (
                                 <option key={s.id} value={s.id}>{s.name}</option>
                             ))}
                         </select>
-                        <input type="number" placeholder="Capacity" value={newCapacity} onChange={(e) => setNewCapacity(e.target.value)} className="db-input" required style={{ width: '100px' }} />
+                        <input type="number" placeholder={t('sections.capacity')} value={newCapacity} onChange={(e) => setNewCapacity(e.target.value)} className="db-input" required style={{ width: '100px' }} />
                         <select
                             value={newStaffRole}
                             onChange={(e) => { setNewStaffRole(e.target.value); setNewStaffPersonId(''); }}
                             className="db-input"
                         >
-                            {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                            {ROLES.map((r) => <option key={r} value={r}>{roleLabel(t, r)}</option>)}
                         </select>
                         <PersonSearchSelect people={getEligiblePeople(newStaffRole)} value={newStaffPersonId} onChange={setNewStaffPersonId} role={newStaffRole} />
                     </div>
@@ -347,7 +365,7 @@ export default function SectionManagementA() {
                         <MeetingsEditor meetings={newMeetings} setMeetings={setNewMeetings} />
                     </div>
 
-                    <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }}>Save</button>
+                    <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }}>{t('common.save')}</button>
                 </form>
             )}
 
@@ -355,12 +373,12 @@ export default function SectionManagementA() {
                 <table className="db-table">
                     <thead>
                         <tr>
-                            <th>Course</th>
-                            <th>Section</th>
-                            <th>Semester</th>
-                            <th>Capacity</th>
-                            <th>Meeting Hours</th>
-                            <th>Staff</th>
+                            <th>{t('sections.col.course')}</th>
+                            <th>{t('sections.col.section')}</th>
+                            <th>{t('sections.col.semester')}</th>
+                            <th>{t('sections.capacity')}</th>
+                            <th>{t('sections.meetingHours')}</th>
+                            <th>{t('sections.col.staff')}</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -376,29 +394,29 @@ export default function SectionManagementA() {
                                 <td>{s.semesterName}</td>
                                 <td>{s.enrolledCount}/{s.capacity}</td>
                                 <td style={{ fontSize: '0.8rem', color: '#495057' }}>
-                                    {formatMeetingsForDisplay(s.meetings)}
+                                    {formatMeetingsForDisplay(s.meetings, t)}
                                 </td>
                                 <td>
                                     {s.staff.map((st) => (
                                         <span key={st.personId} className="staff-pill">
-                                            {st.firstName} {st.lastName} ({st.role})
+                                            {t('sections.staffPill', { first: st.firstName, last: st.lastName, role: roleLabel(t, st.role) })}
                                             <button onClick={() => handleRemoveStaff(s.id, st.personId)} style={{ background: 'none', border: 'none', color: '#dc3545', cursor: 'pointer', fontWeight: 'bold' }}>×</button>
                                         </span>
                                     ))}
-                                    <button className="db-btn" style={{ background: '#7b2cbf', color: '#fff' }} onClick={() => setAddStaffFor(s.id)}>+ Staff</button>
+                                    <button className="db-btn" style={{ background: '#7b2cbf', color: '#fff' }} onClick={() => setAddStaffFor(s.id)}>{t('sections.addStaffButton')}</button>
                                 </td>
                                 <td style={{ whiteSpace: 'nowrap' }}>
                                     <button className="db-btn" style={{ background: '#3b7ddd', color: '#fff', marginRight: '6px' }} onClick={() => openEdit(s)}>
-                                        Edit
+                                        {t('common.edit')}
                                     </button>
                                     <button className="db-btn" style={{ background: '#d9534f', color: '#fff' }} onClick={() => handleDelete(s.id)}>
-                                        Delete
+                                        {t('common.delete')}
                                     </button>
                                 </td>
                             </tr>
                         ))}
                         {sections.length === 0 && (
-                            <tr><td colSpan="7" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>No sections.</td></tr>
+                            <tr><td colSpan="7" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>{t('sections.noSections')}</td></tr>
                         )}
                     </tbody>
                 </table>
@@ -407,21 +425,21 @@ export default function SectionManagementA() {
             {addStaffFor && (
                 <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <form onSubmit={handleAddStaff} style={{ background: '#fff', padding: '20px', borderRadius: '6px', width: '360px' }}>
-                        <h3 style={{ marginTop: 0 }}>Add Staff</h3>
+                        <h3 style={{ marginTop: 0 }}>{t('sections.addStaffTitle')}</h3>
                         <select
                             value={staffRole}
                             onChange={(e) => { setStaffRole(e.target.value); setStaffPersonId(''); }}
                             className="db-input"
                             style={{ width: '100%', marginBottom: '10px' }}
                         >
-                            {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                            {ROLES.map((r) => <option key={r} value={r}>{roleLabel(t, r)}</option>)}
                         </select>
                         <div style={{ marginBottom: '16px' }}>
                             <PersonSearchSelect people={getEligiblePeople(staffRole)} value={staffPersonId} onChange={setStaffPersonId} role={staffRole} width="100%" />
                         </div>
                         <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                            <button type="button" className="db-btn" onClick={() => setAddStaffFor(null)}>Cancel</button>
-                            <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }}>Add</button>
+                            <button type="button" className="db-btn" onClick={() => setAddStaffFor(null)}>{t('common.cancel')}</button>
+                            <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }}>{t('common.add')}</button>
                         </div>
                     </form>
                 </div>
@@ -431,11 +449,11 @@ export default function SectionManagementA() {
                 <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
                     <form onSubmit={handleEditSave} style={{ background: '#fff', padding: '20px', borderRadius: '6px', width: '420px', maxHeight: '85vh', overflowY: 'auto' }}>
                         <h3 style={{ marginTop: 0 }}>
-                            Edit Section — {editingSection.courseName}
+                            {t('sections.editTitle', { courseName: editingSection.courseName })}
                         </h3>
                         <div style={{ display: 'flex', gap: '10px', marginBottom: '14px' }}>
                             <div style={{ flex: 1 }}>
-                                <label style={{ display: 'block', fontSize: '0.8rem', color: '#495057', marginBottom: '4px' }}>Section code</label>
+                                <label style={{ display: 'block', fontSize: '0.8rem', color: '#495057', marginBottom: '4px' }}>{t('sections.sectionCode')}</label>
                                 <input
                                     type="text"
                                     className="db-input"
@@ -446,7 +464,7 @@ export default function SectionManagementA() {
                                 />
                             </div>
                             <div style={{ width: '120px' }}>
-                                <label style={{ display: 'block', fontSize: '0.8rem', color: '#495057', marginBottom: '4px' }}>Capacity</label>
+                                <label style={{ display: 'block', fontSize: '0.8rem', color: '#495057', marginBottom: '4px' }}>{t('sections.capacity')}</label>
                                 <input
                                     type="number"
                                     className="db-input"
@@ -463,9 +481,9 @@ export default function SectionManagementA() {
                         </div>
 
                         <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                            <button type="button" className="db-btn" onClick={() => setEditingSection(null)}>Cancel</button>
+                            <button type="button" className="db-btn" onClick={() => setEditingSection(null)}>{t('common.cancel')}</button>
                             <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }} disabled={savingEdit}>
-                                {savingEdit ? 'Saving...' : 'Save Changes'}
+                                {savingEdit ? t('common.saving') : t('sections.saveChanges')}
                             </button>
                         </div>
                     </form>
@@ -476,20 +494,21 @@ export default function SectionManagementA() {
 }
 
 function PersonSearchSelect({ people, value, onChange, role, width = '220px' }) {
+    const { t, fmt } = useLanguage();
     const [query, setQuery] = useState('');
     const [open, setOpen] = useState(false);
 
     const selectedPerson = people.find((p) => String(p.personId) === String(value));
-    const placeholder = `Select ${role === 'Instructor' ? 'instructor' : 'student'}...`;
+    const placeholder = role === 'Instructor' ? t('sections.selectInstructor') : t('sections.selectStudent');
 
     const sortedPeople = [...people].sort((a, b) => {
-        const lastCompare = a.lastName.localeCompare(b.lastName);
+        const lastCompare = fmt.compare(a.lastName, b.lastName);
         if (lastCompare !== 0) return lastCompare;
-        return a.firstName.localeCompare(b.firstName);
+        return fmt.compare(a.firstName, b.firstName);
     });
 
     const filtered = sortedPeople.filter((p) =>
-        `${p.firstName} ${p.lastName}`.toLowerCase().includes(query.toLowerCase())
+        fmt.includes(`${p.firstName} ${p.lastName}`, query)
     );
 
     return (
@@ -507,7 +526,7 @@ function PersonSearchSelect({ people, value, onChange, role, width = '220px' }) 
             {open && (
                 <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: '#fff', border: '1px solid #ced4da', borderRadius: '4px', maxHeight: '220px', overflowY: 'auto', zIndex: 20, boxShadow: '0 4px 10px rgba(0,0,0,0.1)' }}>
                     {filtered.length === 0 && (
-                        <div style={{ padding: '8px 12px', color: '#6c757d', fontSize: '0.82rem' }}>No matches</div>
+                        <div style={{ padding: '8px 12px', color: '#6c757d', fontSize: '0.82rem' }}>{t('sections.noMatches')}</div>
                     )}
                     {filtered.map((p) => (
                         <div

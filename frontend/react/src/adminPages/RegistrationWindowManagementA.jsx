@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { apiFetch } from '../utils/api';
+import { useLanguage } from '../i18n/LanguageContext';
+import { useApiError } from '../i18n/apiError';
 
 function toLocalInputValue(isoString) {
     if (!isoString) return '';
@@ -16,6 +18,8 @@ function toIsoOrNull(localValue) {
 }
 
 export default function RegistrationWindowManagementA() {
+    const { t, fmt } = useLanguage();
+    const errorText = useApiError();
     const [semesters, setSemesters] = useState([]);
     const [sections, setSections] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -36,8 +40,8 @@ export default function RegistrationWindowManagementA() {
                 apiFetch('/api/semesters', { method: 'GET' }),
                 apiFetch('/api/sections', { method: 'GET' }),
             ]);
-            if (!semRes.ok) throw new Error(`Status: ${semRes.status}`);
-            if (!secRes.ok) throw new Error(`Status: ${secRes.status}`);
+            if (!semRes.ok) throw new Error(await errorText(semRes));
+            if (!secRes.ok) throw new Error(await errorText(secRes));
 
             const semData = await semRes.json();
             const secData = await secRes.json();
@@ -76,8 +80,8 @@ export default function RegistrationWindowManagementA() {
         () => sections
             .filter((s) => s.semesterID === selectedSemesterId)
             .slice()
-            .sort((a, b) => `${a.courseName} ${a.sectionCode}`.localeCompare(`${b.courseName} ${b.sectionCode}`)),
-        [sections, selectedSemesterId]
+            .sort((a, b) => fmt.compare(`${a.courseName} ${a.sectionCode}`, `${b.courseName} ${b.sectionCode}`)),
+        [sections, selectedSemesterId, fmt]
     );
 
     const handleSaveSemesterWindow = async (e) => {
@@ -94,13 +98,12 @@ export default function RegistrationWindowManagementA() {
                 }),
             });
             if (!res.ok) {
-                const errData = await res.json().catch(() => null);
-                throw new Error(errData?.message || `Status: ${res.status}`);
+                throw new Error(await errorText(res));
             }
             const updated = await res.json();
             setSemesters((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
         } catch (err) {
-            alert(`Could not update the semester's registration window: ${err.message}`);
+            alert(t('registrationWindow.updateSemesterFailed', { reason: err.message }));
         } finally {
             setSavingSemester(false);
         }
@@ -134,8 +137,7 @@ export default function RegistrationWindowManagementA() {
                 }),
             });
             if (!res.ok) {
-                const errData = await res.json().catch(() => null);
-                throw new Error(errData?.message || `Status: ${res.status}`);
+                throw new Error(await errorText(res));
             }
             const updated = await res.json();
             setSections((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
@@ -145,14 +147,14 @@ export default function RegistrationWindowManagementA() {
                 return next;
             });
         } catch (err) {
-            alert(`Could not update this section's registration window: ${err.message}`);
+            alert(t('registrationWindow.updateSectionFailed', { reason: err.message }));
         } finally {
             setSavingSectionId(null);
         }
     }
 
-    if (loading) return <div style={{ padding: '24px' }}>Loading...</div>;
-    if (error) return <div style={{ padding: '24px', color: 'red' }}>Couldn't load registration windows: {error}</div>;
+    if (loading) return <div style={{ padding: '24px' }}>{t('common.loading')}</div>;
+    if (error) return <div style={{ padding: '24px', color: 'red' }}>{t('registrationWindow.loadFailed', { reason: error })}</div>;
 
     return (
         <div style={{ padding: '24px', flex: 1 }}>
@@ -165,15 +167,14 @@ export default function RegistrationWindowManagementA() {
         .rw-inherit-note { font-size: 0.72rem; color: #adb5bd; font-style: italic; }
       `}</style>
 
-            <h2 style={{ margin: '0 0 4px', fontSize: '1.3rem', color: '#212529' }}>Registration</h2>
+            <h2 style={{ margin: '0 0 4px', fontSize: '1.3rem', color: '#212529' }}>{t('registrationWindow.title')}</h2>
             <p style={{ margin: '0 0 16px', fontSize: '0.85rem', color: '#6c757d' }}>
-                Restrict when students may self-register for courses. Set a default window for a whole semester,
-                and optionally override the open or close date for individual sections.
+                {t('registrationWindow.subtitle')}
             </p>
 
             <div style={{ marginBottom: '20px' }}>
                 <label style={{ fontSize: '0.85rem', fontWeight: 600, color: '#495057', marginRight: '10px' }}>
-                    Semester:
+                    {t('registrationWindow.semesterLabel')}
                 </label>
                 <select
                     className="db-input"
@@ -181,7 +182,7 @@ export default function RegistrationWindowManagementA() {
                     onChange={(e) => setSelectedSemesterId(Number(e.target.value))}
                 >
                     {semesters.map((s) => (
-                        <option key={s.id} value={s.id}>{s.name}{s.isActive ? ' (active)' : ''}</option>
+                        <option key={s.id} value={s.id}>{s.isActive ? t('registrationWindow.semesterActive', { name: s.name }) : s.name}</option>
                     ))}
                 </select>
             </div>
@@ -197,7 +198,7 @@ export default function RegistrationWindowManagementA() {
                 >
                     <div>
                         <div style={{ fontSize: '0.78rem', color: '#495057', marginBottom: '4px', fontWeight: 600 }}>
-                            Semester default open
+                            {t('registrationWindow.defaultOpen')}
                         </div>
                         <input
                             type="datetime-local"
@@ -208,7 +209,7 @@ export default function RegistrationWindowManagementA() {
                     </div>
                     <div>
                         <div style={{ fontSize: '0.78rem', color: '#495057', marginBottom: '4px', fontWeight: 600 }}>
-                            Semester default close
+                            {t('registrationWindow.defaultClose')}
                         </div>
                         <input
                             type="datetime-local"
@@ -218,11 +219,10 @@ export default function RegistrationWindowManagementA() {
                         />
                     </div>
                     <button type="submit" className="db-btn" style={{ background: '#645067', color: '#fff' }} disabled={savingSemester}>
-                        {savingSemester ? 'Saving...' : 'Save default window'}
+                        {savingSemester ? t('common.saving') : t('registrationWindow.saveDefault')}
                     </button>
                     <span style={{ fontSize: '0.78rem', color: '#6c757d' }}>
-                        Leave blank for no restriction on that side. Applies to every section in this semester
-                        that doesn't have its own override below.
+                        {t('registrationWindow.defaultHint')}
                     </span>
                 </form>
             )}
@@ -231,10 +231,10 @@ export default function RegistrationWindowManagementA() {
                 <table className="db-table">
                     <thead>
                         <tr>
-                            <th>Course</th>
-                            <th>Section</th>
-                            <th>Override Open</th>
-                            <th>Override Close</th>
+                            <th>{t('registrationWindow.col.course')}</th>
+                            <th>{t('registrationWindow.col.section')}</th>
+                            <th>{t('registrationWindow.col.overrideOpen')}</th>
+                            <th>{t('registrationWindow.col.overrideClose')}</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -254,7 +254,7 @@ export default function RegistrationWindowManagementA() {
                                             onChange={(e) => setFieldValue(section.id, 'open', e.target.value)}
                                         />
                                         {!fieldValue(section, 'open') && (
-                                            <div className="rw-inherit-note">inherits semester default</div>
+                                            <div className="rw-inherit-note">{t('registrationWindow.inherits')}</div>
                                         )}
                                     </td>
                                     <td>
@@ -265,7 +265,7 @@ export default function RegistrationWindowManagementA() {
                                             onChange={(e) => setFieldValue(section.id, 'close', e.target.value)}
                                         />
                                         {!fieldValue(section, 'close') && (
-                                            <div className="rw-inherit-note">inherits semester default</div>
+                                            <div className="rw-inherit-note">{t('registrationWindow.inherits')}</div>
                                         )}
                                     </td>
                                     <td style={{ display: 'flex', gap: '6px' }}>
@@ -275,7 +275,7 @@ export default function RegistrationWindowManagementA() {
                                             disabled={isSaving}
                                             onClick={() => handleSaveSection(section)}
                                         >
-                                            {isSaving ? 'Saving...' : 'Save'}
+                                            {isSaving ? t('common.saving') : t('common.save')}
                                         </button>
                                         {hasOverride && (
                                             <button
@@ -284,7 +284,7 @@ export default function RegistrationWindowManagementA() {
                                                 disabled={isSaving}
                                                 onClick={() => clearSectionOverride(section.id)}
                                             >
-                                                Clear
+                                                {t('common.clear')}
                                             </button>
                                         )}
                                     </td>
@@ -292,7 +292,7 @@ export default function RegistrationWindowManagementA() {
                             );
                         })}
                         {sectionsInSemester.length === 0 && (
-                            <tr><td colSpan="5" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>No sections in this semester.</td></tr>
+                            <tr><td colSpan="5" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>{t('registrationWindow.noSections')}</td></tr>
                         )}
                     </tbody>
                 </table>

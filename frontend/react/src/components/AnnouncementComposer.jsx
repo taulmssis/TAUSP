@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { apiFetch } from '../utils/api';
 import { getUserRoleFromToken } from '../utils/jwt';
+import { useLanguage } from '../i18n/LanguageContext';
+import { useApiError } from '../i18n/apiError';
 
 // Shared "post an announcement" form used by every role that can post one.
 //
@@ -13,7 +15,12 @@ import { getUserRoleFromToken } from '../utils/jwt';
 // 'All', which only Admin is allowed to send - so every non-admin post
 // 403'd. This component builds the right scope options (and the matching
 // department/section picker) for whichever role is actually posting.
+//
+// Localization: this component is also rendered by the instructor and coordinator pages, which have no
+// LanguageProvider. useLanguage() then returns the English defaults, so those roles see exactly the old text.
 export default function AnnouncementComposer({ onPosted, onCancel }) {
+  const { t } = useLanguage();
+  const errorText = useApiError();
   const role = (getUserRoleFromToken() || '').toLowerCase();
   const isAdmin = role === 'admin';
   const isDepartmentHead = role === 'departmenthead';
@@ -52,8 +59,8 @@ export default function AnnouncementComposer({ onPosted, onCancel }) {
             apiFetch('/api/departments', { method: 'GET' }),
             apiFetch('/api/sections', { method: 'GET' }),
           ]);
-          if (!deptRes.ok) throw new Error(`Could not load departments (Status: ${deptRes.status})`);
-          if (!secRes.ok) throw new Error(`Could not load sections (Status: ${secRes.status})`);
+          if (!deptRes.ok) throw new Error(t('announcements.composer.loadDepartmentsFailed', { reason: await errorText(deptRes) }));
+          if (!secRes.ok) throw new Error(t('announcements.composer.loadSectionsFailed', { reason: await errorText(secRes) }));
           const deptData = await deptRes.json();
           const secData = await secRes.json();
           if (cancelled) return;
@@ -64,8 +71,8 @@ export default function AnnouncementComposer({ onPosted, onCancel }) {
             apiFetch('/api/instructors/me/profile', { method: 'GET' }),
             apiFetch('/api/instructors/me/my-courses', { method: 'GET' }),
           ]);
-          if (!profileRes.ok) throw new Error(`Could not load your profile (Status: ${profileRes.status})`);
-          if (!coursesRes.ok) throw new Error(`Could not load your sections (Status: ${coursesRes.status})`);
+          if (!profileRes.ok) throw new Error(t('announcements.composer.loadProfileFailed', { reason: await errorText(profileRes) }));
+          if (!coursesRes.ok) throw new Error(t('announcements.composer.loadMySectionsFailed', { reason: await errorText(coursesRes) }));
           const profileData = await profileRes.json();
           const coursesData = await coursesRes.json();
           if (cancelled) return;
@@ -73,13 +80,13 @@ export default function AnnouncementComposer({ onPosted, onCancel }) {
           setSections(Array.isArray(coursesData) ? coursesData : coursesData?.data || []);
         } else {
           const coursesRes = await apiFetch('/api/instructors/me/my-courses', { method: 'GET' });
-          if (!coursesRes.ok) throw new Error(`Could not load your sections (Status: ${coursesRes.status})`);
+          if (!coursesRes.ok) throw new Error(t('announcements.composer.loadMySectionsFailed', { reason: await errorText(coursesRes) }));
           const coursesData = await coursesRes.json();
           if (cancelled) return;
           setSections(Array.isArray(coursesData) ? coursesData : coursesData?.data || []);
         }
       } catch (err) {
-        if (!cancelled) setOptionsError(err.message || 'Could not load posting options.');
+        if (!cancelled) setOptionsError(err.message || t('announcements.composer.loadOptionsFailed'));
       } finally {
         if (!cancelled) setLoadingOptions(false);
       }
@@ -96,11 +103,11 @@ export default function AnnouncementComposer({ onPosted, onCancel }) {
     setPostError('');
 
     if (scope === 'Department' && isAdmin && !departmentId) {
-      setPostError('Choose a department.');
+      setPostError(t('announcements.composer.chooseDepartment'));
       return;
     }
     if (scope === 'Section' && !sectionId) {
-      setPostError('Choose a section.');
+      setPostError(t('announcements.composer.chooseSection'));
       return;
     }
 
@@ -124,15 +131,14 @@ export default function AnnouncementComposer({ onPosted, onCancel }) {
       });
 
       if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        throw new Error(data?.message || `Status: ${res.status}`);
+        throw new Error(await errorText(res));
       }
 
       setTitle('');
       setContent('');
       if (onPosted) onPosted();
     } catch (err) {
-      setPostError(err.message || 'Failed to post announcement.');
+      setPostError(err.message || t('announcements.composer.postFailed'));
     } finally {
       setPosting(false);
     }
@@ -142,11 +148,13 @@ export default function AnnouncementComposer({ onPosted, onCancel }) {
     const code = s.courseCode || s.code;
     const secCode = s.sectionCode || s.sectionNumber || '';
     const name = s.courseName || s.title || '';
-    return code ? `${code} - Section ${secCode} (${name})` : `${name} - Section ${secCode}`;
+    return code
+      ? t('announcements.composer.sectionLabel', { code, secCode, name })
+      : t('announcements.composer.sectionLabelNoCode', { secCode, name });
   };
   const sectionValue = (s) => s.sectionId || s.id;
 
-  if (loadingOptions) return <p style={{ fontSize: '0.85rem', color: '#666' }}>Loading...</p>;
+  if (loadingOptions) return <p style={{ fontSize: '0.85rem', color: '#666' }}>{t('common.loading')}</p>;
   if (optionsError) return <p style={{ fontSize: '0.85rem', color: 'red' }}>{optionsError}</p>;
 
   return (
@@ -155,14 +163,14 @@ export default function AnnouncementComposer({ onPosted, onCancel }) {
 
       <input
         type="text"
-        placeholder="Title"
+        placeholder={t('announcements.composer.title')}
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         required
         style={{ padding: '6px', fontSize: '0.85rem', borderRadius: '4px', border: '1px solid #ccc' }}
       />
       <textarea
-        placeholder="Content"
+        placeholder={t('announcements.composer.content')}
         value={content}
         onChange={(e) => setContent(e.target.value)}
         required
@@ -173,7 +181,7 @@ export default function AnnouncementComposer({ onPosted, onCancel }) {
       {scopeOptions.length > 1 && (
         <div>
           <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '4px' }}>
-            Audience
+            {t('announcements.composer.audience')}
           </label>
           <select
             value={scope}
@@ -183,10 +191,10 @@ export default function AnnouncementComposer({ onPosted, onCancel }) {
             {scopeOptions.map((s) => (
               <option key={s} value={s}>
                 {s === 'All'
-                  ? 'Everyone (university-wide)'
+                  ? t('announcements.composer.scopeAll')
                   : s === 'Department'
-                  ? (isAdmin ? 'A specific department' : 'My department')
-                  : (isAdmin ? 'A specific section' : 'A section I teach')}
+                  ? (isAdmin ? t('announcements.composer.scopeDepartmentAdmin') : t('announcements.composer.scopeDepartmentMine'))
+                  : (isAdmin ? t('announcements.composer.scopeSectionAdmin') : t('announcements.composer.scopeSectionMine'))}
               </option>
             ))}
           </select>
@@ -200,7 +208,7 @@ export default function AnnouncementComposer({ onPosted, onCancel }) {
           required
           style={{ padding: '6px', fontSize: '0.85rem', borderRadius: '4px', border: '1px solid #ccc' }}
         >
-          <option value="">Select department...</option>
+          <option value="">{t('announcements.composer.selectDepartment')}</option>
           {departments.map((d) => (
             <option key={d.departmentId ?? d.id} value={d.departmentId ?? d.id}>
               {d.departmentName ?? d.name}
@@ -211,14 +219,14 @@ export default function AnnouncementComposer({ onPosted, onCancel }) {
 
       {scope === 'Department' && isDepartmentHead && (
         <p style={{ fontSize: '0.8rem', color: '#555', margin: 0 }}>
-          Posting to: <strong>{myDepartment?.name || 'your department'}</strong>
+          {t('announcements.composer.postingTo')} <strong>{myDepartment?.name || t('announcements.composer.yourDepartment')}</strong>
         </p>
       )}
 
       {scope === 'Section' && (
         sections.length === 0 ? (
           <p style={{ fontSize: '0.8rem', color: '#888', margin: 0 }}>
-            You aren't staffed on any sections yet.
+            {t('announcements.composer.noSections')}
           </p>
         ) : (
           <select
@@ -227,7 +235,7 @@ export default function AnnouncementComposer({ onPosted, onCancel }) {
             required
             style={{ padding: '6px', fontSize: '0.85rem', borderRadius: '4px', border: '1px solid #ccc' }}
           >
-            <option value="">Select section...</option>
+            <option value="">{t('announcements.composer.selectSection')}</option>
             {sections.map((s) => (
               <option key={sectionValue(s)} value={sectionValue(s)}>
                 {sectionLabel(s)}
@@ -239,7 +247,7 @@ export default function AnnouncementComposer({ onPosted, onCancel }) {
 
       {scope === 'All' && isAdmin && (
         <p style={{ fontSize: '0.8rem', color: '#a01220', margin: 0 }}>
-          This will be visible to every student, instructor, and department head.
+          {t('announcements.composer.visibleToAll')}
         </p>
       )}
 
@@ -250,7 +258,7 @@ export default function AnnouncementComposer({ onPosted, onCancel }) {
           disabled={posting}
           style={{ padding: '8px', fontSize: '0.8rem', borderRadius: '4px', cursor: 'pointer', border: 'none' }}
         >
-          {posting ? 'Posting...' : 'Post'}
+          {posting ? t('announcements.composer.posting') : t('announcements.composer.post')}
         </button>
         {onCancel && (
           <button
@@ -258,7 +266,7 @@ export default function AnnouncementComposer({ onPosted, onCancel }) {
             onClick={onCancel}
             style={{ padding: '8px', fontSize: '0.8rem', borderRadius: '4px', cursor: 'pointer', border: '1px solid #ccc', background: '#fff' }}
           >
-            Cancel
+            {t('common.cancel')}
           </button>
         )}
       </div>

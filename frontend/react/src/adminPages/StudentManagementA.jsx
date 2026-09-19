@@ -1,11 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../utils/api';
+import { useLanguage } from '../i18n/LanguageContext';
+import { enumLabel } from '../i18n/enumLabel';
+import { useApiError } from '../i18n/apiError';
 
 const STUDENT_ROLE_ID = 8;
 const YEAR_OPTIONS = [1, 2, 3, 4];
 
 export default function StudentManagementA() {
+    const { t, fmt } = useLanguage();
+    const errorText = useApiError();
+
     const [searchParams] = useSearchParams();
     const autoOpenedRef = useRef(false);
 
@@ -72,11 +78,11 @@ export default function StudentManagementA() {
                 apiFetch('/api/users', { method: 'GET' }),
                 apiFetch('/api/instructors', { method: 'GET' }),
             ]);
-            if (!studRes.ok) throw new Error(`Status: ${studRes.status}`);
-            if (!deptRes.ok) throw new Error(`Status: ${deptRes.status}`);
-            if (!peopleRes.ok) throw new Error(`Status: ${peopleRes.status}`);
-            if (!usersRes.ok) throw new Error(`Status: ${usersRes.status}`);
-            if (!instrRes.ok) throw new Error(`Status: ${instrRes.status}`);
+            if (!studRes.ok) throw new Error(await errorText(studRes));
+            if (!deptRes.ok) throw new Error(await errorText(deptRes));
+            if (!peopleRes.ok) throw new Error(await errorText(peopleRes));
+            if (!usersRes.ok) throw new Error(await errorText(usersRes));
+            if (!instrRes.ok) throw new Error(await errorText(instrRes));
             setStudents(await studRes.json());
             setDepartments(await deptRes.json());
             setPeople(await peopleRes.json());
@@ -126,7 +132,7 @@ export default function StudentManagementA() {
     const visibleStudents = students
         .filter(
             (st) =>
-                `${st.firstName} ${st.lastName}`.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                fmt.includes(`${st.firstName} ${st.lastName}`, searchQuery) ||
                 st.studentNumber.includes(searchQuery)
         )
         .slice()
@@ -139,7 +145,7 @@ export default function StudentManagementA() {
             const usernameB = (b.universityEmail && emailToUsername[b.universityEmail.toLowerCase()]) || '';
             if (!usernameA && usernameB) return 1;
             if (usernameA && !usernameB) return -1;
-            return usernameA.localeCompare(usernameB);
+            return fmt.compare(usernameA, usernameB);
         });
 
     const handleAdd = async (e) => {
@@ -172,7 +178,7 @@ export default function StudentManagementA() {
                         address: newAddress.trim() || null,
                     }),
                 });
-                if (!personRes.ok) throw new Error(`Could not create person (Status: ${personRes.status})`);
+                if (!personRes.ok) throw new Error(t('students.personCreateFailed', { reason: await errorText(personRes) }));
                 const personData = await personRes.json();
                 personId = personData.personId;
                 personWasCreatedHere = true;
@@ -191,12 +197,12 @@ export default function StudentManagementA() {
                         yearOfStudy: Number(newYearOfStudy),
                     }),
                 });
-                if (!studentRes.ok) throw new Error(`Status: ${studentRes.status}`);
+                if (!studentRes.ok) throw new Error(await errorText(studentRes));
                 const studentData = await studentRes.json();
                 studentId = studentData.id;
             } catch (studentErr) {
                 if (personWasCreatedHere) await rollbackPerson(personId);
-                throw new Error(`Could not create student record (${studentErr.message}).${personWasCreatedHere ? ' Rolled back — no partial record left behind.' : ''}`);
+                throw new Error(t(personWasCreatedHere ? 'students.recordFailedRolledBack' : 'students.recordFailed', { reason: studentErr.message }));
             }
 
             // Step 3: create the User record with Student role
@@ -210,16 +216,16 @@ export default function StudentManagementA() {
                         universityEmail: newUniversityEmail.trim(),
                     }),
                 });
-                if (!userRes.ok) throw new Error(`Status: ${userRes.status}`);
+                if (!userRes.ok) throw new Error(await errorText(userRes));
                 const userData = await userRes.json();
 
                 alert(
-                    `Student created.\nUsername: ${userData.username}\nTemporary password: ${userData.temporaryPassword}\n\nShare these with the student — they should change the password on first login.`
+                    t('students.createdAlert', { username: String(userData.username), password: String(userData.temporaryPassword) })
                 );
             } catch (userErr) {
                 await rollbackStudent(studentId);
                 if (personWasCreatedHere) await rollbackPerson(personId);
-                throw new Error(`Could not create user account (${userErr.message}).${personWasCreatedHere ? ' Rolled back — no partial record left behind.' : ' Student record was rolled back; the existing person is untouched.'}`);
+                throw new Error(t(personWasCreatedHere ? 'students.accountFailedRolledBack' : 'students.accountFailedUntouched', { reason: userErr.message }));
             }
 
             resetAddForm();
@@ -253,13 +259,13 @@ export default function StudentManagementA() {
     }
 
     const handleDelete = async (id) => {
-        if (!window.confirm('Delete this student?')) return;
+        if (!window.confirm(t('students.confirmDelete'))) return;
         try {
             const res = await apiFetch(`/api/students/${id}`, { method: 'DELETE' });
-            if (!res.ok) throw new Error(`Status: ${res.status}`);
+            if (!res.ok) throw new Error(await errorText(res));
             await loadAll();
         } catch (err) {
-            alert(`Could not delete student: ${err.message}`);
+            alert(t('students.deleteFailed', { reason: err.message }));
         }
     };
 
@@ -289,13 +295,12 @@ export default function StudentManagementA() {
                 }),
             });
             if (!res.ok) {
-                const data = await res.json().catch(() => null);
-                throw new Error(data?.message || `Status: ${res.status}`);
+                throw new Error(await errorText(res));
             }
             setEditingStudent(null);
             await loadAll();
         } catch (err) {
-            alert(`Could not save student: ${err.message}`);
+            alert(t('students.saveFailed', { reason: err.message }));
         } finally {
             setSavingEdit(false);
         }
@@ -315,8 +320,8 @@ export default function StudentManagementA() {
                 apiFetch(`/api/students/${student.id}/transcript`, { method: 'GET' }),
                 apiFetch(`/api/enrollments/by-student/${student.id}`, { method: 'GET' }),
             ]);
-            if (!transcriptRes.ok) throw new Error(`Status: ${transcriptRes.status}`);
-            if (!enrollmentsRes.ok) throw new Error(`Status: ${enrollmentsRes.status}`);
+            if (!transcriptRes.ok) throw new Error(await errorText(transcriptRes));
+            if (!enrollmentsRes.ok) throw new Error(await errorText(enrollmentsRes));
 
             const transcript = await transcriptRes.json();
             const enrollments = await enrollmentsRes.json();
@@ -357,10 +362,10 @@ export default function StudentManagementA() {
             autoOpenedRef.current = true;
             openView(match);
         }
-    }, [students, searchParams]);
+    }, [students, searchParams, errorText]);
 
-    if (loading) return <div style={{ padding: '24px' }}>Loading...</div>;
-    if (error) return <div style={{ padding: '24px', color: 'red' }}>Couldn't load students: {error}</div>;
+    if (loading) return <div style={{ padding: '24px' }}>{t('common.loading')}</div>;
+    if (error) return <div style={{ padding: '24px', color: 'red' }}>{t('students.loadFailed', { reason: error })}</div>;
 
     return (
         <div style={{ padding: '24px', flex: 1 }}>
@@ -377,13 +382,13 @@ export default function StudentManagementA() {
       `}</style>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                <h2 style={{ margin: 0, fontSize: '1.3rem', color: '#212529' }}>Student Management</h2>
+                <h2 style={{ margin: 0, fontSize: '1.3rem', color: '#212529' }}>{t('students.title')}</h2>
                 <button className="db-btn" style={{ background: '#645067', color: '#fff' }} onClick={() => setShowAdd(!showAdd)}>
-                    {showAdd ? 'Cancel' : '+ Add Student'}
+                    {showAdd ? t('common.cancel') : t('students.add')}
                 </button>
             </div>
             <p style={{ margin: '0 0 16px', fontSize: '0.85rem', color: '#6c757d' }}>
-                University-wide student roster and accounts. Click a row to see grades and enrollment.
+                {t('students.subtitle')}
             </p>
 
             {showAdd && (
@@ -402,16 +407,16 @@ export default function StudentManagementA() {
                 >
                     <div style={{ width: '100%', display: 'flex', gap: '8px', marginBottom: '4px' }}>
                         <button type="button" className={`mode-tab ${personMode === 'new' ? 'active' : ''}`} onClick={() => setPersonMode('new')}>
-                            New Person
+                            {t('students.newPerson')}
                         </button>
                         <button type="button" className={`mode-tab ${personMode === 'existing' ? 'active' : ''}`} onClick={() => setPersonMode('existing')}>
-                            Existing Person
+                            {t('students.existingPerson')}
                         </button>
                     </div>
 
                     {personMode === 'existing' ? (
                         <select value={existingPersonId} onChange={(e) => setExistingPersonId(e.target.value)} className="db-input" required style={{ flex: 1, minWidth: '200px' }}>
-                            <option value="">Select person...</option>
+                            <option value="">{t('students.selectPerson')}</option>
                             {people
                                 .filter((p) => !existingUserPersonIds.has(p.personId) && !existingInstructorPersonIds.has(p.personId))
                                 .map((p) => (
@@ -421,65 +426,65 @@ export default function StudentManagementA() {
                     ) : (
                         <>
                             <p style={{ width: '100%', margin: '0 0 4px', fontSize: '0.8rem', color: '#6c757d' }}>
-                                Creates a new Person, Student record, and User account together.
+                                {t('students.createsAll')}
                             </p>
 
-                            <input type="text" placeholder="First name" value={newFirstName} onChange={(e) => setNewFirstName(e.target.value)} className="db-input" required minLength={3} maxLength={20} style={{ width: '150px' }} />
-                            <input type="text" placeholder="Last name" value={newLastName} onChange={(e) => setNewLastName(e.target.value)} className="db-input" required minLength={3} maxLength={20} style={{ width: '150px' }} />
-                            <input type="text" placeholder="Father name" value={newFatherName} onChange={(e) => setNewFatherName(e.target.value)} className="db-input" required minLength={3} maxLength={20} style={{ width: '150px' }} />
+                            <input type="text" placeholder={t('common.firstName')} value={newFirstName} onChange={(e) => setNewFirstName(e.target.value)} className="db-input" required minLength={3} maxLength={20} style={{ width: '150px' }} />
+                            <input type="text" placeholder={t('common.lastName')} value={newLastName} onChange={(e) => setNewLastName(e.target.value)} className="db-input" required minLength={3} maxLength={20} style={{ width: '150px' }} />
+                            <input type="text" placeholder={t('students.fatherName')} value={newFatherName} onChange={(e) => setNewFatherName(e.target.value)} className="db-input" required minLength={3} maxLength={20} style={{ width: '150px' }} />
 
                             <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', color: '#495057' }}>
-                                Birth date
+                                {t('students.birthDate')}
                                 <input type="date" value={newBirthDate} onChange={(e) => setNewBirthDate(e.target.value)} className="db-input" required />
                             </label>
 
                             <select value={newGender} onChange={(e) => setNewGender(e.target.value)} className="db-input" required>
-                                <option value="" disabled>Select gender</option>
-                                <option value="Male">Male</option>
-                                <option value="Female">Female</option>
+                                <option value="" disabled>{t('students.selectGender')}</option>
+                                <option value="Male">{enumLabel(t, 'gender', 'Male')}</option>
+                                <option value="Female">{enumLabel(t, 'gender', 'Female')}</option>
                             </select>
 
-                            <input type="text" placeholder="Phone (optional)" value={newPhone} onChange={(e) => setNewPhone(e.target.value)} className="db-input" style={{ width: '150px' }} />
-                            <input type="email" placeholder="Personal email (optional)" value={newPersonalEmail} onChange={(e) => setNewPersonalEmail(e.target.value)} className="db-input" style={{ width: '200px' }} />
-                            <input type="text" placeholder="Nationality (optional)" value={newNationality} onChange={(e) => setNewNationality(e.target.value)} className="db-input" style={{ width: '150px' }} />
-                            <input type="text" placeholder="Country (optional)" value={newCountry} onChange={(e) => setNewCountry(e.target.value)} className="db-input" style={{ width: '130px' }} />
-                            <input type="text" placeholder="City (optional)" value={newCity} onChange={(e) => setNewCity(e.target.value)} className="db-input" style={{ width: '130px' }} />
-                            <input type="text" placeholder="Address (optional)" value={newAddress} onChange={(e) => setNewAddress(e.target.value)} className="db-input" style={{ width: '220px' }} />
+                            <input type="text" placeholder={t('students.phoneOptional')} value={newPhone} onChange={(e) => setNewPhone(e.target.value)} className="db-input" style={{ width: '150px' }} />
+                            <input type="email" placeholder={t('students.personalEmailOptional')} value={newPersonalEmail} onChange={(e) => setNewPersonalEmail(e.target.value)} className="db-input" style={{ width: '200px' }} />
+                            <input type="text" placeholder={t('students.nationalityOptional')} value={newNationality} onChange={(e) => setNewNationality(e.target.value)} className="db-input" style={{ width: '150px' }} />
+                            <input type="text" placeholder={t('students.countryOptional')} value={newCountry} onChange={(e) => setNewCountry(e.target.value)} className="db-input" style={{ width: '130px' }} />
+                            <input type="text" placeholder={t('students.cityOptional')} value={newCity} onChange={(e) => setNewCity(e.target.value)} className="db-input" style={{ width: '130px' }} />
+                            <input type="text" placeholder={t('students.addressOptional')} value={newAddress} onChange={(e) => setNewAddress(e.target.value)} className="db-input" style={{ width: '220px' }} />
                         </>
                     )}
 
                     <select value={newDepartmentId} onChange={(e) => setNewDepartmentId(e.target.value)} className="db-input" required style={{ width: '200px' }}>
-                        <option value="">Select department...</option>
+                        <option value="">{t('students.selectDepartment')}</option>
                         {departments.map((d) => (
                             <option key={d.departmentId} value={d.departmentId}>{d.departmentName}</option>
                         ))}
                     </select>
 
                     <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', color: '#495057' }}>
-                        Admission date
+                        {t('students.admissionDate')}
                         <input type="date" value={newAdmissionDate} onChange={(e) => setNewAdmissionDate(e.target.value)} className="db-input" required />
                     </label>
 
-                    <input type="number" step="0.01" placeholder="CGPA (optional)" value={newCGPA} onChange={(e) => setNewCGPA(e.target.value)} className="db-input" style={{ width: '120px' }} />
+                    <input type="number" step="0.01" placeholder={t('students.cgpaOptional')} value={newCGPA} onChange={(e) => setNewCGPA(e.target.value)} className="db-input" style={{ width: '120px' }} />
 
                     <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', color: '#495057' }}>
-                        Year of study
+                        {t('students.yearOfStudy')}
                         <select value={newYearOfStudy} onChange={(e) => setNewYearOfStudy(e.target.value)} className="db-input">
                             {YEAR_OPTIONS.map((y) => <option key={y} value={y}>{y}</option>)}
                         </select>
                     </label>
 
-                    <input type="email" placeholder="University email" value={newUniversityEmail} onChange={(e) => setNewUniversityEmail(e.target.value)} className="db-input" required style={{ width: '220px' }} />
+                    <input type="email" placeholder={t('students.universityEmail')} value={newUniversityEmail} onChange={(e) => setNewUniversityEmail(e.target.value)} className="db-input" required style={{ width: '220px' }} />
 
                     <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }} disabled={saving}>
-                        {saving ? 'Creating...' : 'Create Student'}
+                        {saving ? t('common.creating') : t('students.create')}
                     </button>
                 </form>
             )}
 
             <input
                 type="text"
-                placeholder="Search by name or ID..."
+                placeholder={t('students.searchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="db-input"
@@ -490,11 +495,11 @@ export default function StudentManagementA() {
                 <table className="db-table">
                     <thead>
                         <tr>
-                            <th>Student ID</th>
-                            <th>Name</th>
-                            <th>Department</th>
-                            <th>Year of Study</th>
-                            <th>CGPA</th>
+                            <th>{t('students.colStudentId')}</th>
+                            <th>{t('common.name')}</th>
+                            <th>{t('students.department')}</th>
+                            <th>{t('students.colYearOfStudy')}</th>
+                            <th>{t('students.cgpa')}</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -504,20 +509,20 @@ export default function StudentManagementA() {
                                 <td>{st.studentNumber}</td>
                                 <td>{st.firstName} {st.lastName}</td>
                                 <td>{st.departmentName}</td>
-                                <td>{st.isGraduated ? <span style={{ color: '#2b8a3e', fontWeight: 600 }}>Graduated</span> : st.yearOfStudy}</td>
+                                <td>{st.isGraduated ? <span style={{ color: '#2b8a3e', fontWeight: 600 }}>{t('students.graduated')}</span> : st.yearOfStudy}</td>
                                 <td>{st.currentCGPA ?? '—'}</td>
                                 <td style={{ whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
                                     <button className="db-btn" style={{ background: '#3b7ddd', color: '#fff', marginRight: '6px' }} onClick={() => openEdit(st)}>
-                                        Edit
+                                        {t('common.edit')}
                                     </button>
                                     <button className="db-btn" style={{ background: '#d9534f', color: '#fff' }} onClick={() => handleDelete(st.id)}>
-                                        Delete
+                                        {t('common.delete')}
                                     </button>
                                 </td>
                             </tr>
                         ))}
                         {visibleStudents.length === 0 && (
-                            <tr><td colSpan="6" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>No students matched your query.</td></tr>
+                            <tr><td colSpan="6" style={{ textAlign: 'center', color: '#6c757d', padding: '20px' }}>{t('students.empty')}</td></tr>
                         )}
                     </tbody>
                 </table>
@@ -527,10 +532,10 @@ export default function StudentManagementA() {
                 <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
                     <form onSubmit={handleEditSave} style={{ background: '#fff', padding: '20px', borderRadius: '6px', width: '380px' }}>
                         <h3 style={{ marginTop: 0 }}>
-                            Edit Student — {editingStudent.firstName} {editingStudent.lastName}
+                            {t('students.editTitle', { name: `${editingStudent.firstName} ${editingStudent.lastName}` })}
                         </h3>
                         <div style={{ marginBottom: '12px' }}>
-                            <label style={{ display: 'block', fontSize: '0.8rem', color: '#495057', marginBottom: '4px' }}>Department</label>
+                            <label style={{ display: 'block', fontSize: '0.8rem', color: '#495057', marginBottom: '4px' }}>{t('students.department')}</label>
                             <select
                                 value={editDepartmentId}
                                 onChange={(e) => setEditDepartmentId(e.target.value)}
@@ -538,14 +543,14 @@ export default function StudentManagementA() {
                                 style={{ width: '100%', boxSizing: 'border-box' }}
                                 required
                             >
-                                <option value="">Select department...</option>
+                                <option value="">{t('students.selectDepartment')}</option>
                                 {departments.map((d) => (
                                     <option key={d.departmentId} value={d.departmentId}>{d.departmentName}</option>
                                 ))}
                             </select>
                         </div>
                         <div style={{ marginBottom: '12px' }}>
-                            <label style={{ display: 'block', fontSize: '0.8rem', color: '#495057', marginBottom: '4px' }}>Admission date</label>
+                            <label style={{ display: 'block', fontSize: '0.8rem', color: '#495057', marginBottom: '4px' }}>{t('students.admissionDate')}</label>
                             <input
                                 type="date"
                                 className="db-input"
@@ -556,7 +561,7 @@ export default function StudentManagementA() {
                             />
                         </div>
                         <div style={{ marginBottom: '12px' }}>
-                            <label style={{ display: 'block', fontSize: '0.8rem', color: '#495057', marginBottom: '4px' }}>CGPA</label>
+                            <label style={{ display: 'block', fontSize: '0.8rem', color: '#495057', marginBottom: '4px' }}>{t('students.cgpa')}</label>
                             <input
                                 type="number"
                                 step="0.01"
@@ -569,7 +574,7 @@ export default function StudentManagementA() {
                             />
                         </div>
                         <div style={{ marginBottom: '12px' }}>
-                            <label style={{ display: 'block', fontSize: '0.8rem', color: '#495057', marginBottom: '4px' }}>Year of study</label>
+                            <label style={{ display: 'block', fontSize: '0.8rem', color: '#495057', marginBottom: '4px' }}>{t('students.yearOfStudy')}</label>
                             <select
                                 value={editYearOfStudy}
                                 onChange={(e) => setEditYearOfStudy(e.target.value)}
@@ -580,7 +585,7 @@ export default function StudentManagementA() {
                                 {YEAR_OPTIONS.map((y) => <option key={y} value={y}>{y}</option>)}
                             </select>
                             <p style={{ fontSize: '0.75rem', color: '#6c757d', margin: '4px 0 0' }}>
-                                Normally advanced automatically at the start of each Fall semester - edit here only to correct it.
+                                {t('students.yearHint')}
                             </p>
                         </div>
                         <div style={{ marginBottom: '16px' }}>
@@ -590,13 +595,13 @@ export default function StudentManagementA() {
                                     checked={editIsGraduated}
                                     onChange={(e) => setEditIsGraduated(e.target.checked)}
                                 />
-                                Graduated
+                                {t('students.graduated')}
                             </label>
                         </div>
                         <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                            <button type="button" className="db-btn" onClick={() => setEditingStudent(null)}>Cancel</button>
+                            <button type="button" className="db-btn" onClick={() => setEditingStudent(null)}>{t('common.cancel')}</button>
                             <button type="submit" className="db-btn" style={{ background: '#2b8a3e', color: '#fff' }} disabled={savingEdit}>
-                                {savingEdit ? 'Saving...' : 'Save Changes'}
+                                {savingEdit ? t('common.saving') : t('students.saveChanges')}
                             </button>
                         </div>
                     </form>
@@ -621,35 +626,35 @@ export default function StudentManagementA() {
                             </button>
                         </div>
 
-                        {viewLoading && <p style={{ color: '#6c757d', fontSize: '0.85rem', marginTop: '14px' }}>Loading...</p>}
-                        {viewError && <p style={{ color: '#d9534f', fontSize: '0.85rem', marginTop: '14px' }}>Couldn't load student details: {viewError}</p>}
+                        {viewLoading && <p style={{ color: '#6c757d', fontSize: '0.85rem', marginTop: '14px' }}>{t('common.loading')}</p>}
+                        {viewError && <p style={{ color: '#d9534f', fontSize: '0.85rem', marginTop: '14px' }}>{t('students.loadDetailsFailed', { reason: viewError })}</p>}
 
                         {!viewLoading && !viewError && viewData && (
                             <>
                                 <div style={{ display: 'flex', gap: '10px', marginTop: '14px', marginBottom: '14px' }}>
                                     <div style={{ flex: 1, background: '#f8f9fa', border: '1px solid #e9ecef', borderRadius: '6px', padding: '10px 12px' }}>
-                                        <div style={{ fontSize: '0.72rem', color: '#6c757d', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Last Term GPA</div>
+                                        <div style={{ fontSize: '0.72rem', color: '#6c757d', textTransform: 'uppercase', letterSpacing: '0.03em' }}>{t('students.lastTermGpa')}</div>
                                         <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#212529' }}>
-                                            {viewData.lastTermGpa !== null ? viewData.lastTermGpa.toFixed(2) : '—'}
+                                            {viewData.lastTermGpa !== null ? fmt.fixed(viewData.lastTermGpa) : '—'}
                                         </div>
                                         {viewData.lastTermName && (
                                             <div style={{ fontSize: '0.72rem', color: '#6c757d' }}>{viewData.lastTermName}</div>
                                         )}
                                     </div>
                                     <div style={{ flex: 1, background: '#f8f9fa', border: '1px solid #e9ecef', borderRadius: '6px', padding: '10px 12px' }}>
-                                        <div style={{ fontSize: '0.72rem', color: '#6c757d', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Not Passed</div>
+                                        <div style={{ fontSize: '0.72rem', color: '#6c757d', textTransform: 'uppercase', letterSpacing: '0.03em' }}>{t('students.notPassed')}</div>
                                         <div style={{ fontSize: '1.15rem', fontWeight: 700, color: viewData.notPassedCourses.length > 0 ? '#d9534f' : '#212529' }}>
                                             {viewData.notPassedCourses.length}
                                         </div>
-                                        <div style={{ fontSize: '0.72rem', color: '#6c757d' }}>course{viewData.notPassedCourses.length === 1 ? '' : 's'}</div>
+                                        <div style={{ fontSize: '0.72rem', color: '#6c757d' }}>{t('students.courseUnit', { count: viewData.notPassedCourses.length })}</div>
                                     </div>
                                 </div>
 
                                 <h4 style={{ margin: '0 0 8px', fontSize: '0.85rem', color: '#495057', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                                    Enrolled Courses
+                                    {t('students.enrolledCourses')}
                                 </h4>
                                 {viewData.enrolledCourses.length === 0 && (
-                                    <p style={{ color: '#6c757d', fontSize: '0.85rem', margin: '0 0 14px' }}>Not currently enrolled in anything.</p>
+                                    <p style={{ color: '#6c757d', fontSize: '0.85rem', margin: '0 0 14px' }}>{t('students.notEnrolled')}</p>
                                 )}
                                 {viewData.enrolledCourses.map((e) => (
                                     <div
@@ -660,7 +665,9 @@ export default function StudentManagementA() {
                                             {e.courseCode ? `${e.courseCode} — ${e.courseName}` : e.courseName}
                                         </div>
                                         <div style={{ fontSize: '0.76rem', color: '#6c757d' }}>
-                                            Section {e.sectionCode}{e.instructor ? ` · ${e.instructor}` : ''}
+                                            {e.instructor
+                                                ? t('students.sectionWithInstructor', { code: e.sectionCode ?? '', instructor: e.instructor })
+                                                : t('students.section', { code: e.sectionCode ?? '' })}
                                         </div>
                                     </div>
                                 ))}
@@ -668,7 +675,7 @@ export default function StudentManagementA() {
                                 {viewData.notPassedCourses.length > 0 && (
                                     <>
                                         <h4 style={{ margin: '16px 0 8px', fontSize: '0.85rem', color: '#495057', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                                            Not Passed
+                                            {t('students.notPassed')}
                                         </h4>
                                         {viewData.notPassedCourses.map((c, i) => (
                                             <div
