@@ -96,8 +96,12 @@ namespace TAUPortal.Models.Enums
         AnnouncementCreated,
         AnnouncementUpdated,
         AnnouncementDeleted,
-
+        SectionRegistrationWindowUpdated,
         SemesterRegistrationWindowUpdated,
-        SectionRegistrationWindowUpdated
+        EnrollmentRegistrationAccepted,
+        EnrollmentRegistrationDeclined,
+        EnrollmentAcceptanceCancelled,
+        EnrollmentWithdrawalRequested,
+        EnrollmentWithdrawalDeclined
     }
 }

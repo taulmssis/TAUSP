@@ -25,5 +25,26 @@ namespace TAUPortal.Interfaces
 
         Task<ServiceResult<EnrollmentDto>> WithdrawEnrollmentForSelfAsync(
             CallerContext caller, int enrollmentId, CancellationToken cancellationToken = default);
+
+        // --- Department Head registration approval ---
+
+        Task<ServiceResult<EnrollmentDto>> AcceptRegistrationAsync(
+            CallerContext caller, int enrollmentId, CancellationToken cancellationToken = default);
+
+        Task<ServiceResult<EnrollmentDto>> DeclineRegistrationAsync(
+            CallerContext caller, int enrollmentId, CancellationToken cancellationToken = default);
+
+        Task<ServiceResult<EnrollmentDto>> CancelAcceptanceAsync(
+            CallerContext caller, int enrollmentId, CancellationToken cancellationToken = default);
+
+        Task<ServiceResult<AcceptAllResultDto>> AcceptAllForSectionAsync(
+            CallerContext caller, int sectionId, CancellationToken cancellationToken = default);
+
+
+        Task<ServiceResult<EnrollmentDto>> AcceptWithdrawalAsync(
+            CallerContext caller, int enrollmentId, CancellationToken cancellationToken = default);
+
+        Task<ServiceResult<EnrollmentDto>> DeclineWithdrawalAsync(
+            CallerContext caller, int enrollmentId, CancellationToken cancellationToken = default);
     }
 }

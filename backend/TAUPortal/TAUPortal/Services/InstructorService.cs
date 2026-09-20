@@ -3,6 +3,7 @@ using System.Linq.Expressions;
 using TAUPortal.Data;
 using TAUPortal.Dtos;
 using TAUPortal.Dtos.Course;
+using TAUPortal.Dtos.Enrollment;
 using TAUPortal.Dtos.Instructor;
 using TAUPortal.Dtos.Section;
 using TAUPortal.Dtos.Student;
@@ -122,7 +123,12 @@ namespace TAUPortal.Services
                     s.Course.CourseName,
                     s.Semester.Name,
                     s.Capacity,
-                    s.Enrollments.Count()))
+                    // FIX: was counting every Enrollment row regardless of status, so a
+                    // section with only Pending/Withdrawn/Declined rows (no one actually
+                    // accepted) showed a nonzero "enrolled" count.
+                    // CHANGED: a pending drop request still holds its seat until the
+                    // Department Head accepts it, so it still counts here too.
+                    s.Enrollments.Count(e => e.Status == EnrollmentStatus.Enrolled || e.Status == EnrollmentStatus.PendingWithdrawal)))
                 .ToListAsync(cancellationToken);
 
             return new ServiceResult<List<SectionDetailsDto>>
@@ -157,7 +163,14 @@ namespace TAUPortal.Services
 
             var students = await _context.Enrollments
                 .AsNoTracking()
-                .Where(e => e.SectionID == sectionId)
+                // FIX: was missing the status filter, so withdrawn/dropped enrollments (and any
+                // duplicate rows from a student who re-registered after withdrawing) still showed
+                // up as "enrolled" here.
+                // CHANGED: a student with a pending drop request still holds their seat
+                // (and stays in this roster) until the Department Head accepts it - this
+                // also keeps the roster count consistent with GetMySectionsAsync above.
+                .Where(e => e.SectionID == sectionId &&
+                    (e.Status == EnrollmentStatus.Enrolled || e.Status == EnrollmentStatus.PendingWithdrawal))
                 .Select(e => new StudentDetailsDto(
                     e.Student.ID,
                     e.Student.StudentNumber,
@@ -190,6 +203,57 @@ namespace TAUPortal.Services
                 Data = students
             };
         }
+
+        // Visibility for the "most important point" the user asked for: dropped/withdrawn
+        // students must still be seen by staff, just never mixed into the active enrolled
+        // list above. Same section-instructor authorization as GetMySectionStudentsAsync.
+        public async Task<ServiceResult<List<DroppedStudentDto>>> GetMySectionDroppedStudentsAsync(
+            int personId,
+            int sectionId,
+            CancellationToken cancellationToken = default)
+        {
+            var section = await _context.Sections
+                .Include(s => s.Staff)
+                .FirstOrDefaultAsync(s => s.ID == sectionId, cancellationToken);
+
+            if (section == null)
+            {
+                return Fail<List<DroppedStudentDto>>(ErrorType.NotFound, "Section not found.");
+            }
+
+            var isInstructor = section.Staff.Any(ss =>
+                ss.PersonID == personId &&
+                ss.Role == SectionRole.Instructor);
+
+            if (!isInstructor)
+            {
+                return Fail<List<DroppedStudentDto>>(ErrorType.Forbidden, "You are not authorized to access this section.");
+            }
+
+            var dropped = await _context.Enrollments
+                .AsNoTracking()
+                .Where(e => e.SectionID == sectionId &&
+                    (e.Status == EnrollmentStatus.Withdrawn || e.Status == EnrollmentStatus.Dropped))
+                .OrderByDescending(e => e.UpdatedAt)
+                .Select(e => new DroppedStudentDto(
+                    e.ID,
+                    e.Student.ID,
+                    e.Student.StudentNumber,
+                    e.Student.Person.FirstName,
+                    e.Student.Person.LastName,
+                    e.Student.Person.User != null ? e.Student.Person.User.UniversityEmail : e.Student.Person.PersonalEmail,
+                    e.Status.ToString(),
+                    e.EnrollDate,
+                    e.UpdatedAt))
+                .ToListAsync(cancellationToken);
+
+            return new ServiceResult<List<DroppedStudentDto>>
+            {
+                Success = true,
+                Data = dropped
+            };
+        }
+
         public async Task<ServiceResult<InstructorDetailsDto>> CreateInstructorAsync(
             InstructorCreateDto request,
             CancellationToken cancellationToken = default)
@@ -219,10 +283,6 @@ namespace TAUPortal.Services
                 return Fail<InstructorDetailsDto>(ErrorType.Conflict, "This person is already an instructor.");
             }
 
-            // A person can't be both a Student and an Instructor - without this check,
-            // any Student's Person record could be turned into an Instructor here (and
-            // from there, staffed onto sections as teaching staff), since nothing
-            // downstream re-checks whether they were already enrolled as a student.
             var existingStudent = await _context.Students
                 .AnyAsync(s => s.PersonID == request.PersonId, cancellationToken);
 
@@ -434,7 +494,7 @@ namespace TAUPortal.Services
                     s.Course.CourseName,
                     s.Semester.Name,
                     s.Capacity,
-                    s.Enrollments.Count()))
+                    s.Enrollments.Count(e => e.Status == EnrollmentStatus.Enrolled || e.Status == EnrollmentStatus.PendingWithdrawal)))
                 .ToListAsync(cancellationToken);
 
             return new ServiceResult<List<SectionDetailsDto>>
@@ -503,9 +563,6 @@ namespace TAUPortal.Services
                     s.Person.Gender,
                     _context.Semesters.Where(sem => sem.IsActive).Select(sem => sem.Name).FirstOrDefault(),
                     s.PersonID,
-                    // CHANGED: this is the endpoint StudentManagementC.jsx actually calls -
-                    // without this, "Enrolled Sections" had nothing to read from the wire
-                    // no matter what the frontend did with it.
                     s.Enrollments
                         .Where(e => e.Status == EnrollmentStatus.Enrolled)
                         .Select(e => new StudentEnrolledSectionDto(e.Section.ID, e.Section.Course.CourseCode, e.Section.SectionCode))
@@ -516,6 +573,160 @@ namespace TAUPortal.Services
             {
                 Success = true,
                 Data = students
+            };
+        }
+        public async Task<ServiceResult<RegistrationOverviewDto>> GetPendingRegistrationsForManagedDepartmentAsync(
+            int personId,
+            CancellationToken cancellationToken = default)
+        {
+            var departmentResult = await ResolveManagedDepartmentIdAsync(personId, cancellationToken);
+
+            if (!departmentResult.Success)
+            {
+                return Fail<RegistrationOverviewDto>(departmentResult.ErrorType, departmentResult.ErrorMessage);
+            }
+
+            var activeSemester = await _context.Semesters
+                .AsNoTracking()
+                .FirstOrDefaultAsync(sem => sem.IsActive, cancellationToken);
+
+            if (activeSemester == null)
+            {
+                return new ServiceResult<RegistrationOverviewDto>
+                {
+                    Success = true,
+                    Data = new RegistrationOverviewDto(null, false, null, null, new List<RegistrationCourseDto>())
+                };
+            }
+
+            bool registrationOpen = !(activeSemester.RegistrationCloseDate.HasValue &&
+                DateTime.UtcNow > activeSemester.RegistrationCloseDate.Value);
+
+            var raw = await _context.Sections
+                .AsNoTracking()
+                .Where(s => s.Course.DepartmentID == departmentResult.Data && s.SemesterID == activeSemester.ID)
+                .Select(s => new
+                {
+                    s.ID,
+                    s.SectionCode,
+                    s.Capacity,
+                    s.CourseID,
+                    s.Course.CourseCode,
+                    s.Course.CourseName,
+                    Registrations = s.Enrollments
+                        .Where(e => e.Status == EnrollmentStatus.PendingApproval
+                            || e.Status == EnrollmentStatus.Enrolled
+                            || e.Status == EnrollmentStatus.PendingWithdrawal)
+                        .Select(e => new
+                        {
+                            e.ID,
+                            e.StudentID,
+                            e.Student.StudentNumber,
+                            e.Student.Person.FirstName,
+                            e.Student.Person.LastName,
+                            Email = e.Student.Person.User != null ? e.Student.Person.User.UniversityEmail : e.Student.Person.PersonalEmail,
+                            e.Student.CurrentCGPA,
+                            Status = e.Status,
+                            e.EnrollDate
+                        })
+                        .ToList()
+                })
+                .Where(s => s.Registrations.Any(r => r.Status == EnrollmentStatus.PendingApproval))
+                .ToListAsync(cancellationToken);
+
+            var courses = raw
+                .GroupBy(s => new { s.CourseID, s.CourseCode, s.CourseName })
+                .Select(g => new RegistrationCourseDto(
+                    g.Key.CourseID,
+                    g.Key.CourseCode,
+                    g.Key.CourseName,
+                    g.Select(s => new RegistrationSectionDto(
+                        s.ID,
+                        s.SectionCode,
+                        s.Capacity,
+                        s.Registrations.Count(r => r.Status == EnrollmentStatus.Enrolled || r.Status == EnrollmentStatus.PendingWithdrawal),
+                        s.Registrations
+                            .Where(r => r.Status == EnrollmentStatus.PendingApproval)
+                            .OrderBy(r => r.ID)
+                            .Select(r => new RegistrationStudentDto(
+                                r.ID, r.StudentID, r.StudentNumber, r.FirstName, r.LastName, r.Email, r.CurrentCGPA, r.Status.ToString(), r.EnrollDate))
+                            .ToList(),
+                        s.Registrations
+                            .Where(r => r.Status == EnrollmentStatus.Enrolled)
+                            .OrderBy(r => r.StudentNumber)
+                            .Select(r => new RegistrationStudentDto(
+                                r.ID, r.StudentID, r.StudentNumber, r.FirstName, r.LastName, r.Email, r.CurrentCGPA, r.Status.ToString(), r.EnrollDate))
+                            .ToList()
+                    ))
+                    .OrderBy(sec => sec.SectionCode)
+                    .ToList()
+                ))
+                .OrderBy(c => c.CourseCode)
+                .ToList();
+
+            return new ServiceResult<RegistrationOverviewDto>
+            {
+                Success = true,
+                Data = new RegistrationOverviewDto(
+                    activeSemester.Name,
+                    registrationOpen,
+                    activeSemester.RegistrationOpenDate,
+                    activeSemester.RegistrationCloseDate,
+                    courses)
+            };
+        }
+        public async Task<ServiceResult<WithdrawalOverviewDto>> GetPendingWithdrawalsForManagedDepartmentAsync(
+            int personId,
+            CancellationToken cancellationToken = default)
+        {
+            var departmentResult = await ResolveManagedDepartmentIdAsync(personId, cancellationToken);
+
+            if (!departmentResult.Success)
+            {
+                return Fail<WithdrawalOverviewDto>(departmentResult.ErrorType, departmentResult.ErrorMessage);
+            }
+
+            var activeSemester = await _context.Semesters
+                .AsNoTracking()
+                .FirstOrDefaultAsync(sem => sem.IsActive, cancellationToken);
+
+            if (activeSemester == null)
+            {
+                return new ServiceResult<WithdrawalOverviewDto>
+                {
+                    Success = true,
+                    Data = new WithdrawalOverviewDto(null, false, new List<WithdrawalRequestDto>())
+                };
+            }
+
+            bool registrationOpen = !(activeSemester.RegistrationCloseDate.HasValue &&
+                DateTime.UtcNow > activeSemester.RegistrationCloseDate.Value);
+
+            var requests = await _context.Enrollments
+                .AsNoTracking()
+                .Where(e => e.Status == EnrollmentStatus.PendingWithdrawal
+                    && e.Section.Course.DepartmentID == departmentResult.Data
+                    && e.Section.SemesterID == activeSemester.ID)
+                .OrderBy(e => e.UpdatedAt)
+                .Select(e => new WithdrawalRequestDto(
+                    e.ID,
+                    e.StudentID,
+                    e.Student.StudentNumber,
+                    e.Student.Person.FirstName,
+                    e.Student.Person.LastName,
+                    e.Student.Person.User != null ? e.Student.Person.User.UniversityEmail : e.Student.Person.PersonalEmail,
+                    e.SectionID,
+                    e.Section.SectionCode,
+                    e.Section.CourseID,
+                    e.Section.Course.CourseCode,
+                    e.Section.Course.CourseName,
+                    e.UpdatedAt))
+                .ToListAsync(cancellationToken);
+
+            return new ServiceResult<WithdrawalOverviewDto>
+            {
+                Success = true,
+                Data = new WithdrawalOverviewDto(activeSemester.Name, registrationOpen, requests)
             };
         }
 

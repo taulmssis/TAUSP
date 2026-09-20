@@ -5,6 +5,9 @@
         Enrolled,
         Dropped,
         Complete,
-        Withdrawn
+        Withdrawn,
+        PendingApproval,
+        Declined,
+        PendingWithdrawal
     }
 }

@@ -107,6 +107,31 @@ namespace TAUPortal.Services
             return null;
         }
 
+        private async Task<bool> IsDepartmentHeadOfSectionAsync(
+            int personId,
+            int sectionId,
+            CancellationToken cancellationToken)
+        {
+            var instructorId = await _context.Instructors
+                .Where(i => i.PersonID == personId)
+                .Select(i => (int?)i.ID)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (instructorId == null)
+                return false;
+
+            var departmentId = await _context.Sections
+                .Where(s => s.ID == sectionId)
+                .Select(s => (int?)s.Course.DepartmentID)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (departmentId == null)
+                return false;
+
+            return await _context.Departments.AnyAsync(d =>
+                d.ID == departmentId && d.DepartmentHeadID == instructorId, cancellationToken);
+        }
+
         public async Task<ServiceResult<List<EnrollmentDto>>> GetEnrollmentsAsync(
             int page,
             int pageSize,
@@ -139,14 +164,19 @@ namespace TAUPortal.Services
             CancellationToken cancellationToken = default)
         {
             bool authorized = caller.IsAdmin ||
-                await AccessGuard.IsSectionStaffAsync(_context, caller.PersonId, sectionId, cancellationToken);
+                await AccessGuard.IsSectionStaffAsync(_context, caller.PersonId, sectionId, cancellationToken) ||
+                await IsDepartmentHeadOfSectionAsync(caller.PersonId, sectionId, cancellationToken);
 
             if (!authorized)
                 return Fail<List<EnrollmentDto>>(ErrorType.Forbidden, "You are not assigned to this section.");
 
             var enrollments = await _context.Enrollments
                 .AsNoTracking()
-                .Where(e => e.SectionID == sectionId)
+                // FIX: was missing the status filter, so withdrawn/dropped rows showed up as enrolled.
+                // CHANGED: PendingWithdrawal students still hold their seat until the
+                // Department Head accepts the drop, so they stay in the active roster.
+                .Where(e => e.SectionID == sectionId &&
+                    (e.Status == EnrollmentStatus.Enrolled || e.Status == EnrollmentStatus.PendingWithdrawal))
                 .OrderBy(e => e.ID)
                 .Select(ProjectToDto)
                 .ToListAsync(cancellationToken);
@@ -270,15 +300,11 @@ namespace TAUPortal.Services
                 };
             }
 
-            // Same "completed prerequisites" lookup CreateEnrollmentForSelfAsync uses, computed
-            // once here instead of once per candidate section.
             var completedCourseIds = await _context.Enrollments
                 .Where(e => e.StudentID == student.ID && e.Status == EnrollmentStatus.Complete)
                 .Select(e => e.Section.CourseID)
                 .ToListAsync(cancellationToken);
 
-            // Same "how many times have I taken this course" lookup, keyed by course this time
-            // since we're checking many candidate sections instead of one.
             var attemptCountsByCourse = await _context.Enrollments
                 .Where(e => e.StudentID == student.ID)
                 .GroupBy(e => e.Section.CourseID)
@@ -292,9 +318,12 @@ namespace TAUPortal.Services
                         cancellationToken);
 
 
+            // CHANGED: a pending drop request doesn't free up the seat until the
+            // Department Head accepts it, so PendingWithdrawal still counts toward
+            // this student's credit load and schedule-conflict checks below.
             var activeEnrollments = await _context.Enrollments
                 .Where(e => e.StudentID == student.ID
-                    && e.Status == EnrollmentStatus.Enrolled
+                    && (e.Status == EnrollmentStatus.Enrolled || e.Status == EnrollmentStatus.PendingWithdrawal)
                     && e.Section.SemesterID == semesterId)
                 .Include(e => e.Section).ThenInclude(s => s.Course)
                 .Include(e => e.Section).ThenInclude(s => s.Meetings)
@@ -302,7 +331,21 @@ namespace TAUPortal.Services
 
             var currentLoad = activeEnrollments.Sum(e => e.Section.Course.TAUCredits);
             var activeRetakesThisSemester = activeEnrollments.Count(e => e.AttemptNo > 1);
-            var alreadyEnrolledSectionIds = activeEnrollments.Select(e => e.SectionID).ToHashSet();
+
+
+            var alreadyEnrolledSectionIds = await _context.Enrollments
+                .Where(e => e.StudentID == student.ID
+                    // CHANGED: a pending drop request (PendingWithdrawal) means the
+                    // student still has this section - without this they'd see it
+                    // as "available" again and could re-register while the drop is
+                    // still awaiting Department Head approval.
+                    && (e.Status == EnrollmentStatus.Enrolled
+                        || e.Status == EnrollmentStatus.PendingApproval
+                        || e.Status == EnrollmentStatus.PendingWithdrawal)
+                    && e.Section.SemesterID == semesterId)
+                .Select(e => e.SectionID)
+                .ToListAsync(cancellationToken);
+            var alreadyEnrolledSet = alreadyEnrolledSectionIds.ToHashSet();
 
             // Same GPA-banded policy lookup, batched per distinct university instead of per section.
             var universityIds = sections.Select(s => s.Course.Department.University.ID).Distinct().ToList();
@@ -323,18 +366,16 @@ namespace TAUPortal.Services
                 var maxCredits = policy?.MaxCreditsPerSemester ?? university.MaxCreditsPerSemester;
                 var maxRetakesPerSemester = policy?.MaxRetakesPerSemester ?? university.MaxRetakesPerSemester;
 
-                var enrolledCount = section.Enrollments.Count(e => e.Status == EnrollmentStatus.Enrolled);
+                // CHANGED: a seat held by a pending drop request isn't free yet.
+                var enrolledCount = section.Enrollments.Count(e =>
+                    e.Status == EnrollmentStatus.Enrolled || e.Status == EnrollmentStatus.PendingWithdrawal);
                 var previousAttempts = attemptCountsByCourse.TryGetValue(section.CourseID, out var attempts) ? attempts : 0;
 
                 string? reason = null;
 
-                if (alreadyEnrolledSectionIds.Contains(section.ID))
+                if (alreadyEnrolledSet.Contains(section.ID))
                 {
                     reason = "You are already enrolled in this section.";
-                }
-                else if (enrolledCount >= section.Capacity)
-                {
-                    reason = "This section is full.";
                 }
                 else if (CheckRegistrationWindow(section, DateTime.UtcNow) is string windowReason)
                 {
@@ -414,12 +455,6 @@ namespace TAUPortal.Services
                 if (section == null)
                     return Fail<EnrollmentDto>(ErrorType.NotFound, "Section not found.");
 
-                int activeCount = section.Enrollments.Count(e => e.Status == EnrollmentStatus.Enrolled);
-                if (activeCount >= section.Capacity)
-                {
-                    await transaction.RollbackAsync(cancellationToken);
-                    return Fail<EnrollmentDto>(ErrorType.Conflict, "This section is full.");
-                }
 
                 var windowReason = CheckRegistrationWindow(section, DateTime.UtcNow);
                 if (windowReason != null)
@@ -427,16 +462,34 @@ namespace TAUPortal.Services
                     await transaction.RollbackAsync(cancellationToken);
                     return Fail<EnrollmentDto>(ErrorType.Conflict, windowReason);
                 }
+                // CHANGED: also blocks re-registering into a section while a drop
+                // request on it is still pending - see the matching fix in
+                // GetAvailableSectionsForSelfAsync above.
                 bool alreadyEnrolled = await _context.Enrollments.AnyAsync(e =>
                     e.StudentID == student.ID &&
                     e.SectionID == request.SectionID &&
-                    e.Status == EnrollmentStatus.Enrolled, cancellationToken);
+                    (e.Status == EnrollmentStatus.Enrolled
+                        || e.Status == EnrollmentStatus.PendingApproval
+                        || e.Status == EnrollmentStatus.PendingWithdrawal), cancellationToken);
 
                 if (alreadyEnrolled)
                 {
-
-                    return Fail<EnrollmentDto>(ErrorType.Conflict, "You are already enrolled in this section.");
+                    await transaction.RollbackAsync(cancellationToken);
+                    return Fail<EnrollmentDto>(ErrorType.Conflict, "You already have a registration (pending or accepted) for this section.");
                 }
+
+                // Once dropped/withdrawn from this exact section, re-registering into it this semester is blocked.
+                bool previouslyLeft = await _context.Enrollments.AnyAsync(e =>
+                    e.StudentID == student.ID &&
+                    e.SectionID == request.SectionID &&
+                    (e.Status == EnrollmentStatus.Withdrawn || e.Status == EnrollmentStatus.Dropped), cancellationToken);
+
+                if (previouslyLeft)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return Fail<EnrollmentDto>(ErrorType.Conflict, "You cannot re-register for this section after dropping or withdrawing from it.");
+                }
+
                 var requiredCourseIds = section.Course.Prerequisites.Select(cp => cp.PreCourseID).ToList();
                 if (requiredCourseIds.Count > 0)
                 {
@@ -453,9 +506,11 @@ namespace TAUPortal.Services
                     }
                 }
 
+                // CHANGED: a section with a pending drop request still counts for
+                // schedule-conflict checking - the student hasn't actually left it yet.
                 var enrolledSectionsThisSemester = await _context.Enrollments
                     .Where(e => e.StudentID == student.ID
-                        && e.Status == EnrollmentStatus.Enrolled
+                        && (e.Status == EnrollmentStatus.Enrolled || e.Status == EnrollmentStatus.PendingWithdrawal)
                         && e.Section.SemesterID == section.SemesterID)
                     .Include(e => e.Section).ThenInclude(s => s.Meetings)
                     .Include(e => e.Section).ThenInclude(s => s.Course)
@@ -499,7 +554,7 @@ namespace TAUPortal.Services
 
                 var currentLoad = await _context.Enrollments
                     .Where(e => e.StudentID == student.ID
-                        && e.Status == EnrollmentStatus.Enrolled
+                        && (e.Status == EnrollmentStatus.Enrolled || e.Status == EnrollmentStatus.PendingWithdrawal)
                         && e.Section.SemesterID == section.SemesterID)
                     .SumAsync(e => (decimal?)e.Section.Course.TAUCredits, cancellationToken) ?? 0;
 
@@ -526,7 +581,7 @@ namespace TAUPortal.Services
                         .CountAsync(e =>
                         e.StudentID == student.ID
                             && e.AttemptNo > 1
-                            && e.Status == EnrollmentStatus.Enrolled
+                            && (e.Status == EnrollmentStatus.Enrolled || e.Status == EnrollmentStatus.PendingWithdrawal)
                             && e.Section.SemesterID == section.SemesterID,
                             cancellationToken);
 
@@ -542,7 +597,7 @@ namespace TAUPortal.Services
                 {
                     StudentID = student.ID,
                     SectionID = request.SectionID,
-                    Status = EnrollmentStatus.Enrolled,
+                    Status = EnrollmentStatus.PendingApproval,
                     EnrollDate = DateOnly.FromDateTime(DateTime.UtcNow),
                     AttemptNo = previousAttempts + 1
                 };
@@ -564,7 +619,7 @@ namespace TAUPortal.Services
                 await _auditLogService.LogAsync(
                     AuditEventType.EnrollmentCreated,
                     _httpContextAccessor.GetUserId(),
-                    $"Created EnrollmentID {enrollment.ID} for StudentID {student.ID} in SectionID {request.SectionID}.",
+                    $"Created EnrollmentID {enrollment.ID} for StudentID {student.ID} in SectionID {request.SectionID} (pending Department Head approval).",
                     _httpContextAccessor.GetIpAddress(),
                     cancellationToken);
 
@@ -583,6 +638,13 @@ namespace TAUPortal.Services
             }
         }
 
+        // CHANGED: dropping a course used to withdraw the student immediately. It's
+        // now a REQUEST - same approval pattern as registering - so it only moves
+        // the enrollment to PendingWithdrawal here; the Department Head's Accept
+        // (below, AcceptWithdrawalAsync) is what actually sets it to Withdrawn.
+        // Per the simplified policy (no separate Add-Drop period), a drop request
+        // can only be submitted while the section's registration window is open -
+        // the same window CreateEnrollmentForSelfAsync already checks for registering.
         public async Task<ServiceResult<EnrollmentDto>> WithdrawEnrollmentForSelfAsync(
             CallerContext caller,
             int enrollmentId,
@@ -590,6 +652,7 @@ namespace TAUPortal.Services
         {
             var enrollment = await _context.Enrollments
                 .Include(e => e.Student)
+                .Include(e => e.Section).ThenInclude(s => s.Semester)
                 .FirstOrDefaultAsync(e => e.ID == enrollmentId, cancellationToken);
 
             if (enrollment == null)
@@ -599,9 +662,13 @@ namespace TAUPortal.Services
                 return Fail<EnrollmentDto>(ErrorType.Forbidden, "You cannot withdraw an enrollment that is not yours.");
 
             if (enrollment.Status != EnrollmentStatus.Enrolled)
-                return Fail<EnrollmentDto>(ErrorType.Conflict, "Only active enrollments can be withdrawn.");
+                return Fail<EnrollmentDto>(ErrorType.Conflict, "Only active enrollments can be dropped.");
 
-            enrollment.Status = EnrollmentStatus.Withdrawn;
+            var windowReason = CheckRegistrationWindow(enrollment.Section, DateTime.UtcNow);
+            if (windowReason != null)
+                return Fail<EnrollmentDto>(ErrorType.Conflict, $"Courses can only be dropped during the registration period. {windowReason}");
+
+            enrollment.Status = EnrollmentStatus.PendingWithdrawal;
 
             try
             {
@@ -613,13 +680,13 @@ namespace TAUPortal.Services
             }
             catch (DbUpdateException)
             {
-                return Fail<EnrollmentDto>(ErrorType.Conflict, "Could not withdraw enrollment due to a data conflict.");
+                return Fail<EnrollmentDto>(ErrorType.Conflict, "Could not submit the drop request due to a data conflict.");
             }
 
             await _auditLogService.LogAsync(
-                AuditEventType.EnrollmentWithdrawn,
+                AuditEventType.EnrollmentWithdrawalRequested,
                 _httpContextAccessor.GetUserId(),
-                $"Withdrew EnrollmentID {enrollmentId}.",
+                $"Requested withdrawal for EnrollmentID {enrollmentId}; pending Department Head approval.",
                 _httpContextAccessor.GetIpAddress(),
                 cancellationToken);
 
@@ -630,6 +697,367 @@ namespace TAUPortal.Services
                 .FirstAsync(cancellationToken);
 
             return new ServiceResult<EnrollmentDto> { Success = true, Data = updated };
+        }
+
+        // --- Department Head drop-request approval ---
+
+        public async Task<ServiceResult<EnrollmentDto>> AcceptWithdrawalAsync(
+            CallerContext caller,
+            int enrollmentId,
+            CancellationToken cancellationToken = default)
+        {
+            var enrollment = await _context.Enrollments.FirstOrDefaultAsync(e => e.ID == enrollmentId, cancellationToken);
+
+            if (enrollment == null)
+                return Fail<EnrollmentDto>(ErrorType.NotFound, "Withdrawal request not found.");
+
+            bool authorized = caller.IsAdmin ||
+                await IsDepartmentHeadOfSectionAsync(caller.PersonId, enrollment.SectionID, cancellationToken);
+
+            if (!authorized)
+                return Fail<EnrollmentDto>(ErrorType.Forbidden, "You are not authorized to approve withdrawals for this section.");
+
+            if (enrollment.Status != EnrollmentStatus.PendingWithdrawal)
+                return Fail<EnrollmentDto>(ErrorType.Conflict, "Only pending withdrawal requests can be accepted.");
+
+            // This is the moment the student actually leaves the section - same
+            // audit event the old instant self-service withdraw used to log.
+            enrollment.Status = EnrollmentStatus.Withdrawn;
+
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return Fail<EnrollmentDto>(ErrorType.Conflict, "Could not accept this withdrawal due to a data conflict.");
+            }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.EnrollmentWithdrawn,
+                _httpContextAccessor.GetUserId(),
+                $"Accepted withdrawal request for EnrollmentID {enrollmentId}; student dropped from SectionID {enrollment.SectionID}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
+            var updated = await _context.Enrollments
+                .AsNoTracking()
+                .Where(e => e.ID == enrollmentId)
+                .Select(ProjectToDto)
+                .FirstAsync(cancellationToken);
+
+            return new ServiceResult<EnrollmentDto> { Success = true, Data = updated };
+        }
+
+        public async Task<ServiceResult<EnrollmentDto>> DeclineWithdrawalAsync(
+            CallerContext caller,
+            int enrollmentId,
+            CancellationToken cancellationToken = default)
+        {
+            var enrollment = await _context.Enrollments.FirstOrDefaultAsync(e => e.ID == enrollmentId, cancellationToken);
+
+            if (enrollment == null)
+                return Fail<EnrollmentDto>(ErrorType.NotFound, "Withdrawal request not found.");
+
+            bool authorized = caller.IsAdmin ||
+                await IsDepartmentHeadOfSectionAsync(caller.PersonId, enrollment.SectionID, cancellationToken);
+
+            if (!authorized)
+                return Fail<EnrollmentDto>(ErrorType.Forbidden, "You are not authorized to decline withdrawals for this section.");
+
+            if (enrollment.Status != EnrollmentStatus.PendingWithdrawal)
+                return Fail<EnrollmentDto>(ErrorType.Conflict, "Only pending withdrawal requests can be declined.");
+
+            // Declining just returns the student to their normal enrolled state -
+            // nothing else changes for them.
+            enrollment.Status = EnrollmentStatus.Enrolled;
+
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return Fail<EnrollmentDto>(ErrorType.Conflict, "Could not decline this withdrawal due to a data conflict.");
+            }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.EnrollmentWithdrawalDeclined,
+                _httpContextAccessor.GetUserId(),
+                $"Declined withdrawal request for EnrollmentID {enrollmentId}; student remains enrolled in SectionID {enrollment.SectionID}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
+            var updated = await _context.Enrollments
+                .AsNoTracking()
+                .Where(e => e.ID == enrollmentId)
+                .Select(ProjectToDto)
+                .FirstAsync(cancellationToken);
+
+            return new ServiceResult<EnrollmentDto> { Success = true, Data = updated };
+        }
+
+        // --- Department Head registration approval ---
+
+        public async Task<ServiceResult<EnrollmentDto>> AcceptRegistrationAsync(
+            CallerContext caller,
+            int enrollmentId,
+            CancellationToken cancellationToken = default)
+        {
+            var enrollment = await _context.Enrollments
+                .FirstOrDefaultAsync(e => e.ID == enrollmentId, cancellationToken);
+
+            if (enrollment == null)
+                return Fail<EnrollmentDto>(ErrorType.NotFound, "Registration not found.");
+
+            bool authorized = caller.IsAdmin ||
+                await IsDepartmentHeadOfSectionAsync(caller.PersonId, enrollment.SectionID, cancellationToken);
+
+            if (!authorized)
+                return Fail<EnrollmentDto>(ErrorType.Forbidden, "You are not authorized to approve registrations for this section.");
+
+            if (enrollment.Status != EnrollmentStatus.PendingApproval)
+                return Fail<EnrollmentDto>(ErrorType.Conflict, "Only pending registrations can be accepted.");
+
+            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+            try
+            {
+                await _context.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT 1 FROM \"Sections\" WHERE \"ID\" = {enrollment.SectionID} FOR UPDATE",
+                    cancellationToken);
+
+                var capacity = await _context.Sections
+                    .Where(s => s.ID == enrollment.SectionID)
+                    .Select(s => (int?)s.Capacity)
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (capacity == null)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return Fail<EnrollmentDto>(ErrorType.NotFound, "Section not found.");
+                }
+
+                // CHANGED: a seat with a pending drop request isn't free yet - counting
+                // it here stops this section from being over-accepted past capacity
+                // while a drop is still awaiting Department Head approval.
+                int acceptedCount = await _context.Enrollments.CountAsync(e =>
+                    e.SectionID == enrollment.SectionID &&
+                    (e.Status == EnrollmentStatus.Enrolled || e.Status == EnrollmentStatus.PendingWithdrawal), cancellationToken);
+
+                if (acceptedCount >= capacity.Value)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return Fail<EnrollmentDto>(ErrorType.Conflict, "This section is already at capacity.");
+                }
+
+                enrollment.Status = EnrollmentStatus.Enrolled;
+                enrollment.EnrollDate = DateOnly.FromDateTime(DateTime.UtcNow);
+
+                try
+                {
+                    await _context.SaveChangesAsync(cancellationToken);
+                }
+                catch (DbUpdateException)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return Fail<EnrollmentDto>(ErrorType.Conflict, "Could not accept this registration due to a data conflict.");
+                }
+
+                await transaction.CommitAsync(cancellationToken);
+
+                await _auditLogService.LogAsync(
+                    AuditEventType.EnrollmentRegistrationAccepted,
+                    _httpContextAccessor.GetUserId(),
+                    $"Accepted EnrollmentID {enrollmentId} into SectionID {enrollment.SectionID}.",
+                    _httpContextAccessor.GetIpAddress(),
+                    cancellationToken);
+
+                var updated = await _context.Enrollments
+                    .AsNoTracking()
+                    .Where(e => e.ID == enrollmentId)
+                    .Select(ProjectToDto)
+                    .FirstAsync(cancellationToken);
+
+                return new ServiceResult<EnrollmentDto> { Success = true, Data = updated };
+            }
+            catch
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                throw;
+            }
+        }
+
+        public async Task<ServiceResult<EnrollmentDto>> DeclineRegistrationAsync(
+            CallerContext caller,
+            int enrollmentId,
+            CancellationToken cancellationToken = default)
+        {
+            var enrollment = await _context.Enrollments.FirstOrDefaultAsync(e => e.ID == enrollmentId, cancellationToken);
+
+            if (enrollment == null)
+                return Fail<EnrollmentDto>(ErrorType.NotFound, "Registration not found.");
+
+            bool authorized = caller.IsAdmin ||
+                await IsDepartmentHeadOfSectionAsync(caller.PersonId, enrollment.SectionID, cancellationToken);
+
+            if (!authorized)
+                return Fail<EnrollmentDto>(ErrorType.Forbidden, "You are not authorized to decline registrations for this section.");
+
+            if (enrollment.Status != EnrollmentStatus.PendingApproval)
+                return Fail<EnrollmentDto>(ErrorType.Conflict, "Only pending registrations can be declined.");
+
+            enrollment.Status = EnrollmentStatus.Declined;
+
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return Fail<EnrollmentDto>(ErrorType.Conflict, "Could not decline this registration due to a data conflict.");
+            }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.EnrollmentRegistrationDeclined,
+                _httpContextAccessor.GetUserId(),
+                $"Declined EnrollmentID {enrollmentId} for SectionID {enrollment.SectionID}.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
+            var updated = await _context.Enrollments
+                .AsNoTracking()
+                .Where(e => e.ID == enrollmentId)
+                .Select(ProjectToDto)
+                .FirstAsync(cancellationToken);
+
+            return new ServiceResult<EnrollmentDto> { Success = true, Data = updated };
+        }
+        public async Task<ServiceResult<EnrollmentDto>> CancelAcceptanceAsync(
+            CallerContext caller,
+            int enrollmentId,
+            CancellationToken cancellationToken = default)
+        {
+            var enrollment = await _context.Enrollments.FirstOrDefaultAsync(e => e.ID == enrollmentId, cancellationToken);
+
+            if (enrollment == null)
+                return Fail<EnrollmentDto>(ErrorType.NotFound, "Registration not found.");
+
+            bool authorized = caller.IsAdmin ||
+                await IsDepartmentHeadOfSectionAsync(caller.PersonId, enrollment.SectionID, cancellationToken);
+
+            if (!authorized)
+                return Fail<EnrollmentDto>(ErrorType.Forbidden, "You are not authorized to modify registrations for this section.");
+
+            if (enrollment.Status != EnrollmentStatus.Enrolled)
+                return Fail<EnrollmentDto>(ErrorType.Conflict, "Only accepted (enrolled) registrations can be cancelled back to pending.");
+
+            enrollment.Status = EnrollmentStatus.PendingApproval;
+
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return Fail<EnrollmentDto>(ErrorType.Conflict, "Could not cancel this acceptance due to a data conflict.");
+            }
+
+            await _auditLogService.LogAsync(
+                AuditEventType.EnrollmentAcceptanceCancelled,
+                _httpContextAccessor.GetUserId(),
+                $"Cancelled acceptance of EnrollmentID {enrollmentId} for SectionID {enrollment.SectionID}; returned to pending.",
+                _httpContextAccessor.GetIpAddress(),
+                cancellationToken);
+
+            var updated = await _context.Enrollments
+                .AsNoTracking()
+                .Where(e => e.ID == enrollmentId)
+                .Select(ProjectToDto)
+                .FirstAsync(cancellationToken);
+
+            return new ServiceResult<EnrollmentDto> { Success = true, Data = updated };
+        }
+
+        public async Task<ServiceResult<AcceptAllResultDto>> AcceptAllForSectionAsync(
+            CallerContext caller,
+            int sectionId,
+            CancellationToken cancellationToken = default)
+        {
+            bool authorized = caller.IsAdmin ||
+                await IsDepartmentHeadOfSectionAsync(caller.PersonId, sectionId, cancellationToken);
+
+            if (!authorized)
+                return Fail<AcceptAllResultDto>(ErrorType.Forbidden, "You are not authorized to approve registrations for this section.");
+
+            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+            try
+            {
+                await _context.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT 1 FROM \"Sections\" WHERE \"ID\" = {sectionId} FOR UPDATE",
+                    cancellationToken);
+
+                var capacity = await _context.Sections
+                    .Where(s => s.ID == sectionId)
+                    .Select(s => (int?)s.Capacity)
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (capacity == null)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return Fail<AcceptAllResultDto>(ErrorType.NotFound, "Section not found.");
+                }
+
+                // CHANGED: same as AcceptRegistrationAsync above - a seat held by a
+                // pending drop request isn't free yet.
+                int acceptedCount = await _context.Enrollments.CountAsync(e =>
+                    e.SectionID == sectionId &&
+                    (e.Status == EnrollmentStatus.Enrolled || e.Status == EnrollmentStatus.PendingWithdrawal), cancellationToken);
+
+                int remaining = Math.Max(0, capacity.Value - acceptedCount);
+
+                var pending = await _context.Enrollments
+                    .Where(e => e.SectionID == sectionId && e.Status == EnrollmentStatus.PendingApproval)
+                    .OrderBy(e => e.ID)
+                    .ToListAsync(cancellationToken);
+
+                int toAccept = Math.Min(remaining, pending.Count);
+
+                for (int i = 0; i < toAccept; i++)
+                {
+                    pending[i].Status = EnrollmentStatus.Enrolled;
+                    pending[i].EnrollDate = DateOnly.FromDateTime(DateTime.UtcNow);
+                }
+
+                try
+                {
+                    await _context.SaveChangesAsync(cancellationToken);
+                }
+                catch (DbUpdateException)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return Fail<AcceptAllResultDto>(ErrorType.Conflict, "Could not accept registrations due to a data conflict.");
+                }
+
+                await transaction.CommitAsync(cancellationToken);
+
+                await _auditLogService.LogAsync(
+                    AuditEventType.EnrollmentRegistrationAccepted,
+                    _httpContextAccessor.GetUserId(),
+                    $"Accepted {toAccept} pending registration(s) for SectionID {sectionId} (Accept All).",
+                    _httpContextAccessor.GetIpAddress(),
+                    cancellationToken);
+
+                return new ServiceResult<AcceptAllResultDto>
+                {
+                    Success = true,
+                    Data = new AcceptAllResultDto(toAccept, pending.Count - toAccept)
+                };
+            }
+            catch
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                throw;
+            }
         }
 
         private static ServiceResult<T> Fail<T>(ErrorType errorType, string? message) =>

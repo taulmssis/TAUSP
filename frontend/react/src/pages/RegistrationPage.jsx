@@ -151,6 +151,9 @@ export default function RegistrationPage() {
     const [selectedEnrollmentId, setSelectedEnrollmentId] = useState(null);
     const [registeringId, setRegisteringId] = useState(null);
     const [dropping, setDropping] = useState(false);
+    // Whether the "are you sure?" step is showing inside the registered-course
+    // modal - dropping no longer happens on the first click.
+    const [dropConfirming, setDropConfirming] = useState(false);
 
     // Feedback Messages
     const [errorMessage, setErrorMessage] = useState('');
@@ -161,7 +164,7 @@ export default function RegistrationPage() {
     const [modalSection, setModalSection] = useState(null); // available-section detail
     const [modalEnrollment, setModalEnrollment] = useState(null); // registered-course detail
 
-   
+
     const loadAll = useCallback(async ({ silent = false } = {}) => {
         if (!silent) setLoading(true);
         setLoadError('');
@@ -177,11 +180,22 @@ export default function RegistrationPage() {
             const enrollRes = await apiFetch('/api/students/me/enrollment', { method: 'GET' });
             if (!enrollRes.ok) throw new Error(`Failed to load your enrollments (${enrollRes.status})`);
             const enrollData = await enrollRes.json();
-            const enrolled = (Array.isArray(enrollData) ? enrollData : []).filter((e) => e.status === 'Enrolled');
+            // CHANGED: dropping a course is now a request, so a course whose drop is
+            // still awaiting Department Head approval (PendingWithdrawal) stays in
+            // "My Registered Courses" - shown with a "Drop Pending" badge instead of
+            // just vanishing the moment the student clicks Drop.
+            const enrolled = (Array.isArray(enrollData) ? enrollData : []).filter(
+                (e) => e.status === 'Enrolled' || e.status === 'PendingWithdrawal'
+            );
             setMyEnrollments(enrolled);
 
-            // 3. Load available sections
-            if (activeSemester) {
+            // 3. Load available sections - but not once registration has
+            // closed for the active semester, since the "Available Sections"
+            // panel is replaced by a "Registration has finished" message at
+            // that point anyway (see registrationClosed below).
+            const closeDate = activeSemester?.registrationCloseDate;
+            const isClosed = closeDate ? new Date(closeDate) < new Date() : false;
+            if (activeSemester && !isClosed) {
                 const availRes = await apiFetch(
                     `/api/students/me/enrollment/available?semesterId=${activeSemester.id}`,
                     { method: 'GET' }
@@ -218,6 +232,7 @@ export default function RegistrationPage() {
             if (e.key === 'Escape') {
                 setModalSection(null);
                 setModalEnrollment(null);
+                setDropConfirming(false);
             }
         }
         window.addEventListener('keydown', onKeyDown);
@@ -284,7 +299,10 @@ export default function RegistrationPage() {
             }
             setSelectedEnrollmentId(null);
             setModalEnrollment(null);
-            setSuccessMessage('Course dropped successfully.');
+            setDropConfirming(false);
+            // CHANGED: dropping no longer takes effect immediately - it's a request
+            // the Department Head has to accept, same as registering.
+            setSuccessMessage("Drop request submitted - it's pending Department Head approval.");
             await loadAll();
         } catch (err) {
             setErrorMessage(err.message || 'Could not drop this course.');
@@ -292,6 +310,15 @@ export default function RegistrationPage() {
             setDropping(false);
         }
     };
+
+    // Whether the active semester's registration window has closed. Once true,
+    // the "Available Sections" panel below shows a "Registration has finished"
+    // message instead of the search box + section cards - registered courses
+    // are unaffected, since dropping still needs to work after this point.
+    const registrationClosed = useMemo(() => {
+        const closeDate = semester?.registrationCloseDate;
+        return closeDate ? new Date(closeDate) < new Date() : false;
+    }, [semester]);
 
     // Filter sections by search query
     const filteredAvailable = useMemo(
@@ -406,13 +433,20 @@ export default function RegistrationPage() {
                                     onClick={() => {
                                         setSelectedEnrollmentId(en.enrollmentId);
                                         setModalEnrollment(en);
+                                        setDropConfirming(false);
                                     }}
                                 >
                                     <div className="reg-card-banner">
                                         <span className="reg-card-code">{en.sectionCode || en.courseCode}</span>
-                                        <span className="reg-badge reg-badge-enrolled">
-                                            <Icon.CheckCircle /> Enrolled
-                                        </span>
+                                        {en.status === 'PendingWithdrawal' ? (
+                                            <span className="reg-badge reg-badge-pending">
+                                                <Icon.Clock /> Drop Pending
+                                            </span>
+                                        ) : (
+                                            <span className="reg-badge reg-badge-enrolled">
+                                                <Icon.CheckCircle /> Enrolled
+                                            </span>
+                                        )}
                                     </div>
                                     <div className="reg-card-body">
                                         <h5 className="reg-card-name">{en.courseName}</h5>
@@ -431,22 +465,30 @@ export default function RegistrationPage() {
                     <div className="reg-section-head">
                         <h4 className="block-title">
                             <Icon.Layers className="reg-section-icon" /> Available Sections
-                            <span className="reg-count-pill">{filteredAvailable.length}</span>
+                            {!registrationClosed && <span className="reg-count-pill">{filteredAvailable.length}</span>}
                         </h4>
-                        <div className="reg-search-wrap">
-                            <Icon.Search className="reg-search-icon" />
-                            <input
-                                id="sectionSearch"
-                                type="text"
-                                placeholder="Filter by course code or name..."
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                                className="reg-search-input"
-                            />
-                        </div>
+                        {!registrationClosed && (
+                            <div className="reg-search-wrap">
+                                <Icon.Search className="reg-search-icon" />
+                                <input
+                                    id="sectionSearch"
+                                    type="text"
+                                    placeholder="Filter by course code or name..."
+                                    value={search}
+                                    onChange={(e) => setSearch(e.target.value)}
+                                    className="reg-search-input"
+                                />
+                            </div>
+                        )}
                     </div>
 
-                    {!semester ? (
+                    {registrationClosed ? (
+                        <EmptyState
+                            icon={<Icon.CalendarOff />}
+                            title={`Registration has finished${semester?.name ? ` for ${semester.name}` : ''}.`}
+                            hint="You can still drop a registered course above. Check back once the next semester's registration window opens."
+                        />
+                    ) : !semester ? (
                         <EmptyState
                             icon={<Icon.ClockBig />}
                             title="Section availability will appear once a semester is open for registration."
@@ -557,7 +599,12 @@ export default function RegistrationPage() {
 
                 {/* ---------------- Registered-course detail modal ---------------- */}
                 {modalEnrollment && (
-                    <Modal onClose={() => setModalEnrollment(null)}>
+                    <Modal
+                        onClose={() => {
+                            setModalEnrollment(null);
+                            setDropConfirming(false);
+                        }}
+                    >
                         <div
                             className={`reg-modal-banner reg-accent-${accentFor(
                                 modalEnrollment.sectionCode || modalEnrollment.courseName
@@ -568,33 +615,106 @@ export default function RegistrationPage() {
                                 <h3 className="reg-modal-title">{modalEnrollment.courseName}</h3>
                                 {/* Status shown exactly once, here in the header - not repeated in the
                     details grid or as a second badge in the action row below. */}
-                                <span className="reg-badge reg-badge-enrolled reg-modal-status">
-                                    <Icon.CheckCircle /> {modalEnrollment.status}
-                                </span>
+                                {modalEnrollment.status === 'PendingWithdrawal' ? (
+                                    <span className="reg-badge reg-badge-pending reg-modal-status">
+                                        <Icon.Clock /> Drop Pending
+                                    </span>
+                                ) : (
+                                    <span className="reg-badge reg-badge-enrolled reg-modal-status">
+                                        <Icon.CheckCircle /> {modalEnrollment.status}
+                                    </span>
+                                )}
                             </div>
                         </div>
-                        <div className="reg-modal-body">
-                            <div className="reg-detail-grid">
-                                <DetailBlock icon={<Icon.Hash />} label="Section" value={modalEnrollment.sectionCode} />
-                                <DetailBlock
-                                    icon={<Icon.ChalkboardUser />}
-                                    label="Instructor"
-                                    value={modalEnrollment.instructorName ?? modalEnrollment.instructor ?? 'TBA'}
-                                />
-                                <DetailBlock
-                                    icon={<Icon.Layers />}
-                                    label="Credits"
-                                    value={Number(modalEnrollment.credits || 0).toFixed(2)}
-                                />
-                                <DetailBlock icon={<Icon.Clock />} label="Class Hours" value={modalEnrollment.schedule || 'N/A'} />
-                                <DetailBlock icon={<Icon.Rotate />} label="Attempt" value={modalEnrollment.attemptNo} span />
-                            </div>
-                        </div>
-                        <div className="reg-modal-actions reg-modal-actions-end">
-                            <button type="button" className="enroll-btn btn-danger" disabled={dropping} onClick={handleDrop}>
-                                {dropping ? 'Dropping...' : 'Drop Course'}
-                            </button>
-                        </div>
+
+                        {dropConfirming ? (
+                            // CHANGED: dropping a course used to happen on the very first click
+                            // of "Drop Course". This confirmation step replaces the details view
+                            // with a dedicated, centered warning dialog - not the compact one-line
+                            // reg-alert banner, which squeezed a full sentence plus a bold course
+                            // name into a narrow row and wrapped badly. The course identity, the
+                            // question, and the disclaimer are now three separate, clearly
+                            // hierarchical lines instead of one run-on sentence.
+                            <>
+                                <div className="reg-confirm-drop">
+                                    <div className="reg-confirm-icon">
+                                        <Icon.Warning width={26} height={26} />
+                                    </div>
+                                    <span className="reg-confirm-course">
+                                        {modalEnrollment.courseCode || modalEnrollment.sectionCode} - {modalEnrollment.courseName}
+                                    </span>
+                                    <h4 className="reg-confirm-title">Drop this course?</h4>
+                                    <p className="reg-confirm-hint">
+                                        This sends a drop request to your Department Head for approval - you'll stay
+                                        enrolled until it's approved.
+                                    </p>
+                                </div>
+                                <div className="reg-modal-actions reg-modal-actions-center">
+                                    <button
+                                        type="button"
+                                        className="enroll-btn btn-secondary"
+                                        disabled={dropping}
+                                        onClick={() => setDropConfirming(false)}
+                                    >
+                                        No, keep it
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="enroll-btn btn-danger"
+                                        disabled={dropping}
+                                        onClick={handleDrop}
+                                    >
+                                        {dropping ? 'Dropping...' : 'Yes, drop course'}
+                                    </button>
+                                </div>
+                            </>
+                        ) : (
+                            <>
+                                <div className="reg-modal-body">
+                                    <div className="reg-detail-grid">
+                                        <DetailBlock icon={<Icon.Hash />} label="Section" value={modalEnrollment.sectionCode} />
+                                        <DetailBlock
+                                            icon={<Icon.ChalkboardUser />}
+                                            label="Instructor"
+                                            value={modalEnrollment.instructorName ?? modalEnrollment.instructor ?? 'TBA'}
+                                        />
+                                        <DetailBlock
+                                            icon={<Icon.Layers />}
+                                            label="Credits"
+                                            value={Number(modalEnrollment.credits || 0).toFixed(2)}
+                                        />
+                                        <DetailBlock icon={<Icon.Clock />} label="Class Hours" value={modalEnrollment.schedule || 'N/A'} />
+                                        <DetailBlock icon={<Icon.Rotate />} label="Attempt" value={modalEnrollment.attemptNo} span />
+                                    </div>
+                                </div>
+                                <div className="reg-modal-actions reg-modal-actions-end">
+                                    {modalEnrollment.status === 'PendingWithdrawal' ? (
+                                        // Already requested - nothing left for the student to do
+                                        // but wait for the Department Head to Accept or Decline it.
+                                        <p className="reg-modal-note">
+                                            <Icon.Clock /> Drop request pending Department Head approval.
+                                        </p>
+                                    ) : registrationClosed ? (
+                                        // CHANGED: drop is only allowed during the registration
+                                        // window, same as registering - once it's closed, the
+                                        // button is replaced with this note instead of failing
+                                        // silently (or only) on the server.
+                                        <p className="reg-modal-note">
+                                            Dropping is only available during the registration period.
+                                        </p>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            className="enroll-btn btn-danger"
+                                            disabled={dropping}
+                                            onClick={() => setDropConfirming(true)}
+                                        >
+                                            Drop Course
+                                        </button>
+                                    )}
+                                </div>
+                            </>
+                        )}
                     </Modal>
                 )}
             </main>

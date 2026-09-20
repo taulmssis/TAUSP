@@ -19,9 +19,12 @@
 }
 
 .reg-topbar-logo {
-    height: 32px;
-    width: auto;
+    height: 30px;
+    width: 30px;
     object-fit: contain;
+    border-radius: 6px;
+    background: #fff;
+    padding: 2px;
 }
 
 .reg-topbar-word {
@@ -514,6 +517,13 @@
     background: #10b981;
 }
 
+/* A drop request awaiting Department Head approval - same amber family as the
+   other "pending" signals in the portal (reg-seat-low, the warning alert). */
+.reg-badge-pending {
+    color: #b45309;
+    background: #fef3c7;
+}
+
 /* ---------------- Modal ---------------- */
 .reg-modal-overlay {
     position: fixed;
@@ -662,10 +672,80 @@
     padding: 18px 22px 24px;
 }
 
+/* Replaces the Drop Course button when there's nothing to click - either a
+   drop request is already pending, or dropping isn't allowed right now. */
+.reg-modal-note {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+}
+
 /* When there's only one action (Drop Course) it goes flush to the right
    edge of that same 22px-padded row, matching the grid boundary above. */
 .reg-modal-actions-end {
     justify-content: flex-end;
+}
+
+/* Drop-course confirmation dialog: both buttons centered, side by side. */
+.reg-modal-actions-center {
+    justify-content: center;
+}
+
+/* ---------------- Drop confirmation dialog ----------------
+   A dedicated, centered layout for "are you sure you want to drop this
+   course?" - deliberately NOT the compact one-line .reg-alert banner,
+   which can't hold a full sentence plus a bold course name without
+   wrapping awkwardly. Icon, course identity, question, and disclaimer
+   are stacked as separate, clearly-sized lines instead of one run-on
+   sentence. */
+.reg-confirm-drop {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+    padding: 30px 26px 6px;
+}
+
+.reg-confirm-icon {
+    width: 54px;
+    height: 54px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #fef2f2;
+    color: #dc2626;
+    margin-bottom: 2px;
+}
+
+.reg-confirm-course {
+    display: inline-block;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-main);
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    padding: 4px 12px;
+}
+
+.reg-confirm-title {
+    margin: 0;
+    font-size: 1.08rem;
+    font-weight: 800;
+    color: var(--text-main);
+}
+
+.reg-confirm-hint {
+    margin: 0;
+    font-size: 0.85rem;
+    line-height: 1.55;
+    color: var(--text-muted);
+    max-width: 32ch;
 }
 
 @keyframes reg-fade-in {
