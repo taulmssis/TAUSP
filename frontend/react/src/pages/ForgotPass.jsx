@@ -14,7 +14,7 @@ export default function ForgotPass({ setActivePage }) {
 
         <div className="container" style={{ textAlign: 'center' }}>
           <p style={{ fontSize: '0.9rem', color: '#555', marginBottom: '16px', lineHeight: '1.5' }}>
-            To reset your password or recover your account access, please send an email to our support team:
+            This is a retired student-project demonstration. Real password recovery and account support are not available.
           </p>
 
           <div 
@@ -29,16 +29,11 @@ export default function ForgotPass({ setActivePage }) {
               fontSize: '0.95rem'
             }}
           >
-            <a 
-              href="mailto:support@tau.edu.az" 
-              style={{ color: '#0056b3', textDecoration: 'none' }}
-            >
-              support@tau.edu.az
-            </a>
+            <span>Local demonstration only</span>
           </div>
 
           <p style={{ fontSize: '0.8rem', color: '#777', marginBottom: '20px' }}>
-            Include your full name, student/teacher ID number, and a detailed description of your issue in the message.
+            For a local fictional account, ask the person who initialized the demo database. Do not share real student or staff IDs, passwords, or other personal data.
           </p>
 
           <div className="footer-link">

@@ -1,17 +1,16 @@
 import React from 'react';
 
 export default function AdvisorPage() {
+  // Display-only placeholder for the retired prototype; not a real advisor record.
   const advisor = {
-    name: 'Dr. Ahmet Coşar',
-    title: 'Associate Professor',
-    department: 'Computer Engineering',
-    email: 'ahmet.cosar@tau.edu.tr',
-    phone: '+994 (067) 667-67-67',
-    office: 'Floor 3, Room 30x',
+    name: 'Example Advisor',
+    title: 'Demonstration only',
+    department: 'Example Department',
+    email: 'advisor@example.invalid',
+    phone: 'Not configured',
+    office: 'Not configured',
     officeHours: [
-      { day: 'Monday', time: '01:00 AM - 01:01 AM' },
-      { day: 'Wednesday', time: '06:01 PM - 06:01 PM' },
-      { day: 'Friday', time: '01:00 PM - 01:01 PM' },
+      { day: 'Not configured', time: 'Illustrative schedule only' },
     ],
   };
 
@@ -19,7 +18,7 @@ export default function AdvisorPage() {
     <div className="content">
       <div className="welcome">
         <h1>Academic Advisor</h1>
-        <p>Contact details, office location, and weekly office hours.</p>
+        <p>Illustrative advisor information for this retired demonstration. It is not a real contact directory.</p>
       </div>
 
       <div className="info-section">
@@ -46,9 +45,7 @@ export default function AdvisorPage() {
         <h3 style={{ marginBottom: '16px', color: 'var(--text-main)' }}>Contact Details</h3>
         <div className="info-row">
           <span>Email:</span>
-          <a href={`mailto:${advisor.email}`} style={{ color: 'var(--accent-red)' }}>
-            {advisor.email}
-          </a>
+          <span>{advisor.email}</span>
         </div>
         <div className="info-row">
           <span>Phone:</span>

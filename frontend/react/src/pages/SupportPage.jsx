@@ -7,17 +7,17 @@ export default function SupportPage() {
     {
       id: 1,
       question: 'How do I reset my account password?',
-      answer: 'You can request a password reset by sending an email to support@tau.edu.az with the subject "Password Reset". Please include your Student ID and full name in the email body.'
+      answer: 'This retired prototype has no live password recovery service. Ask the local demo administrator if you need a fictional demo account reset.'
     },
     {
       id: 2,
       question: 'Who do I contact regarding enrollment issues?',
-      answer: 'If you experience any course registration or enrollment issues, please email support@tau.edu.az with the subject "Enrollment Issue" and attach any relevant error screenshots.'
+      answer: 'Reproduce the issue using fictional local data only. This demonstration does not provide real university enrollment support.'
     },
     {
       id: 3,
       question: 'What are the IT Helpdesk working hours?',
-      answer: 'Our support team is active Monday through Friday, from 09:00 to 17:00. Inquiries received over the weekend will be processed on the next business day.'
+      answer: 'There is no live IT helpdesk for this archived student project. Do not send real student IDs, passwords, or personal information.'
     }
   ];
 
@@ -35,7 +35,7 @@ export default function SupportPage() {
             Help & Support Center
           </h2>
           <p style={{ color: '#666', fontSize: '0.95rem' }}>
-            Find quick answers to common questions or reach out to our IT support team directly.
+            Local demonstration guidance for this retired student project.
           </p>
         </div>
 
@@ -63,29 +63,11 @@ export default function SupportPage() {
               Need help with your account or portal?
             </h3>
             <p style={{ margin: 0, color: '#666', fontSize: '0.88rem' }}>
-              Send an email to our support team and we'll respond as soon as possible.
+              This prototype is not connected to a live university helpdesk.
             </p>
           </div>
 
-          <a 
-            href="mailto:support@tau.edu.az" 
-            style={{ 
-              background: '#645067', 
-              color: '#fff', 
-              padding: '12px 20px', 
-              borderRadius: '6px', 
-              textDecoration: 'none', 
-              fontWeight: '600', 
-              fontSize: '0.9rem',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              boxShadow: '0 2px 6px rgba(100, 80, 103, 0.3)'
-            }}
-          >
-            <i className="fa-solid fa-envelope"></i>
-            Email support@tau.edu.az
-          </a>
+          <span style={{ color: "#645067", fontWeight: 600 }}>Demo only - no live support</span>
         </section>
 
         {/* FAQ ACCORDION SECTION */}
