@@ -168,11 +168,6 @@ This verifies the demonstrated workflows only. The seed/helper and portable envi
 
 Built collaboratively by the 2026 summer project team. Individual changes are recorded in the [commit history](https://github.com/taulmssis/TAUSP/commits/main/) and [pull requests](https://github.com/taulmssis/TAUSP/pulls?q=is%3Apr+is%3Aclosed).
 
-Selected contributions by [@hesenbeyy](https://github.com/hesenbeyy) include:
-
-- GPA calculator ([#2](https://github.com/taulmssis/TAUSP/pull/2))
-- Department and faculty functionality ([#5](https://github.com/taulmssis/TAUSP/pull/5))
-- Department-specific letter-grade validation ([#7](https://github.com/taulmssis/TAUSP/pull/7))
 
 ## License
 
